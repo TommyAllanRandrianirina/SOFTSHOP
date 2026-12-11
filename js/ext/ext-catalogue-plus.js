@@ -1128,7 +1128,7 @@ var SECTIONS_ANA = [
   {code:'10200', lib:'Service commercial',        plan:'SERV', actif:true},
   {code:'10300', lib:'Service logistique',        plan:'SERV', actif:true},
   {code:'10400', lib:'Administration et finances',plan:'SERV', actif:true},
-  {code:'20173', lib:'Section 20173 (reprise TomStock)', plan:'PROJ', actif:true},
+  {code:'20173', lib:'Axe 20173 (reprise TomStock)', plan:'PROJ', actif:true},
   {code:'20174', lib:'Projet Alpha',              plan:'PROJ', actif:true},
   {code:'20175', lib:'Projet B\u00eata',               plan:'PROJ', actif:true},
   {code:'30101', lib:'Analakely',                 plan:'GEO',  actif:true},

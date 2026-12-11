@@ -141,6 +141,7 @@ const CHAMPS = [
   {k:'lot',   l:'Lot / N° de série (articles gérés par lot)', def:['stock']},
   {k:'cond',  l:'Conditionnement', doms:DOC_DOMS},
   {k:'q',     l:'Quantité (calculée à partir du nombre)', doms:DOC_DOMS},
+  {k:'qref',  l:'Quantité de référence (origine, commandée, livrée ou facturée selon la pièce)', doms:DOC_DOMS},
   {k:'rem',   l:'Remise %', doms:DOC_DOMS},
   {k:'tx',    l:'Taxe / code taxe', doms:DOC_DOMS},
   {k:'ht',    l:'Montant HT (devise de la pièce)', doms:DOC_DOMS},
@@ -182,6 +183,17 @@ const consoLigne = (l, pre) => { const e=document.getElementById(pre+'-add-co');
 W.dvSaisieConso = (pre, v) => { const e=document.getElementById(pre+'-add-svc'); if(e) e.value = consoSvc(v)||'—'; };
 W.dvLigneConso = (n, i, v) => { const d=DB.docs.concat(DB.achats).find(x=>x.n===n), l=d&&d.lignes[i]; if(!l || d.e!==1) return; l.conso = v; render(); };
 
+/* ── Reliquat : quantité de référence de chaque ligne, à côté de « Qté » (achats et ventes) ──
+   Commande (BC, BCV) : « Qté origine » = quantité initiale (l.qo, fixée à la 1re transformation ; la « Qté » devient le reste
+   non transformé). Pièces aval : quantité origine de la ligne de la pièce amont attendue, reprise à la transformation (l.qref) :
+   réception / BL ← commande, facture ← réception / BL, retour / avoir ← facture. Autre origine ou saisie directe : « — ». */
+const QREF = {BC:['Qté origine'], BCV:['Qté origine'], BRC:['Qté commandée','BC'], BLV:['Qté commandée','BCV'],
+  FA:['Qté livrée','BRC'], FV:['Qté livrée','BLV'], BRF:['Qté facturée','FA'], FRV:['Qté facturée','FV'], AV:['Qté facturée','FV']};
+const qRef = (d,l) => !QREF[d.ty] ? null : QREF[d.ty].length===1 ? (l.qo!=null && d.trq ? l.qo : l.q) : (l.qref!=null ? l.qref : null);
+/* Repère d'écart (largeur fixe : repères alignés d'une ligne à l'autre) */
+const qRefCell = (d,l) => { const r=qRef(d,l), e=r!=null && Math.abs(r-(+l.q||0))>1e-9;
+  return '<td class="n" style="white-space:nowrap">'+(r==null ? '<span class="mini">—</span>' : FQ(r))
+    +'<span style="display:inline-block;width:16px;text-align:center;color:var(--warn)"'+(e?' title="Écart : '+FQ(l.q)+' sur la pièce pour '+FQ(r)+' en référence">◐':'>')+'</span></td>'; };
 /* Tableau des lignes : P.U., montants HT et TTC en devise (signe) puis en Ar, colonnes selon le paramètre.
    o : {dom, pre, modif, edit (index de la ligne en modification), fn:{nb,pu,rem,edit,del}, ttc:(d,l)=>TTC signé en devise, tx:(d,l)=>code taxe, src:l=>html, vide} */
 function tableLignes(d, o){
@@ -189,7 +201,7 @@ function tableLignes(d, o){
   const gris = 'background:var(--neutral-100);color:var(--neutral-600);cursor:not-allowed';
   /* o.empl : colonne « Emplacement » (dépôt structuré, pièce qui mouvemente le stock : LIEUX.colonne, ext-doc-lieux.js) */
   const empl = o.empl && v('emp') ? o.empl : null;
-  const cols = [['#',1],['Article',1],['Réf. secondaire',v('ref2')],['Dépôt',v('dep')],[empl?empl.titre:'',!!empl],['Lot / série',v('lot')],['Consommateur',v('conso')],['Service',v('svc')],['Cond.',v('cond')],['Nombre',1,1],['Qté',v('q'),1],['P.U. HT ('+s+')',1,1],['P.U. HT ('+BASE()+')',v('puAr'),1],
+  const cols = [['#',1],['Article',1],['Réf. secondaire',v('ref2')],['Dépôt',v('dep')],[empl?empl.titre:'',!!empl],['Lot / série',v('lot')],['Consommateur',v('conso')],['Service',v('svc')],['Cond.',v('cond')],['Nombre',1,1],['Qté',v('q'),1],[QREF[d.ty]?QREF[d.ty][0]:'',v('qref')&&!!QREF[d.ty],1],['P.U. HT ('+s+')',1,1],['P.U. HT ('+BASE()+')',v('puAr'),1],
     ['Remise',v('rem'),1],['Taxe',v('tx'),1],['Total HT ('+s+')',v('ht'),1],['Total HT ('+BASE()+')',v('htAr'),1],['Total TTC ('+s+')',v('ttc'),1],['Total TTC ('+BASE()+')',v('ttcAr'),1],['',1]].filter(c=>c[1]);
   const rows = d.lignes.map((l,i)=>{ const a=artDe(l.a), ht=htL(l)*sens, ttc=o.ttc(d,l);
     const remTxt = +l.rem ? String(l.rem).replace('.',',') : '';
@@ -204,6 +216,7 @@ function tableLignes(d, o){
       +(v('cond')?'<td class="mini" style="white-space:nowrap">'+(l.cond?'<span title="'+esc(l.cond.tip||(l.cond.lib+' : '+FQ(l.cond.qte)+' '+uniteArt(l.a)))+'">'+esc(l.cond.lib)+'</span>':esc(uniteArt(l.a)))+'</td>':'')
       +'<td class="n">'+(m?'<input class="num" style="width:58px" value="'+FQ(l.nb!=null?l.nb:l.q)+'" oninput="'+o.fn.nb+'(\''+n+'\','+i+',this.value)">':FQ(l.nb!=null?l.nb:l.q))+'</td>'
       +(v('q')?'<td class="n">'+(m?'<input id="'+p+'-q-'+i+'" class="num" style="width:62px;'+gris+'" value="'+FQ(l.q)+'" disabled title="Quantité calculée à partir du nombre">':'<b>'+FQ(l.q)+'</b>')+'</td>':'')
+      +(v('qref')&&QREF[d.ty]?qRefCell(d,l):'')
       +'<td class="n" style="white-space:nowrap">'+(m?'<input id="'+p+'-pu-'+i+'" class="num" style="width:90px" value="'+FM(d,l.pu)+'" oninput="'+o.fn.pu+'(\''+n+'\','+i+',this.value)" title="P.U. HT en '+esc(d.dev||BASE())+'">'+(d.dev?' '+s:''):MD(d,l.pu))+(l.puUA&&l.cond?'<div class="mini">/ '+esc(l.cond.ua||l.cond.lib)+'</div>':'')+'</td>'
       /* P.U. en devise de tenue : saisissable aussi (la contre-valeur en devise est recalculée) */
       +(v('puAr')?'<td class="n" style="white-space:nowrap">'+(m&&o.fn.puAr?'<input id="'+p+'-puar-'+i+'" class="num" style="width:96px" value="'+F(l.pu*k)+'" oninput="'+o.fn.puAr+'(\''+n+'\','+i+',this.value)" title="P.U. HT en '+esc(BASE())+' ; le P.U. en '+esc(d.dev||'')+' est recalculé au cours '+FQ(k)+'">':'<span class="mini" id="'+p+'-puar-'+i+'">'+F(l.pu*k)+'</span>')+'</td>':'')
@@ -538,7 +551,9 @@ function sansEcheances(h){ const a=h.indexOf(ECH); return a<0 ? h : h.slice(0,a)
 const remNum = r => { const x = parseFloat(String(r==null?'':r).replace(',','.')); return isNaN(x) ? 0 : x; };
 function lignesConsult(d){
   const src = (d.n==='FV-2026-000142' && typeof LIGNES!=='undefined') ? LIGNES.filter(l=>l.a) : (typeof lignesDemo==='function' ? lignesDemo(d) : []);
-  return src.map(l=>({a:l.a, q:l.q, nb:l.q, cond:null, pu:l.pu, rem:remNum(l.rem), manuel:true, remManuel:true, tva:l.tva!=null?l.tva:(artDe(l.a).tva!=null?artDe(l.a).tva:20),
+  /* commande partiellement transformée : Qté = reste non transformé, Qté origine = quantité initiale */
+  const t = QREF[d.ty] && QREF[d.ty].length===1 && d.trq || null;
+  return src.map((l,i)=>({a:l.a, q:t?Math.max(0,l.q-(t[i]||0)):l.q, qo:l.q, nb:t?Math.max(0,l.q-(t[i]||0)):l.q, cond:null, pu:l.pu, rem:remNum(l.rem), manuel:true, remManuel:true, tva:l.tva!=null?l.tva:(artDe(l.a).tva!=null?artDe(l.a).tva:20),
     srcTxt:d.n==='FV-2026-000142' ? 'Prix de la pièce' : 'Ligne de démonstration'}));
 }
 function lignesLectureSeule(h, d){
@@ -697,5 +712,5 @@ W.DV_API = {TYPES:TYPES, calcPrev:calcPrev, recalc:recalc, appliquerRegles:appli
   coursDe:coursDe, symb:symb, FM:FM, rndD:rndD, enDevise:enDevise, champsDevise:champsDevise, contreValeur:contreValeur,
   majContreValeur:majContreValeur, changerDevise:changerDevise, coursALaDate:coursALaDate, champDate:champDate, dateOk:dateOk, coursPropose:coursPropose, BASE:BASE,
   tableLignes:tableLignes, saisieLigne:saisieLigne, majLigneAff:majLigneAff, majPrevAr:majPrevAr, btnChamps:btnChamps, MD:MD, choixTypes:choixTypes,
-  voir:voir, ref2De:ref2De, consoSel:consoSel, consoSvc:consoSvc, consoLigne:consoLigne};
+  voir:voir, ref2De:ref2De, consoSel:consoSel, consoSvc:consoSvc, consoLigne:consoLigne, QREF:QREF};
 })();
