@@ -813,11 +813,12 @@ window.matFichier = k => { const m=matDef(k), inp=document.createElement('input'
 /* ═══ Plans analytiques (comptabilité analytique) ═══
    Plans (axes) : code, intitulé, actif ; sections de chaque plan (SECTIONS_ANA, ext-catalogue-plus.js) : code à 5 chiffres, libellé, plan, actif.
    Seuls les plans actifs d'ici sont proposés dans Informations générales des pièces (Plan analytique, puis Section analytique).
-   Menu : Paramétrage › Organisation › Plans analytiques, juste après Sites (groupe PARAM_GROUPES défini dans ext-core.js). */
-(function(){ const R='/parametrage/plans-analytiques';
-  if(typeof NAV!=='undefined'){ const p=NAV.find(n=>n.id==='param'); if(p&&!p.sub.some(x=>x[1]===R)) p.sub.push(['Plans analytiques',R]); }
-  const g=typeof PARAM_GROUPES!=='undefined'&&PARAM_GROUPES.find(x=>x[0]==='Organisation');
-  if(g&&g[1].indexOf(R)<0){ const i=g[1].indexOf('/parametrage/sites'); g[1].splice(i<0?g[1].length:i+1,0,R); } })();
+   Menu : Comptabilité › Plan et journaux › Plans analytiques, juste sous Plan comptable (sous-menu défini dans ext-menus-groupes.js).
+   L'ancienne route /parametrage/plans-analytiques renvoie vers la nouvelle. */
+(function(){ const R='/comptabilite/plans-analytiques';
+  if(typeof NAV==='undefined') return; const m=NAV.find(n=>n.id==='compta'); if(!m || m.sub.some(x=>x[1]===R)) return;
+  const i=m.sub.findIndex(x=>x[1]==='/comptabilite/plan-comptable'); m.sub.splice(i<0?m.sub.length:i+1,0,['Plans analytiques',R]); })();
+xscr('/parametrage/plans-analytiques','Plans analytiques',['Comptabilité','Plans analytiques'],'COMPTA_CONSULTATION',()=>{ setTimeout(()=>go('/comptabilite/plans-analytiques'),0); return ''; });
 var PLANS_ANA = [
   {code:'SERV', lib:'Service',      actif:true},
   {code:'PROJ', lib:'Projet',       actif:true},
@@ -827,7 +828,7 @@ var PLANS_ANA = [
 X.paF = {plan:'', q:''};
 const paSections = () => typeof SECTIONS_ANA!=='undefined' ? SECTIONS_ANA : [];
 const paNom = c => (PLANS_ANA.find(p=>p.code===c)||{}).lib || c;
-xscr('/parametrage/plans-analytiques','Plans analytiques',['Paramétrage','Plans analytiques'],'REFERENTIEL_GESTION',()=>{
+xscr('/comptabilite/plans-analytiques','Plans analytiques',['Comptabilité','Plans analytiques'],'COMPTA_CONSULTATION',()=>{
   const F=X.paF, q=sansAccent(F.q.trim()), S=paSections().map((s,i)=>[s,i]).filter(([s])=>(!F.plan||s.plan===F.plan)&&(!q||sansAccent(s.code+' '+s.lib).includes(q)));
   return xgrid(xcard('Plans analytiques ('+PLANS_ANA.length+')',
       xtable(['Code','Intitulé','Sections','Statut','Actions'],PLANS_ANA.map((p,i)=>[
@@ -840,7 +841,7 @@ xscr('/parametrage/plans-analytiques','Plans analytiques',['Paramétrage','Plans
       +xtable(['Code','Libellé','Plan','Statut','Actions'],S.map(([s,i])=>[
         '<b class="mono">'+esc(s.code)+'</b>',esc(s.lib),esc(s.plan+' · '+paNom(s.plan)),xb(s.actif!==false?'Active':'Inactive',s.actif!==false?'o':'w'),
         prmActs([['edit','Modifier',"modal('pa-section','"+i+"|')"],['trash','Supprimer','paSectSupp('+i+')']])])),'c12'));
-},{sub:'Paramétrage · axes de la comptabilité analytique et leurs sections, repris dans les informations générales des pièces',acts:()=>xbtn('+ Nouveau plan',"modal('pa-plan','')",'s')+' '+xbtn('+ Nouvelle section',"modal('pa-section','|'+(X.paF.plan||''))",'p')});
+},{sub:'Comptabilité · axes de la comptabilité analytique et leurs sections, repris dans les informations générales des pièces',acts:()=>xbtn('+ Nouveau plan',"modal('pa-plan','')",'s')+' '+xbtn('+ Nouvelle section',"modal('pa-section','|'+(X.paF.plan||''))",'p')});
 window.paRecherche = el => { const pos=el.selectionStart; X.paF.q=el.value; render();
   const i=document.querySelector('#pg .pa-q'); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(e){} } };
 xmodal('pa-plan',a=>{ const i=a===''?-1:+a, nw=i<0, p=nw?{code:'',lib:'',actif:true}:PLANS_ANA[i];

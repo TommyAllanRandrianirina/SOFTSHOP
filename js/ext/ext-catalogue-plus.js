@@ -1120,7 +1120,7 @@ var CAT_COMPTABLES = [
   {id:'ST-MARCH', lib:'Stock de marchandises', domaine:'Stock', cptGen:'370000', cptVar:'603700', cptAna:'', actif:true},
   {id:'ST-QUAR',  lib:'Stock en quarantaine',  domaine:'Stock', cptGen:'370000', cptVar:'603700', cptAna:'QUARANTAINE', actif:true}
 ];
-/* Sections analytiques (comptabilit\u00e9 analytique) : code \u00e0 5 chiffres, libell\u00e9, plan analytique (PLANS_ANA, Param\u00e9trage \u203a Plans analytiques).
+/* Sections analytiques (comptabilit\u00e9 analytique) : code \u00e0 5 chiffres, libell\u00e9, plan analytique (PLANS_ANA, Comptabilit\u00e9 \u203a Plans analytiques).
    Dimension en plus du plan comptable, plusieurs plans en parall\u00e8le. Lien des pi\u00e8ces (Informations g\u00e9n\u00e9rales) : code de section.
    20173 : valeur du lien AXELIAISON de TomStock (matrice d'import, 1 208 lignes de mouvements) ; les autres sections sont de d\u00e9monstration. */
 var SECTIONS_ANA = [
