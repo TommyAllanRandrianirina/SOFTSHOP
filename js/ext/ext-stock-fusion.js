@@ -165,24 +165,24 @@ xmodal('art-interro', () => { const F_=X.ia, a=artDe(F_.r), m=F_.m, dep1=F_.dep!
   const V = m==='rsv' ? iaRsv(a) : m==='prix' ? iaPrix(a) : m==='mvt' ? iaMvt(a) : iaStock(a);
   const p = W_.reaParam ? reaParam(a.r, dep1) : {min:minArt(a.r), max:'—', secu:'—'};
   const menu='<div class="iam">'+IA_MENUS.map(([k,ic,l])=>'<button class="'+(m===k?'on':'')+'" onclick="iaMenu(\''+k+'\')"><span class="ic">'+ic+'</span>'+l+'</button>').join('')+'</div>';
-  const filtres = m==='prix' ? '' : '<div class="iaf"><div class="f"><label>Site</label>'+xsel([['*','Tous les sites']].concat([...new Set(DB.depots.map(d=>d.site))].map(s=>[s,s])),F_.site,"iaLieu('site',this.value)")+'</div>'
-    +'<div class="f"><label>Dépôt</label>'+xsel([['*','Tous les dépôts']].concat(DB.depots.filter(d=>F_.site==='*'||d.site===F_.site).map(d=>[d.c,d.c+' · '+d.n])),F_.dep,"iaLieu('dep',this.value)")+'</div>'
-    +'<div class="f"><label>Emplacement</label>'+(F_.dep==='*' ? '<select disabled><option>Tous les emplacements</option></select>'
-      : xsel([['*','Tous les emplacements']].concat(empsDep(F_.dep)),F_.emp,"iaLieu('emp',this.value)"))+'</div></div>';
+  /* filtres de lieu : barre du haut, à côté de l'article (masqués sur Tarifs) */
+  const filtres = m==='prix' ? '' : '<div class="f"><label>Site</label>'+xsel([['*','Tous les sites']].concat([...new Set(DB.depots.map(d=>d.site))].map(s=>[s,s])),F_.site,"iaLieu('site',this.value)",'160px')+'</div>'
+    +'<div class="f"><label>Dépôt</label>'+xsel([['*','Tous les dépôts']].concat(DB.depots.filter(d=>F_.site==='*'||d.site===F_.site).map(d=>[d.c,d.c+' · '+d.n])),F_.dep,"iaLieu('dep',this.value)",'220px')+'</div>'
+    +'<div class="f"><label>Emplacement</label>'+(F_.dep==='*' ? '<select disabled style="width:200px"><option>Tous les emplacements</option></select>'
+      : xsel([['*','Tous les emplacements']].concat(empsDep(F_.dep)),F_.emp,"iaLieu('emp',this.value)",'200px'))+'</div>';
   const info=totIa([['Unité',esc(a.u)],['Mode de suivi de stock','CMUP · '+F(a.cmup||0)+' Ar'],['Stock minimum / maximum'+(dep1?' ('+esc(dep1)+')':''),FQ(p.min)+' / '+(p.max==='—'?'—':FQ(p.max))],
     ['Stock sécurité',p.secu==='—'?'—':FQ(p.secu)],['Suivi par lot',lotsDe(a.r).length?lotsDe(a.r).length+' lot(s)':'Non']]).replace('<th>Total</th>','<th>Information</th>');
   return {s:'xl', t:'Interrogation de l\'article : '+a.r+' '+a.d,
     b:'<div class="filters" style="margin-bottom:12px"><div class="f"><label>Article</label>'
-      +'<select id="iaSel" style="width:320px">'+ARTS().filter(x=>x.q!==null).map(x=>'<option value="'+esc(x.r)+'"'+(x.r===a.r?' selected':'')+'>'+esc(x.r+' · '+x.d)+'</option>').join('')+'</select></div>'
-      +'<div class="f"><label>&nbsp;</label>'+xbtn('Afficher',"iaAfficher(document.getElementById('iaSel').value)",'s')+'</div></div>'
-      +'<div class="iag"><div>'+menu+filtres+'</div><div>'+V.tab
+      +'<select id="iaSel" style="width:260px">'+ARTS().filter(x=>x.q!==null).map(x=>'<option value="'+esc(x.r)+'"'+(x.r===a.r?' selected':'')+'>'+esc(x.r+' · '+x.d)+'</option>').join('')+'</select></div>'
+      +filtres+'<div class="f"><label>&nbsp;</label>'+xbtn('Afficher',"iaAfficher(document.getElementById('iaSel').value)",'s')+'</div></div>'
+      +'<div class="iag"><div>'+menu+'</div><div>'+V.tab
       +'<div style="height:12px"></div>'+xgrid(xcard('Informations',info,'c6')+xcard('Totaux',V.tot,'c6'))+'</div></div>',
     f:xbtn('Ouvrir la fiche article',"closeModal();ficheArticle('"+esc(a.r)+"')",'s')+'<div class="sp">'+xbtn('Fermer','closeModal()','p')+'</div>'}; });
 { const st=document.createElement('style');   /* menu vertical de la fenêtre : icônes alignées dans une colonne de largeur fixe */
   st.textContent='.iag{display:grid;grid-template-columns:200px 1fr;gap:16px;align-items:start}.iam{display:flex;flex-direction:column;gap:4px}'
     +'.iam button{display:flex;align-items:center;gap:8px;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 10px;font-size:13px;cursor:pointer;color:var(--ink-2)}'
-    +'.iam button.on{border-color:var(--primary);color:var(--primary);font-weight:600}.iam .ic{width:18px;flex:none;text-align:center}'
-    +'.iaf{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}.iaf select{width:100%}';
+    +'.iam button.on{border-color:var(--primary);color:var(--primary);font-weight:600}.iam .ic{width:18px;flex:none;text-align:center}';
   document.head.appendChild(st); }
 
 /* ── Branchement sur les écrans existants ── */
