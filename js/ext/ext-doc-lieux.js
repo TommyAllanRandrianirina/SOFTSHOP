@@ -230,12 +230,17 @@
   const comptes = k => { const R=(X.pc&&X.pc.rows)||[], L=R.filter(r=>!R.some(c=>c!==r && c.code.indexOf(r.code)===0)).map(r=>[r.code, r.code+' · '+r.lib]);
     cats(k).forEach(c=>{ if(c.cptGen && !L.some(x=>x[0]===c.cptGen)) L.push([c.cptGen, c.cptGen+' · '+c.lib]); }); return L; };
   const taxes = () => (typeof CAT_TAXES!=='undefined' ? CAT_TAXES : []).filter(t=>t.actif!==false).map(t=>[t.id, t.id+' · '+t.lib]);
-  const auxs = k => (DB.tiers||[]).filter(t=>k==='v' ? t.t==='C' : k==='a' ? t.t==='F' : true).map(t=>[t.c, t.c+' · '+t.n]);
+  /* Comptes auxiliaires proposés (fiches Clients / Fournisseurs, ext-tiers.js) : clients en vente, fournisseurs en achat, tous en stock */
+  const auxs = k => W.auxListe ? auxListe(k==='v' ? 'C' : k==='a' ? 'F' : '') : [];
   const combine = (cg,aux) => cg && aux ? cg+' · '+aux : (cg || aux || '');
-  /* Valeurs affichées : celles de la pièce, sinon les valeurs par défaut (tiers, catégorie, dépôt) */
+  /* Axes analytiques : dimensions en plus du plan comptable, une section au plus par axe (plusieurs axes en parallèle) */
+  const AXES_ANA = [['Service',['Service commercial','Service logistique','Administration']],['Projet',['Projet Alpha','Projet Bêta']],['Site',['Analakely','Ivato']]];
+  const optsAna = v => AXES_ANA.map(([a,L])=>'<optgroup label="'+esc(a)+'">'+L.map(s=>'<option value="'+esc(a+' : '+s)+'"'+(v.indexOf(a+' : '+s)>=0?' selected':'')+'>'+esc(s)+'</option>').join('')+'</optgroup>').join('');
+  /* Valeurs affichées : celles de la pièce, sinon les valeurs par défaut (tiers, catégorie, dépôt) ;
+     compte auxiliaire par défaut : celui de la fiche du tiers de la pièce */
   function infos(k,d){ const cat=d.catCpt!=null ? d.catCpt : catDefaut(k,d), c=catDe(k,cat), t=tiersDe(k,d);
-    return {ordre:d.ordre||'', cat:cat,
-      cg:d.cg!=null ? d.cg : (c&&c.cptGen)||'', ctx:d.ctx!=null ? d.ctx : (c&&c.codeTaxe)||'', aux:d.aux!=null ? d.aux : (t&&t.c)||''}; }
+    return {ordre:d.ordre||'', cat:cat, ana:d.ana||[],
+      cg:d.cg!=null ? d.cg : (c&&c.cptGen)||'', ctx:d.ctx!=null ? d.ctx : (c&&c.codeTaxe)||'', aux:d.aux!=null ? d.aux : (t && W.auxTiers ? auxTiers(t.c) : '')}; }
   /* Pièces amont : remontée des liens de transformation (source), un N° par niveau inférieur au type ouvert ;
      transfert : transfert d'origine d'un reliquat ; réévaluation : sans pièce d'origine (section masquée) */
   function origines(k,d){
@@ -288,7 +293,9 @@
         +sel('Catégorie comptable','igcat',opts(cats(k).map(c=>[c.lib, c.id+' · '+c.lib]), I.cat, 'Non renseignée'),'igCat(\''+k+'\',this.value)')
         +sel('Compte général','igcg',opts(comptes(k), I.cg, '—'),'igAux()')
         +sel('Code taxe','igctx',opts(taxes(), I.ctx, 'Sans code taxe'))
-        +sel('Compte auxiliaire','igaux',opts(auxs(k), I.aux, '—'),'igAux()')
+        +'<label>Axe analytique</label><select multiple size="4" style="height:auto" data-k="igana"'+dis+' title="Ctrl + clic : une section par axe, plusieurs axes possibles">'+optsAna(I.ana)+'</select>'
+        +inp('Compte auxiliaire','igaux',I.aux,0,'igAux()').replace('<input ','<input list="igauxL" ')
+        +'<datalist id="igauxL">'+auxs(k).map(x=>'<option value="'+esc(x[0])+'">'+esc(x[1])+'</option>').join('')+'</datalist>'
         +inp('Compte d\'imputation','igcomb',combine(I.cg, I.aux),1)+'</div>',
       f:'<div class="sp">'+(ed ? '<button class="b b-p" onclick="igOk(\''+q1(arg)+'\')">OK</button>' : '')+'<button class="b b-s" onclick="closeModal()">'+(ed?'Annuler':'Fermer')+'</button></div>'}; });
   const ig = k => document.querySelector('#overlay [data-k="'+k+'"]');
@@ -296,11 +303,14 @@
   W.igSite = (i,tous,v) => { const s=ig('igdep'+i); s.innerHTML=optsDepDoc(v, tous?'*':'', tous); if(!tous) s.selectedIndex=0; W.igDep(i, tous, s.value); };
   W.igDep = (i,tous,v) => { ig('igemp'+i).innerHTML=optsEmpDoc(v, tous?'*':'', tous); };
   W.igCat = (k,v) => { const c=catDe(k,v); if(c){ ig('igcg').value=c.cptGen||''; ig('igctx').value=c.codeTaxe||''; } W.igAux(); };
-  W.igAux = () => { ig('igcomb').value=combine(ig('igcg').value, ig('igaux').value); };
+  const auxNorm = v => String(v||'').toUpperCase().replace(/\s/g,'');   /* même format que la fiche tiers */
+  W.igAux = () => { ig('igcomb').value=combine(ig('igcg').value, auxNorm(ig('igaux').value)); };
   W.igOk = arg => { const p=String(arg).split('|'), k=p[0], d=pieceDe(k,p[1]); if(!d || !modifiable(k,d)) return closeModal();
     const A=lieux(k,d), G=A.map((g,i)=>({site:ig('igsite'+i).value, dep:ig('igdep'+i).value, emp:ig('igemp'+i).value})), cat=ig('igcat').value;
     const vide=G.find(g=>!g.dep); if(vide) return toast('Dépôt obligatoire','Aucun dépôt actif sur le site '+vide.site,'err');
-    const R={ordre:ig('igordre').value.trim(), cg:ig('igcg').value, ctx:ig('igctx').value, aux:ig('igaux').value}, g=G[0];
+    const ana=[...ig('igana').selectedOptions].map(o=>o.value), axe=ana.map(v=>v.split(' : ')[0]).find((a,i,L)=>L.indexOf(a)!==i);
+    if(axe) return toast('Axe analytique','Une seule section par axe : '+axe,'err');
+    const R={ordre:ig('igordre').value.trim(), cg:ig('igcg').value, ctx:ig('igctx').value, aux:auxNorm(ig('igaux').value), ana:ana}, g=G[0];
     /* N° d'achat (entrée) / de vente (sortie) par type : la pièce doit exister avec ce type */
     if(RATTACH[k]){ R.pieces={};
       for(const x of piecesDe(k,d)){ const v=ig('igpc'+x.ty).value;
