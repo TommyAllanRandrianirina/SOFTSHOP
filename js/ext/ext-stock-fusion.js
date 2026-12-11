@@ -178,7 +178,7 @@ xmodal('art-interro', () => { const F_=X.ia, a=artDe(F_.r), m=F_.m, dep1=F_.dep!
       +filtres+'<div class="f"><label>&nbsp;</label>'+xbtn('Afficher',"iaAfficher(document.getElementById('iaSel').value)",'s')+'</div></div>'
       +'<div class="iag"><div>'+menu+'</div><div>'+V.tab
       +'<div style="height:12px"></div>'+xgrid(xcard('Informations',info,'c6')+xcard('Totaux',V.tot,'c6'))+'</div></div>',
-    f:xbtn('Ouvrir la fiche article',"closeModal();ficheArticle('"+esc(a.r)+"')",'s')+'<div class="sp">'+xbtn('Fermer','closeModal()','p')+'</div>'}; });
+    f:'<div class="sp">'+xbtn('Fermer','closeModal()','p')+'</div>'}; });
 { const st=document.createElement('style');   /* menu vertical de la fenêtre : icônes alignées dans une colonne de largeur fixe */
   st.textContent='.iag{display:grid;grid-template-columns:200px 1fr;gap:16px;align-items:start}.iam{display:flex;flex-direction:column;gap:4px}'
     +'.iam button{display:flex;align-items:center;gap:8px;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 10px;font-size:13px;cursor:pointer;color:var(--ink-2)}'
