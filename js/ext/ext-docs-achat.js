@@ -39,8 +39,8 @@ const ttcL = (d,l) => { const tx=txDe(d,l.a), ht=A.htL(l); return ht + (tx.typeT
 /* Devise de saisie (DV_API) : montants affichés dans la devise de la pièce, contre-valeur en Ar */
 const FM = A.FM, symb = A.symb, k = d => A.coursDe(d);
 /* ── Conditionnement d'achat : unité d'achat du fournisseur de la pièce (fiche article › fournisseurs)
-   ou unité de vente de l'article. Le Nombre est saisi dans l'unité choisie ;
-   Qté (stock, en unité de vente) = Nombre × qté stock vente / qté de conditionnement. ── */
+   ou unité de vente de l'article. La Qté est saisie en unité de vente (stock) ;
+   nombre d'unités d'achat (l.nb, base du montant) = Qté × qté de conditionnement / qté stock vente. ── */
 const FQr = v => String(Math.round(v*10000)/10000).replace('.',',');
 function condsAchat(d, r){
   const e = (typeof ART_EXT!=='undefined' && ART_EXT[r]) || {}, uv = A.uniteArt(r);
@@ -54,7 +54,7 @@ function condsAchat(d, r){
 const condDefaut = (d, r) => { const c = condsAchat(d, r)[0]; return c ? c.id : ''; };
 /* Prix proposé :
    • unité d'achat du fournisseur choisie : P.U. de l'UNITÉ D'ACHAT (prix fournisseur, sinon prix d'achat de la fiche
-     × correspondance) ; montant = Nombre × P.U. ; entrée en stock = Qté (Nombre × correspondance) ;
+     × correspondance) ; montant = Qté en unité d'achat × P.U. ; entrée en stock = Qté ;
    • unité de vente : prix d'achat de la fiche article par unité de vente ; montant = Qté × P.U. */
 const prixLigne = (d, r, cond) => A.enDevise(d, cond && cond.fourn ? (cond.prix || prixAchat(r)*cond.qte) : prixAchat(r));
 const srcDe = (cond, r) => cond && cond.fourn ? (cond.prix ? 'Prix fournisseur : '+F(cond.prix)+' Ar / '+cond.ua : libPrixFiche(r)+' × '+FQr(cond.qte)+' = prix par '+cond.ua) : libPrixFiche(r);
@@ -63,8 +63,8 @@ const srcLib = l => (l.manuel ? '<span style="color:var(--warn)">prix modifié</
   + (l.cond && l.cond.fourn ? ' · <span style="color:var(--ink-3)">'+FQr(l.nb!=null?l.nb:l.q)+' '+esc(l.cond.ua)+' = '+FQr(l.q)+' '+esc(A.uniteArt(l.a))+'</span>' : '')
   + (+l.rem ? ' · rem. '+String(l.rem).replace('.',',')+' %' : '');
 function calcPrev(d, o){
-  const cond = condsAchat(d, o.r).find(c=>c.id===o.c)||null, q = (o.nb||0)*(cond?cond.qte:1);
-  const l = {a:o.r, q:q, nb:o.nb, cond:cond, puUA:!!(cond && cond.fourn), pu:o.pu!=null?o.pu:prixLigne(d, o.r, cond), manuel:o.pu!=null, rem:o.rem!=null?o.rem:0, remManuel:o.rem!=null,
+  const cond = condsAchat(d, o.r).find(c=>c.id===o.c)||null, q = o.q!=null ? +o.q||0 : (o.nb||0)*(cond?cond.qte:1);   /* o.nb : 1 unité d'achat par défaut */
+  const l = {a:o.r, q:q, nb:cond ? q/cond.qte : q, cond:cond, puUA:!!(cond && cond.fourn), pu:o.pu!=null?o.pu:prixLigne(d, o.r, cond), manuel:o.pu!=null, rem:o.rem!=null?o.rem:0, remManuel:o.rem!=null,
     srcTxt:srcDe(cond, o.r)};
   return {l:l, q:q, ht:A.htL(l), tx:txDe(d, o.r), ttc:ttcL(d,l)};
 }
@@ -74,7 +74,7 @@ function convTxt(d, r, cond, nb, q){
   if(cond) return '<b>Unité d\'achat fournisseur</b> · '+esc(cond.tip)+' — achat de <b>'+FQr(nb)+' '+esc(cond.ua)+'</b> au P.U. HT par '+esc(cond.ua)
     +' · entrée en stock : <b>'+FQr(q)+' '+esc(uv)+'</b>'+(cond.prix ? ' · prix fournisseur '+F(cond.prix)+' Ar / '+esc(cond.ua)+' (soit '+F(cond.prix/cond.qte)+' Ar / '+esc(uv)+')' : '');
   const n = condsAchat(d, r).length;
-  return '<b>Unité de vente</b> ('+esc(uv)+') · Qté = Nombre'
+  return '<b>Unité de vente</b> ('+esc(uv)+') · Qté saisie en '+esc(uv)
     +(!d.tc ? '' : n ? '' : ' · aucune unité d\'achat rattachée à ce fournisseur pour cet article (fiche article › Logistique › Fournisseurs)');
 }
 const prochainNo = ty => { const m = DB.achats.filter(x=>x.ty===ty).map(x=>+((String(x.n).match(/(\d+)$/)||[0,0])[1]));
@@ -245,7 +245,7 @@ function saisieHtml(d){
       +'<span class="mini">'+(modif?'Prix fournisseur, sinon prix d\'achat de la fiche article ; remise et code taxe ; modifiables ligne par ligne':'Lecture seule')+'</span>'+A.btnChamps('achat')+'</div>'
       +(modif ? ligneSaisie(d)+(W.LIEUX ? LIEUX.repartSaisie(d, 'ac', X.acEdit&&X.acEdit.n===d.n ? d.lignes[X.acEdit.i] : null) : '') : '')
       +A.tableLignes(d, {dom:'achat', pre:'ac', modif:modif, edit:(X.acEdit&&X.acEdit.n===n)?X.acEdit.i:null, empl:W.LIEUX?LIEUX.colonne(d,'a'):null,
-          fn:{nb:'acNb', pu:'acPU', puAr:'acPUAr', rem:'acRem', edit:'acEdit', del:'acDel'}, ttc:(d,l)=>ttcL(d,l)*sens, tx:(d,l)=>txDe(d,l.a), src:srcLib,
+          fn:{q:'acQ', pu:'acPU', puAr:'acPUAr', rem:'acRem', edit:'acEdit', del:'acDel'}, ttc:(d,l)=>ttcL(d,l)*sens, tx:(d,l)=>txDe(d,l.a), src:srcLib,
           vide:'Aucune ligne : '+(d.tc||!frnOblig(d)?'ajoutez un article ci-dessus.':'choisissez d\'abord le fournisseur, puis ajoutez les articles.')})
       +'<div class="tfoot"><span>'+d.lignes.length+' ligne(s)</span><span>Total des lignes HT <b id="ac-tot-ht2">'+FM(d,((d.brut||0)-(d.remL||0))*sens)+' '+symb(d)+'</b></span><span>TTC <b id="ac-tot-ttc2">'+FM(d,d.lignes.reduce((t,l)=>t+ttcL(d,l),0)*sens)+' '+symb(d)+'</b></span></div>'
     +'</div>'
@@ -254,12 +254,12 @@ function saisieHtml(d){
 }
 function ligneSaisie(d){
   const AR = ARTS(), E = (X.acEdit && X.acEdit.n===d.n) ? X.acEdit : null, le = E ? d.lignes[E.i] : null;
-  const ar = le ? le.a : (AR[0] && AR[0].r), ci = le ? (le.cond ? le.cond.id : '') : condDefaut(d, ar), nb = le ? (le.nb!=null?le.nb:le.q) : 1;
-  const pv = calcPrev(d, {r:ar, c:ci, nb:nb, pu:le&&le.manuel?le.pu:null, rem:le&&le.remManuel?le.rem:null});
-  return A.saisieLigne(d, {dom:'achat', pre:'ac', arts:AR, ar:ar, ci:ci, nb:nb, pv:pv, le:le, editIndex:E?E.i:null,
+  const ar = le ? le.a : (AR[0] && AR[0].r), ci = le ? (le.cond ? le.cond.id : '') : condDefaut(d, ar), o0 = le ? {q:le.q} : {nb:1};
+  const pv = calcPrev(d, Object.assign({r:ar, c:ci, pu:le&&le.manuel?le.pu:null, rem:le&&le.remManuel?le.rem:null}, o0));
+  return A.saisieLigne(d, {dom:'achat', pre:'ac', arts:AR, ar:ar, ci:ci, pv:pv, le:le, editIndex:E?E.i:null,
     fn:{add:'acAdd', art:'acArt', prev:'acPrev', annuler:'acEditAnnuler'}, optsCond:optsCond(d, ar, ci),
-    puTitre:pv.l.puUA ? 'P.U. HT par '+pv.l.cond.ua+' (unité d\'achat du fournisseur) ; montant = Nombre × P.U. ; modifiable' : 'Prix d\'achat de la fiche article, par unité de vente ; modifiable', remTitre:'Remise fournisseur ; modifiable', txLib:A.txLib, txTitre:txTitre(d,pv.tx)})
-    +'<div id="ac-add-conv" class="mini" style="margin:-4px 16px 10px;padding:6px 10px;background:var(--neutral-100);border-radius:6px;line-height:1.5">'+convTxt(d, ar, pv.l.cond, nb, pv.q)+'</div>';
+    puTitre:pv.l.puUA ? 'P.U. HT par '+pv.l.cond.ua+' (unité d\'achat du fournisseur) ; montant = Qté en '+pv.l.cond.ua+' × P.U. ; modifiable' : 'Prix d\'achat de la fiche article, par unité de vente ; modifiable', remTitre:'Remise fournisseur ; modifiable', txLib:A.txLib, txTitre:txTitre(d,pv.tx)})
+    +'<div id="ac-add-conv" class="mini" style="margin:-4px 16px 10px;padding:6px 10px;background:var(--neutral-100);border-radius:6px;line-height:1.5">'+convTxt(d, ar, pv.l.cond, pv.l.nb, pv.q)+'</div>';
 }
 /* Options : unités d'achat du fournisseur de la pièce, puis unité de vente de l'article */
 const optsCond = (d, r, sel) => { if(!r) return '<option value="">Unité</option>';
@@ -275,7 +275,7 @@ function piedHtml(d, modif){
   const remG = +d.remG ? String(d.remG).replace('.',',') : '', sens = d.sens===-1 ? -1 : 1;
   return '<div class="card c12" id="ac-pied"><div class="ch"><h3>Pied</h3><span class="mini">totaux calculés à partir des lignes</span></div>'
     +'<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,440px);gap:28px;align-items:start">'
-    +'<div class="mini" style="line-height:1.6">Total brut = somme des Nombre × P.U. HT de l\'unité d\'achat fournisseur (ou Qté × P.U. HT en unité de vente).<br>Entrée en stock : la Qté, en unité de vente.<br>Remises de ligne puis remise globale déduites : Total HT.<br>'
+    +'<div class="mini" style="line-height:1.6">Total brut = somme des Qté en unité d\'achat fournisseur × P.U. HT (ou Qté × P.U. HT en unité de vente).<br>Entrée en stock : la Qté, en unité de vente.<br>Remises de ligne puis remise globale déduites : Total HT.<br>'
       +'Taxes calculées par code taxe sur la base remisée (RG-05) : code taxe de la catégorie comptable de la pièce, à défaut taux de l\'article.</div>'
     +'<div>'
       +tr('Total brut','ac-tot-brut',FM(d,(d.brut||0)*sens))
@@ -350,18 +350,17 @@ W.achatCatCpt = (n,lib) => { const d=docA(n); if(!d) return; d.catCpt=lib; calc(
   const T=A.taxeClient(d); toast('Catégorie comptable', (lib||'Non renseignée')+' · taxe : '+(T&&T.tx?T.tx.id+' '+A.tauxLib(T.tx):'taux des articles'),'ok'); };
 function lireSaisie(){
   const g = id => document.getElementById(id), pu=g('ac-add-pu'), rf=g('ac-add-r');
-  return {r:(g('ac-add-a')||{}).value, c:(g('ac-add-c')||{}).value, nb:xnum((g('ac-add-n')||{}).value)||0,
+  return {r:(g('ac-add-a')||{}).value, c:(g('ac-add-c')||{}).value, q:xnum((g('ac-add-q')||{}).value)||0,
           pu: pu && pu.dataset.m ? (xnum(pu.value)||0) : null, rem: rf && rf.dataset.m ? (xnum(rf.value)||0) : null};
 }
 W.acPrev = () => {
   const d = docCourant(); if(!d || !estAchat(d) || !d.saisie) return; const o = lireSaisie(); if(!o.r) return;
   const v = calcPrev(d, o), g = id => document.getElementById(id), sens = d.sens===-1?-1:1;
-  if(g('ac-add-q')) g('ac-add-q').value = FQ(v.q);
   const pu = g('ac-add-pu'); if(pu && !pu.dataset.m) pu.value = FM(d,v.l.pu);
   if(g('ac-add-ht')) g('ac-add-ht').value = FM(d,v.ht*sens);
   if(g('ac-add-ttc')) g('ac-add-ttc').value = FM(d,v.ttc*sens);
   if(g('ac-add-tx')){ g('ac-add-tx').value = A.txLib(v.tx); g('ac-add-tx').title = txTitre(d, v.tx); }
-  if(g('ac-add-conv')) g('ac-add-conv').innerHTML = convTxt(d, o.r, v.l.cond, o.nb, v.q);
+  if(g('ac-add-conv')) g('ac-add-conv').innerHTML = convTxt(d, o.r, v.l.cond, v.l.nb, v.q);
   A.majPrevAr(d, 'ac', v);
 };
 W.acArt = () => { const s=document.getElementById('ac-add-a'), c=document.getElementById('ac-add-c'); if(!s||!c) return;
@@ -370,7 +369,7 @@ W.acAdd = n => {
   const d=docA(n); if(!d || d.e!==1) return;
   if(!d.tc && frnOblig(d)){ toast('Fournisseur requis','Choisissez le fournisseur avant d\'ajouter des lignes','err'); return; }
   const o = lireSaisie(); if(!o.r) return;
-  if(!(o.nb>0)){ toast('Nombre invalide','Saisissez un nombre supérieur à 0','err'); const e=document.getElementById('ac-add-n'); if(e) e.focus(); return; }
+  if(!(o.q>0)){ toast('Quantité invalide','Saisissez une quantité supérieure à 0','err'); const e=document.getElementById('ac-add-q'); if(e) e.focus(); return; }
   if(o.rem!=null && (o.rem<0 || o.rem>=100)){ toast('Remise invalide','La remise doit être comprise entre 0 et 100 %','err'); return; }
   if(o.pu!=null && !(o.pu>0) && (puOblig(d) || o.pu<0)){ toast('Prix invalide','Saisissez un prix unitaire HT supérieur à 0','err'); return; }
   const l = A.consoLigne(calcPrev(d, o).l, 'ac'), E = X.acEdit && X.acEdit.n===n ? X.acEdit : null;
@@ -379,11 +378,12 @@ W.acAdd = n => {
   calc(d); render(); const a=document.getElementById('ac-add-a'); if(a) a.focus();
 };
 W.acEdit = (n,i) => { const d=docA(n); if(!d || d.e!==1) return; X.acEdit={n:n, i:i}; render();
-  const e=document.getElementById('ac-add-n'); if(e){ e.scrollIntoView({block:'center'}); e.focus(); e.select(); } };
+  const e=document.getElementById('ac-add-q'); if(e){ e.scrollIntoView({block:'center'}); e.focus(); e.select(); } };
 W.acEditAnnuler = () => { X.acEdit = null; render(); };
 W.acDel = (n,i) => { const d=docA(n); if(!d || d.e!==1) return; X.acEdit=null; const l=d.lignes.splice(i,1)[0]; calc(d); render();
   toast('Ligne retirée', artDe(l.a).d, 'ok', ()=>{ d.lignes.splice(i,0,l); calc(d); render(); }); };
-W.acNb  = (n,i,v) => { const d=docA(n), l=d.lignes[i]; l.nb = xnum(v)||0; l.q = l.nb*(l.cond?l.cond.qte:1); majTotaux(d,i); };
+/* Qté saisie dans le tableau (unité de vente) : nombre d'unités d'achat déduit (montant au P.U. d'achat) */
+W.acQ   = (n,i,v) => { const d=docA(n), l=d.lignes[i]; l.q = xnum(v)||0; l.nb = l.q/(l.cond?l.cond.qte:1); majTotaux(d,i); };
 W.acPU  = (n,i,v) => { const d=docA(n), l=d.lignes[i]; l.pu = xnum(v)||0; l.manuel=true; majTotaux(d,i); };
 /* P.U. saisi en devise de tenue : P.U. en devise = prix tenue / cours */
 W.acPUAr = (n,i,v) => { const d=docA(n), l=d.lignes[i]; l.pu = A.rndD(d, (xnum(v)||0)/k(d)); l.manuel=true; majTotaux(d,i); };
