@@ -128,7 +128,7 @@ function changerDevise(d, code, reprix){
 }
 
 /* ── Champs affichés en saisie : paramètre par domaine (vente / achat / stock), mémorisé dans le navigateur ──
-   Article, Nombre et P.U. HT sont toujours affichés ; les colonnes en Ar n'existent que sur une pièce en devise.
+   Article, Qté et P.U. HT sont toujours affichés ; les colonnes en Ar n'existent que sur une pièce en devise.
    doms : domaines qui proposent le champ (tous par défaut) ; def:0 : masqué tant que l'utilisateur ne l'a pas coché ;
    def:[domaines] : affiché par défaut dans ces domaines seulement. */
 const DOC_DOMS = ['vente','achat'];
@@ -140,8 +140,8 @@ const CHAMPS = [
   {k:'svc',   l:'Service (du consommateur)', def:0},
   {k:'lot',   l:'Lot / N° de série (articles gérés par lot)', def:['stock']},
   {k:'cond',  l:'Conditionnement', doms:DOC_DOMS},
-  {k:'q',     l:'Quantité (calculée à partir du nombre)', doms:DOC_DOMS},
   {k:'qref',  l:'Quantité origine', doms:DOC_DOMS},
+  {k:'qcmd',  l:'Quantité commandée', doms:['stock']},
   {k:'rem',   l:'Remise %', doms:DOC_DOMS},
   {k:'tx',    l:'Taxe / code taxe', doms:DOC_DOMS},
   {k:'ht',    l:'Montant HT (devise de la pièce)', doms:DOC_DOMS},
@@ -160,7 +160,7 @@ const voir = (dom,k,d) => { const c=CHAMPS.find(x=>x.k===k); if(c && c.dev && !(
 const sauverChamps = () => { try { localStorage.setItem(CH_CLE, JSON.stringify(X.champsSaisie)); } catch(e){} };
 MODALS['champs-saisie'] = dom => ({s:'s', t:'Champs affichés en saisie · '+DOM_LIB[dom], b:
   '<div class="mini" style="margin-bottom:10px">'+(dom==='stock'?'Article, Quantité et Coût unitaire restent toujours affichés.'
-    :'Article, Nombre et P.U. HT restent toujours affichés. Les colonnes en Ar n\'apparaissent que sur une pièce saisie en devise.')+'</div>'
+    :'Article, Qté et P.U. HT restent toujours affichés. Les colonnes en Ar n\'apparaissent que sur une pièce saisie en devise.')+'</div>'
   +champsDe(dom).map(c=>'<label style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);cursor:pointer"><input type="checkbox" data-ch="'+c.k+'"'+(voir(dom,c.k,{dev:1})?' checked':'')+'> <span>'+esc(c.l)+'</span></label>').join(''),
   f:'<button class="b b-s" onclick="closeModal()">Annuler</button><div class="sp"><button class="b b-s" onclick="champsTous(\''+dom+'\')">Tout afficher</button><button class="b b-p" onclick="champsOk(\''+dom+'\')">Enregistrer</button></div>'});
 W.champsOk = dom => { const p={}; document.querySelectorAll('#overlay [data-ch]').forEach(c=>{ p[c.dataset.ch]=c.checked; });
@@ -195,18 +195,18 @@ const qRef = (d,l) => !QREF[d.ty] ? null : QREF[d.ty].length===1 ? (l.qo!=null &
 /* Libellé : « Quantité origine » (commande) ou « Quantité origine » + code de la pièce amont réelle (sinon celle attendue) */
 const qRefLib = d => { const R=QREF[d.ty]; if(!R) return ''; if(R.length===1) return R[0];
   const s=d.source && DB.docs.concat(DB.achats).find(x=>x.n===d.source); return 'Quantité origine '+(s ? s.ty : R[1]); };
-/* Repère d'écart (largeur fixe : repères alignés d'une ligne à l'autre) */
-const qRefCell = (d,l) => { const r=qRef(d,l), e=r!=null && Math.abs(r-(+l.q||0))>1e-9;
-  return '<td class="n" style="white-space:nowrap">'+(r==null ? '<span class="mini">—</span>' : FQ(r))
-    +'<span style="display:inline-block;width:16px;text-align:center;color:var(--warn)"'+(e?' title="Écart : '+FQ(l.q)+' sur la pièce pour '+FQ(r)+' en référence">◐':'>')+'</span></td>'; };
+/* Quantité de référence r et repère d'écart avec la quantité q (largeur fixe : repères alignés d'une ligne à l'autre) ;
+   repris par les entrées de stock (« Quantité commandée », ext-stock-docs.js) */
+const qEcart = (r,q) => (r==null ? '<span class="mini">—</span>' : FQ(r))
+  +'<span style="display:inline-block;width:16px;text-align:center;color:var(--warn)"'+(r!=null && Math.abs(r-(+q||0))>1e-9?' title="Écart : '+FQ(q)+' sur la pièce pour '+FQ(r)+' en référence">◐':'>')+'</span>';
+const qRefCell = (d,l) => '<td class="n" style="white-space:nowrap">'+qEcart(qRef(d,l), l.q)+'</td>';
 /* Tableau des lignes : P.U., montants HT et TTC en devise (signe) puis en Ar, colonnes selon le paramètre.
-   o : {dom, pre, modif, edit (index de la ligne en modification), fn:{nb,pu,rem,edit,del}, ttc:(d,l)=>TTC signé en devise, tx:(d,l)=>code taxe, src:l=>html, vide} */
+   o : {dom, pre, modif, edit (index de la ligne en modification), fn:{q,pu,rem,edit,del}, ttc:(d,l)=>TTC signé en devise, tx:(d,l)=>code taxe, src:l=>html, vide} */
 function tableLignes(d, o){
   const v = k => voir(o.dom,k,d), sens=d.sens===-1?-1:1, k=coursDe(d), s=symb(d), m=o.modif, n=d.n, p=o.pre;
-  const gris = 'background:var(--neutral-100);color:var(--neutral-600);cursor:not-allowed';
   /* o.empl : colonne « Emplacement » (dépôt structuré, pièce qui mouvemente le stock : LIEUX.colonne, ext-doc-lieux.js) */
   const empl = o.empl && v('emp') ? o.empl : null;
-  const cols = [['#',1],['Article',1],['Réf. secondaire',v('ref2')],['Dépôt',v('dep')],[empl?empl.titre:'',!!empl],['Lot / série',v('lot')],['Consommateur',v('conso')],['Service',v('svc')],['Cond.',v('cond')],['Nombre',1,1],['Qté',v('q'),1],[qRefLib(d),v('qref')&&!!QREF[d.ty],1],['P.U. HT ('+s+')',1,1],['P.U. HT ('+BASE()+')',v('puAr'),1],
+  const cols = [['#',1],['Article',1],['Réf. secondaire',v('ref2')],['Dépôt',v('dep')],[empl?empl.titre:'',!!empl],['Lot / série',v('lot')],['Consommateur',v('conso')],['Service',v('svc')],['Cond.',v('cond')],['Qté',1,1],[qRefLib(d),v('qref')&&!!QREF[d.ty],1],['P.U. HT ('+s+')',1,1],['P.U. HT ('+BASE()+')',v('puAr'),1],
     ['Remise',v('rem'),1],['Taxe',v('tx'),1],['Total HT ('+s+')',v('ht'),1],['Total HT ('+BASE()+')',v('htAr'),1],['Total TTC ('+s+')',v('ttc'),1],['Total TTC ('+BASE()+')',v('ttcAr'),1],['',1]].filter(c=>c[1]);
   const rows = d.lignes.map((l,i)=>{ const a=artDe(l.a), ht=htL(l)*sens, ttc=o.ttc(d,l);
     const remTxt = +l.rem ? String(l.rem).replace('.',',') : '';
@@ -219,8 +219,7 @@ function tableLignes(d, o){
       +(v('conso')?'<td style="min-width:150px">'+(m?consoSel('', l.conso||'', "dvLigneConso('"+n+"',"+i+",this.value)"):esc(consoLabel(l.conso)))+'</td>':'')
       +(v('svc')?'<td class="mini">'+esc(consoSvc(l.conso)||'—')+'</td>':'')
       +(v('cond')?'<td class="mini" style="white-space:nowrap">'+(l.cond?'<span title="'+esc(l.cond.tip||(l.cond.lib+' : '+FQ(l.cond.qte)+' '+uniteArt(l.a)))+'">'+esc(l.cond.lib)+'</span>':esc(uniteArt(l.a)))+'</td>':'')
-      +'<td class="n">'+(m?'<input class="num" style="width:58px" value="'+FQ(l.nb!=null?l.nb:l.q)+'" oninput="'+o.fn.nb+'(\''+n+'\','+i+',this.value)">':FQ(l.nb!=null?l.nb:l.q))+'</td>'
-      +(v('q')?'<td class="n">'+(m?'<input id="'+p+'-q-'+i+'" class="num" style="width:62px;'+gris+'" value="'+FQ(l.q)+'" disabled title="Quantité calculée à partir du nombre">':'<b>'+FQ(l.q)+'</b>')+'</td>':'')
+      +'<td class="n">'+(m?'<input id="'+p+'-q-'+i+'" class="num" style="width:62px" value="'+FQ(l.q)+'" oninput="'+o.fn.q+'(\''+n+'\','+i+',this.value)">':'<b>'+FQ(l.q)+'</b>')+'</td>'
       +(v('qref')&&QREF[d.ty]?qRefCell(d,l):'')
       +'<td class="n" style="white-space:nowrap">'+(m?'<input id="'+p+'-pu-'+i+'" class="num" style="width:90px" value="'+FM(d,l.pu)+'" oninput="'+o.fn.pu+'(\''+n+'\','+i+',this.value)" title="P.U. HT en '+esc(d.dev||BASE())+'">'+(d.dev?' '+s:''):MD(d,l.pu))+(l.puUA&&l.cond?'<div class="mini">/ '+esc(l.cond.ua||l.cond.lib)+'</div>':'')+'</td>'
       /* P.U. en devise de tenue : saisissable aussi (la contre-valeur en devise est recalculée) */
@@ -245,11 +244,10 @@ function majLigneAff(d, i, o){
   /* P.U. devise ⇄ P.U. tenue : le champ en cours de saisie n'est pas réécrit */
   const val = (id,v) => { const e=document.getElementById(id); if(!e || e===document.activeElement) return; if(e.tagName==='INPUT') e.value=v; else e.textContent=v; };
   val(p+'-puar-'+i, F(l.pu*k)); val(p+'-pu-'+i, FM(d,l.pu));
-  const qi=document.getElementById(p+'-q-'+i); if(qi) qi.value=FQ(l.q);
   const sc=document.getElementById(p+'-src-'+i); if(sc && o.src) sc.innerHTML=o.src(l);
 }
 /* Ligne de saisie : mêmes champs que le tableau, selon le paramètre.
-   o : {dom, pre, arts, ar, ci, nb, pv (aperçu calculé), le (ligne en modification), editIndex, fn:{add,art,prev,annuler}, optsCond, puTitre, remTitre, txLib, txTitre} */
+   o : {dom, pre, arts, ar, ci, pv (aperçu calculé, quantité pv.q), le (ligne en modification), editIndex, fn:{add,art,prev,annuler}, optsCond, puTitre, remTitre, txLib, txTitre} */
 function saisieLigne(d, o){
   const v = k => voir(o.dom,k,d), sens=d.sens===-1?-1:1, k=coursDe(d), s=symb(d), p=o.pre+'-add', pv=o.pv, le=o.le, n=d.n;
   const kd = 'onkeydown="if(event.key===\'Enter\'){event.preventDefault();'+o.fn.add+'(\''+n+'\');}"';
@@ -264,8 +262,7 @@ function saisieLigne(d, o){
     +(v('conso')?f('width:160px','Consommateur',consoSel(p+'-co', le?le.conso||'':'', "dvSaisieConso('"+o.pre+"',this.value)")):'')
     +(v('svc')?f('width:130px','Service','<input id="'+p+'-svc" value="'+esc(consoSvc(le&&le.conso)||'—')+'" disabled style="'+gris+'" title="Service du consommateur (Paramétrage › Services)">'):'')
     +(v('cond')?f('width:110px','Cond.','<select id="'+p+'-c" onchange="'+o.fn.prev+'()">'+o.optsCond+'</select>','Conditionnement'):'')
-    +f('width:74px','Nombre','<input id="'+p+'-n" class="num" value="'+FQ(o.nb)+'" oninput="'+o.fn.prev+'()" '+kd+'>')
-    +(v('q')?f('width:70px','Qté','<input id="'+p+'-q" class="num" value="'+FQ(pv.q)+'" disabled title="Quantité calculée à partir du nombre">'):'')
+    +f('width:74px','Qté','<input id="'+p+'-q" class="num" value="'+FQ(pv.q)+'" oninput="'+o.fn.prev+'()" title="Quantité en unité de vente de l\'article (conditionnement : quantité équivalente)" '+kd+'>')
     +f('width:104px','P.U. HT ('+s+')','<input id="'+p+'-pu" class="num" value="'+FM(d,pv.l.pu)+'"'+(le&&le.manuel?' data-m="1"':'')+' oninput="this.dataset.m=1;'+o.fn.prev+'()" title="'+esc(o.puTitre)+'" '+kd+'>')
     +(v('puAr')?f('width:104px','P.U. HT ('+BASE()+')','<input id="'+p+'-puar" class="num" value="'+F(pv.l.pu*k)+'" oninput="dvPuTenue(\''+o.pre+'\',\''+o.fn.prev+'\')" title="P.U. HT en '+esc(BASE())+' ; le P.U. en devise est recalculé au cours '+FQ(k)+'" '+kd+'>'):'')
     +(v('rem')?f('width:64px','Rem. %','<input id="'+p+'-r" class="num" value="'+String(+pv.l.rem||0).replace('.',',')+'"'+(le&&le.remManuel?' data-m="1"':'')+' oninput="this.dataset.m=1;'+o.fn.prev+'()" title="'+esc(o.remTitre)+'" '+kd+'>','Remise %'):'')
@@ -311,7 +308,7 @@ const taxeLigne = (d,l) => { const tx = txArt(d,l.a);
   const cg = 1-(+d.remG||0)/100;
   return {tx:tx, base:htL(l)*cg, m: tx.typeTaux==='Quantite' ? tx.taux*l.q/coursDe(d) : htL(l)*cg*tx.taux/100}; };   /* taxe à l'unité (Ar) convertie en devise */
 /* Montant HT d'une ligne : quantité × prix unitaire, remise de ligne déduite */
-/* Quantité facturée : le Nombre quand le P.U. porte sur l'unité d'achat du fournisseur (l.puUA, documents d'achat),
+/* Quantité facturée : le nombre d'unités d'achat (l.nb = Qté ÷ correspondance) quand le P.U. porte sur l'unité d'achat du fournisseur (l.puUA, documents d'achat),
    sinon la Qté en unité de vente. L'entrée en stock reste toujours la Qté. */
 const qFac = l => l.puUA ? (+l.nb||0) : l.q;
 const htL = l => qFac(l)*l.pu*(1-(+l.rem||0)/100);
@@ -484,14 +481,14 @@ function saisieHtml(d){
       +'<span class="mini">'+(modif?'Prix et remise : règles de Catalogue › Tarifs (tarifs particuliers, grilles de quantités, grille tarifaire de la pièce, remises) ; modifiables ligne par ligne':'Lecture seule')+'</span>'+btnChamps('vente')+'</div>'
       +(modif ? (function(){
           const A=ARTS().filter(a=>a.pv>0), E=(X.dvEdit&&X.dvEdit.n===d.n)?X.dvEdit:null, le=E?d.lignes[E.i]:null;
-          const ar=le?le.a:(A[0]&&A[0].r), ci=le&&le.cond?le.cond.id:'', nb=le?(le.nb!=null?le.nb:le.q):1;
-          const pv=calcPrev(d,{r:ar, c:ci, nb:nb, pu:le&&le.manuel?le.pu:null, rem:le&&le.remManuel?le.rem:null});
-          return saisieLigne(d, {dom:'vente', pre:'dv', arts:A, ar:ar, ci:ci, nb:nb, pv:pv, le:le, editIndex:E?E.i:null,
+          const ar=le?le.a:(A[0]&&A[0].r), ci=le&&le.cond?le.cond.id:'';
+          const pv=calcPrev(d,{r:ar, c:ci, q:le?le.q:1, pu:le&&le.manuel?le.pu:null, rem:le&&le.remManuel?le.rem:null});
+          return saisieLigne(d, {dom:'vente', pre:'dv', arts:A, ar:ar, ci:ci, pv:pv, le:le, editIndex:E?E.i:null,
             fn:{add:'docvAdd', art:'docvArt', prev:'docvPrev', annuler:'docvEditAnnuler'}, optsCond:optsCond(ar, ci),
             puTitre:'Prix des règles de Catalogue › Tarifs ; modifiable', remTitre:'Remise des règles de Catalogue › Tarifs ; modifiable',
             txLib:txLib, txTitre:txTitre(d,pv.tx)}); })()+(W.LIEUX ? LIEUX.repartSaisie(d, 'dv', X.dvEdit&&X.dvEdit.n===d.n ? d.lignes[X.dvEdit.i] : null) : '') : '')
       +tableLignes(d, {dom:'vente', pre:'dv', modif:modif, edit:(X.dvEdit&&X.dvEdit.n===d.n)?X.dvEdit.i:null, empl:W.LIEUX?LIEUX.colonne(d,'v'):null,
-          fn:{nb:'docvNb', pu:'docvPU', puAr:'docvPUAr', rem:'docvRem', edit:'docvEdit', del:'docvDel'}, ttc:ttcL, tx:(d,l)=>taxeLigne(d,l).tx, src:srcLib,
+          fn:{q:'docvQ', pu:'docvPU', puAr:'docvPUAr', rem:'docvRem', edit:'docvEdit', del:'docvDel'}, ttc:ttcL, tx:(d,l)=>taxeLigne(d,l).tx, src:srcLib,
           vide:'Aucune ligne : '+(d.t?'ajoutez un article ci-dessus.':'choisissez d\'abord le client, puis ajoutez les articles.')})
       +'<div class="tfoot"><span>'+d.lignes.length+' ligne(s)</span><span>Total des lignes HT <b id="dv-tot-ht2">'+FM(d,((d.brut||0)-(d.remL||0))*sens)+' '+symb(d)+'</b></span><span>TTC <b id="dv-tot-ttc2">'+FM(d,d.lignes.reduce((t,l)=>t+ttcL(d,l),0))+' '+symb(d)+'</b></span></div>'
     +'</div>'
@@ -625,8 +622,8 @@ W.docvCatCpt = (n,lib) => { const d=docN(n); if(!d) return; d.catCpt=lib; recalc
   const T=taxeClient(d); toast('Catégorie comptable', (lib||'Non renseignée')+' · taxe : '+(T&&T.tx?T.tx.id+' '+tauxLib(T.tx):'taux des articles'),'ok'); };
 /* Ligne de saisie : quantité, prix (règles de Tarifs sauf saisie), remise, montants HT et TTC de la ligne */
 function calcPrev(d, o){
-  const cond = condsArt(o.r).find(c=>c.id===o.c)||null, q = (o.nb||0)*(cond?cond.qte:1);
-  const l = {a:o.r, q:q, cond:cond, nb:o.nb, manuel:o.pu!=null, pu:o.pu!=null?o.pu:0, remManuel:o.rem!=null, rem:o.rem!=null?o.rem:0};
+  const cond = condsArt(o.r).find(c=>c.id===o.c)||null, q = +o.q||0;   /* Qté saisie en unité de vente */
+  const l = {a:o.r, q:q, cond:cond, nb:cond ? q/cond.qte : q, manuel:o.pu!=null, pu:o.pu!=null?o.pu:0, remManuel:o.rem!=null, rem:o.rem!=null?o.rem:0};
   appliquerRegles(d, l);
   const ht = htL(l), tx = taxeLigne(d, l).tx, ttc = ht + (tx.typeTaux==='Quantite' ? tx.taux*q/coursDe(d) : ht*tx.taux/100);
   return {l:l, q:q, ht:ht, ttc:ttc, tx:tx};
@@ -639,13 +636,12 @@ const txTitre = (d,tx) => { const T=taxeClient(d);
 const remVal = l => String(+l.rem||0).replace('.',',');   /* valeur de la remise affichée dans la saisie */
 function lireSaisie(){
   const g = id => document.getElementById(id), pu=g('dv-add-pu'), rf=g('dv-add-r');
-  return {r:(g('dv-add-a')||{}).value, c:(g('dv-add-c')||{}).value, nb:xnum((g('dv-add-n')||{}).value)||0,
+  return {r:(g('dv-add-a')||{}).value, c:(g('dv-add-c')||{}).value, q:xnum((g('dv-add-q')||{}).value)||0,
           pu: pu && pu.dataset.m ? (xnum(pu.value)||0) : null, rem: rf && rf.dataset.m ? (xnum(rf.value)||0) : null};
 }
 W.docvPrev = () => {
   const d = docCourant(); if(!d || !d.saisie) return; const o = lireSaisie(); if(!o.r) return;
   const v = calcPrev(d, o), g = id => document.getElementById(id);
-  if(g('dv-add-q')) g('dv-add-q').value = FQ(v.q);
   const pu = g('dv-add-pu'); if(pu && !pu.dataset.m) pu.value = FM(d,v.l.pu);
   const rf = g('dv-add-r'); if(rf && !rf.dataset.m) rf.value = remVal(v.l);   /* remise des règles, tant qu'elle n'est pas saisie */
   if(g('dv-add-ht')) g('dv-add-ht').value = FM(d,v.ht*(d.sens===-1?-1:1));
@@ -657,7 +653,7 @@ W.docvAdd = n => {
   const d=docN(n); if(!d || d.e!==1) return;
   if(!d.t){ toast('Client requis','Choisissez le client avant d\'ajouter des lignes : ses prix en dépendent','err'); return; }
   const o = lireSaisie(); if(!o.r) return;
-  if(!(o.nb>0)){ toast('Nombre invalide','Saisissez un nombre supérieur à 0','err'); const e=document.getElementById('dv-add-n'); if(e) e.focus(); return; }
+  if(!(o.q>0)){ toast('Quantité invalide','Saisissez une quantité supérieure à 0','err'); const e=document.getElementById('dv-add-q'); if(e) e.focus(); return; }
   if(o.rem!=null && (o.rem<0 || o.rem>=100)){ toast('Remise invalide','La remise doit être comprise entre 0 et 100 %','err'); return; }
   if(o.pu!=null && !(o.pu>0)){ toast('Prix invalide','Saisissez un prix unitaire HT supérieur à 0','err'); return; }
   const l = consoLigne(calcPrev(d, o).l, 'dv'), E = X.dvEdit && X.dvEdit.n===n ? X.dvEdit : null;
@@ -667,14 +663,14 @@ W.docvAdd = n => {
 };
 /* Modification d'une ligne du brouillon : la ligne est rechargée dans la ligne de saisie */
 W.docvEdit = (n,i) => { const d=docN(n); if(!d || d.e!==1) return; X.dvEdit={n:n, i:i}; render();
-  const e=document.getElementById('dv-add-n'); if(e){ e.scrollIntoView({block:'center'}); e.focus(); e.select(); } };
+  const e=document.getElementById('dv-add-q'); if(e){ e.scrollIntoView({block:'center'}); e.focus(); e.select(); } };
 W.docvEditAnnuler = () => { X.dvEdit = null; render(); };
-/* Ligne d'ajout : liste des conditionnements de l'article ; Nombre × conditionnement = quantité */
+/* Ligne d'ajout : liste des conditionnements de l'article (la Qté reste saisie en unité de vente) */
 const optsCond = (r, sel) => '<option value="">'+esc(r?uniteArt(r):'Unité')+'</option>'
   + (r ? condsArt(r).map(c=>'<option value="'+esc(c.id)+'"'+(c.id===sel?' selected':'')+' title="'+esc(c.lib+' : '+FQ(c.qte)+' '+uniteArt(r))+'">'+esc(c.lib)+'</option>').join('') : '');
 W.docvArt = () => { const s=document.getElementById('dv-add-a'), c=document.getElementById('dv-add-c'); if(!s||!c) return;
   c.innerHTML=optsCond(s.value); const pu=document.getElementById('dv-add-pu'), rf=document.getElementById('dv-add-r'); if(pu) delete pu.dataset.m; if(rf) delete rf.dataset.m; docvCalcQ(); };
-W.docvCalcQ = () => docvPrev();   /* nombre ou conditionnement modifié : quantité, prix, montants recalculés */
+W.docvCalcQ = () => docvPrev();   /* quantité ou conditionnement modifié : prix et montants recalculés */
 W.docvRemG = (n,v) => { const d=docN(n); d.remG = Math.min(99.99, Math.max(0, xnum(v)||0)); majTotaux(d); };
 W.docvRem = (n,i,v) => { const d=docN(n), l=d.lignes[i]; l.rem = Math.min(99.99, Math.max(0, xnum(v)||0)); l.remManuel=true;
   const e=document.getElementById('dv-src-'+i); if(e) e.innerHTML=srcLib(l); majTotaux(d,i); };
@@ -684,9 +680,8 @@ function majRegleLigne(d,i){ const l=d.lignes[i]; appliquerRegles(d,l);
   if(pu && document.activeElement!==pu) pu.value=FM(d,l.pu);
   if(rm && document.activeElement!==rm) rm.value=+l.rem?String(l.rem).replace('.',','):'';
   if(sc) sc.innerHTML=srcLib(l); }
-/* Ligne avec conditionnement : on saisit le nombre ; quantité = nombre × unités du conditionnement */
-W.docvNb = (n,i,v) => { const d=docN(n), l=d.lignes[i]; l.nb = xnum(v)||0; l.q = l.nb*(l.cond?l.cond.qte:1); majRegleLigne(d,i); majTotaux(d,i); };
-W.docvQ  = (n,i,v) => { const d=docN(n); d.lignes[i].q = xnum(v)||0; majTotaux(d,i); };
+/* Qté saisie dans le tableau (unité de vente) : prix et remise des paliers recalculés ; nombre de conditionnements déduit */
+W.docvQ  = (n,i,v) => { const d=docN(n), l=d.lignes[i]; l.q = xnum(v)||0; l.nb = l.q/(l.cond?l.cond.qte:1); majRegleLigne(d,i); majTotaux(d,i); };
 W.docvPU = (n,i,v) => { const d=docN(n), l=d.lignes[i]; l.pu = xnum(v)||0; l.manuel=true;
   const e=document.getElementById('dv-src-'+i); if(e) e.innerHTML=srcLib(l); majTotaux(d,i); };
 /* P.U. saisi en devise de tenue : P.U. en devise = prix tenue / cours */
@@ -717,5 +712,5 @@ W.DV_API = {TYPES:TYPES, calcPrev:calcPrev, recalc:recalc, appliquerRegles:appli
   coursDe:coursDe, symb:symb, FM:FM, rndD:rndD, enDevise:enDevise, champsDevise:champsDevise, contreValeur:contreValeur,
   majContreValeur:majContreValeur, changerDevise:changerDevise, coursALaDate:coursALaDate, champDate:champDate, dateOk:dateOk, coursPropose:coursPropose, BASE:BASE,
   tableLignes:tableLignes, saisieLigne:saisieLigne, majLigneAff:majLigneAff, majPrevAr:majPrevAr, btnChamps:btnChamps, MD:MD, choixTypes:choixTypes,
-  voir:voir, ref2De:ref2De, consoSel:consoSel, consoSvc:consoSvc, consoLigne:consoLigne, QREF:QREF, qRefLib:qRefLib};
+  voir:voir, ref2De:ref2De, consoSel:consoSel, consoSvc:consoSvc, consoLigne:consoLigne, QREF:QREF, qRefLib:qRefLib, qRef:qRef, qEcart:qEcart};
 })();

@@ -71,26 +71,37 @@ W_.sdNouveau = k => { const S_=sitesOk(), site=S_.indexOf(DB.site)>=0?DB.site:(S
 /* Site et dépôt liés : changer de site reprend le premier dépôt du site si le dépôt choisi n'en fait pas partie */
 W_.sdEntete = (k,f,v) => { const d=cur(k); if(!d||d.st!==ST.B) return;
   if(f==='site'){ if(siteDe(d.dep)===v) { d.site=v; return render(); } const L=depsSite(v); if(!L.length) return ko('Aucun dépôt','Aucun dépôt actif sur le site '+v+'.'); d.site=v; f='dep'; v=L[0].c; }
-  d[f]=v; if(f==='dep'){ d.site=siteDe(v); d.lignes.forEach(l=>{ l.lot=''; }); } if(f==='dep'||f==='motif') reserver(k,d); render(); };
+  d[f]=v; if(f==='dep'){ d.site=siteDe(v); d.lignes.forEach(l=>{ l.lot=''; }); } if(f==='dep'||f==='motif') reserver(k,d);
+  /* Référence = n° de BC : quantité commandée reprise sur les lignes qui n'en ont pas */
+  if(f==='ref' && k==='entrees') d.lignes.forEach(l=>{ if(l.qc==null) l.qc=qcBC(d,l.r); });
+  render(); };
 /* Ligne de saisie : état par document {r, lot, q, cu, i = n° de la ligne en modification} */
 X.sd.add = X.sd.add || {};
 const addDe = d => X.sd.add[d.n] = X.sd.add[d.n] || {};
-const lireQ = () => { const q=document.getElementById('sd-add-q'), c=document.getElementById('sd-add-cu'); return {q:xnum(q?q.value:0), cu:Math.max(0,xnum(c?c.value:0))}; };
-/* article ou lot changé : quantité et coût tapés conservés, le coût repart du CMUP au changement d'article */
-W_.sdAddSet = (k,f,v) => { const d=cur(k); if(!d||d.st!==ST.B) return; const A=addDe(d), s=lireQ(), co=document.getElementById('sd-add-co'); A.q=s.q||1; A.cu=s.cu; if(co) A.conso=co.value;
-  if(f==='r'){ A.r=v; A.lot=''; A.cu=null; } else A.lot=v; render(); };
+/* qc : quantité commandée (entrée de stock, facultative) ; champ vide → null, champ masqué → undefined */
+const lireQ = () => { const q=document.getElementById('sd-add-q'), c=document.getElementById('sd-add-cu'), qc=document.getElementById('sd-add-qc');
+  return {q:xnum(q?q.value:0), cu:Math.max(0,xnum(c?c.value:0)), qc:qc ? (qc.value.trim()==='' ? null : Math.max(0,xnum(qc.value))) : undefined}; };
+/* Quantité commandée proposée : quantité origine de l'article dans le BC saisi en « Référence » (DV_API.qRef) */
+const bcDe = d => { const n=String(d.ref||'').trim().toUpperCase(); return n && W_.DV_API ? DB.achats.find(x=>x.ty==='BC'&&x.n===n) : null; };
+const qcBC = (d,r) => { const bc=bcDe(d); if(!bc) return null;
+  const L=(Array.isArray(bc.lignes)?bc.lignes:(typeof lignesDemo==='function'?lignesDemo(bc):[])).filter(l=>l.a===r);
+  return L.length ? L.reduce((s,l)=>s+(DV_API.qRef(bc,l)||0),0) : null; };
+/* article ou lot changé : quantité et coût tapés conservés, le coût repart du CMUP et la quantité commandée du BC au changement d'article */
+W_.sdAddSet = (k,f,v) => { const d=cur(k); if(!d||d.st!==ST.B) return; const A=addDe(d), s=lireQ(), co=document.getElementById('sd-add-co'); A.q=s.q||1; A.cu=s.cu; A.qc=s.qc; if(co) A.conso=co.value;
+  if(f==='r'){ A.r=v; A.lot=''; A.cu=null; A.qc=undefined; } else A.lot=v; render(); };
 W_.sdAddPrev = () => { const s=lireQ(), v=document.getElementById('sd-add-v'); if(v) v.value=F(s.q*s.cu); };
 W_.sdAddOk = k => { const d=cur(k); if(!d||d.st!==ST.B) return; const A=addDe(d), s=lireQ(), r=(document.getElementById('sd-add-a')||{}).value;
   if(!r) return ko('Article obligatoire','Choisissez l\'article de la ligne.');
   if(!(s.q>0)) return ko('Quantité invalide','La quantité doit être supérieure à 0.');
   const cu=k==='entrees'?s.cu:(artDe(r).cmup||0), co=document.getElementById('sd-add-co'), ln={r:r, lot:A.lot||'', q:s.q, cu:cu}, i=A.i;
   if(co) ln.conso = co.value;
+  if(k==='entrees'){ if(s.qc!==undefined) ln.qc=s.qc; else if(i==null) ln.qc=qcBC(d,r); }
   if(i!=null && d.lignes[i]){ const o=d.lignes[i]; if(o.r!==r){ o.lots=null; o.lotNew=null; } Object.assign(o,ln); } else d.lignes.push(ln);
   X.sd.add[d.n]={r:r}; reserver(k,d);
   const l=i!=null?d.lignes[i]:d.lignes[d.lignes.length-1];
   if(SORT(k)&&l.q>dispo(d,l)) toast('Stock insuffisant pour la réservation',artDe(l.r).d+' : '+FQ(dispo(d,l))+' disponible(s) pour '+FQ(l.q)+' · la validation sera refusée','warn');
   render(); const q=document.getElementById('sd-add-q'); if(q){ q.focus(); q.select(); } };
-W_.sdLigneEdit = (k,i) => { const d=cur(k), l=d&&d.lignes[i]; if(!l||d.st!==ST.B) return; X.sd.add[d.n]={r:l.r, lot:l.lot||'', q:l.q, cu:l.cu, conso:l.conso, i:i}; render(); };
+W_.sdLigneEdit = (k,i) => { const d=cur(k), l=d&&d.lignes[i]; if(!l||d.st!==ST.B) return; X.sd.add[d.n]={r:l.r, lot:l.lot||'', q:l.q, cu:l.cu, qc:l.qc==null?null:l.qc, conso:l.conso, i:i}; render(); };
 W_.sdAddAnnuler = k => { const d=cur(k); if(!d) return; X.sd.add[d.n]={r:addDe(d).r}; render(); };
 W_.sdLigneDel = (k,i) => { const d=cur(k); if(!d||d.st!==ST.B) return; d.lignes.splice(i,1); X.sd.add[d.n]={r:addDe(d).r}; reserver(k,d); render(); };
 W_.sdSupprimer = (k,n) => { const d=D(k).find(x=>x.n===n); if(!d||d.st!==ST.B) return ko('Suppression impossible','Seul un document en brouillon peut être supprimé.'); modal('sd-del',k+'|'+n); };
@@ -160,6 +171,7 @@ function entete(k,d,ed){ const ev=f=>'sdEntete(\''+k+'\',\''+f+'\',this.value)',
   return row(date+fSite+fDep+fMot+fRef,'fr4',0,'grid-template-columns:repeat(5,1fr);')+(fCol?row(fNo+fResp+fCol,'fr4',1,'grid-template-columns:repeat(5,1fr);'):row(fNo+fResp,'fr4',1));
 }
 const chV = c => !!(W_.DV_API && DV_API.voir('stock', c));   /* champ facultatif affiché dans les lignes (⚙ Champs affichés) */
+const qcV = k => k==='entrees' && chV('qcmd');   /* « Quantité commandée » : entrées de stock seulement */
 W_.sdLigneConso = (k,i,v) => { const d=cur(k), l=d&&d.lignes[i]; if(!l||d.st!==ST.B) return; l.conso=v; render(); };
 const notesHtml = (k,d,ed) => '<div class="f" style="margin-top:10px"><label>Notes <span class="mini" style="font-weight:400">(facultatif)</span></label><input value="'+esc(d.notes||'')+'" '+(ed?'onchange="sdEntete(\''+k+'\',\'notes\',this.value)"':'readonly')+'></div>';
 
@@ -178,7 +190,7 @@ function detail(k){ const d=cur(k), ed=d.st===ST.B, v=vtot(d), besoin=SORT(k)&&v
      (ed?saisieBar(k,d):'')
      /* champs facultatifs (⚙ Champs affichés, domaine « stock ») : Réf. secondaire, Dépôt, Emplacement, Consommateur, Service */
      +(d.lignes.length?xtable(['Article'].concat(chV('ref2')?['Réf. secondaire']:[],chV('dep')?['Dépôt']:[],chV('emp')?['Emplacement']:[],chV('conso')?['Consommateur']:[],chV('svc')?['Service']:[],
-         chV('lot')?['Lot / série']:[],['>Disponible','>Quantité','>Coût unitaire','>Valeur','Année d\'exercice','']),d.lignes.map((l,i)=>[
+         chV('lot')?['Lot / série']:[],['>Disponible','>Quantité'],qcV(k)?['>Quantité commandée']:[],['>Coût unitaire','>Valeur','Année d\'exercice','']),d.lignes.map((l,i)=>[
          '<b>'+esc(artDe(l.r).d)+'</b><br><span class="mini">'+l.r+'</span>'].concat(
          chV('ref2')?['<span class="mono mini">'+esc(DV_API.ref2De(l.r)||'—')+'</span>']:[],
          chV('dep')?['<span class="mono mini">'+esc(d.dep)+'</span>']:[],
@@ -186,7 +198,7 @@ function detail(k){ const d=cur(k), ed=d.st===ST.B, v=vtot(d), besoin=SORT(k)&&v
          chV('conso')?[ed&&W_.DV_API?DV_API.consoSel('',l.conso||'',"sdLigneConso('"+k+"',"+i+",this.value)"):esc(W_.collabLibelle?collabLibelle(l.conso)||'—':l.conso||'—')]:[],
          chV('svc')?['<span class="mini">'+esc((W_.DV_API&&DV_API.consoSvc(l.conso))||'—')+'</span>']:[],
          chV('lot')?[W_.lotsLigneHtml?lotsLigneHtml(d,i):(l.lot?'<span class="mono mini">'+esc(l.lot)+'</span>':'<span class="mini">Article</span>')]:[],[
-         FQ(dispo(d,l)),FQ(l.q),F(l.cu),F(l.q*l.cu),'<span style="display:block;background:#eef0f3;color:#6b7280;padding:4px 10px;border-radius:6px;text-align:center">'+exo(d)+'</span>',
+         FQ(dispo(d,l)),FQ(l.q)],qcV(k)?['<span style="white-space:nowrap">'+DV_API.qEcart(l.qc,l.q)+'</span>']:[],[F(l.cu),F(l.q*l.cu),'<span style="display:block;background:#eef0f3;color:#6b7280;padding:4px 10px;border-radius:6px;text-align:center">'+exo(d)+'</span>',
          ed?'<div style="display:flex;gap:6px;white-space:nowrap">'+xbtn(addDe(d).i===i?'En modification':'Modifier',"sdLigneEdit('"+k+"',"+i+")",'s',1)+xbtn('Retirer',"sdLigneDel('"+k+"',"+i+")",'s',1)+'</div>':''])),
        '<span>'+d.lignes.length+' ligne(s)</span><span>Quantité totale <b>'+FQ(qtot(d))+'</b></span><span>Valeur totale <b>'+F(v)+' Ar</b></span>')
      :'<div class="empty" style="padding:22px"><h4>Aucune ligne</h4><p>'+(ed?'Choisissez l\'article, saisissez la quantité puis « Ajouter » (ou Entrée).':'Aucun article sur ce document.')+'</p></div>'),'c12',W_.DV_API?DV_API.btnChamps('stock'):''));
@@ -194,7 +206,7 @@ function detail(k){ const d=cur(k), ed=d.st===ST.B, v=vtot(d), besoin=SORT(k)&&v
 /* ── Saisie des lignes comme sur les pièces de vente : une ligne de saisie au-dessus du tableau
    (article, lot, disponible, quantité, coût, valeur) ; « Ajouter » ou Entrée ajoute la ligne, « Modifier » la recharge ici. ── */
 function saisieBar(k,d){ const A=addDe(d), arts=stocke(), r=A.r||(arts[0]||{}).r, a=artDe(r)||{}, lots=lotsDe(d.dep,r);
-  const l={r:r, lot:A.lot||''}, dp=dispo(d,l), q=A.q!=null?A.q:1, cu=A.cu!=null&&k==='entrees'?A.cu:(a.cmup||0);
+  const l={r:r, lot:A.lot||''}, dp=dispo(d,l), q=A.q!=null?A.q:1, cu=A.cu!=null&&k==='entrees'?A.cu:(a.cmup||0), qc=A.qc!==undefined?A.qc:qcBC(d,r);
   const kd='onkeydown="if(event.key===\'Enter\'){event.preventDefault();sdAddOk(\''+k+'\');}"', gris='background:var(--neutral-100);color:var(--neutral-600)';
   const f=(w,lab,h)=>'<div class="f" style="'+w+'"><label>'+lab+'</label>'+h+'</div>';
   return (A.i!=null?'<div class="note note-w" style="margin:0 0 8px"><div><b>Modification de la ligne '+(A.i+1)+'</b> : changez les champs puis « Enregistrer ».</div></div>':'')
@@ -207,6 +219,7 @@ function saisieBar(k,d){ const A=addDe(d), arts=stocke(), r=A.r||(arts[0]||{}).r
     +(lots.length?f('width:200px','Lot','<select id="sd-add-l" onchange="sdAddSet(\''+k+'\',\'lot\',this.value)"><option value="">Article (sans lot)</option>'+lots.map(x=>'<option value="'+esc(x.lot)+'"'+(x.lot===l.lot?' selected':'')+'>'+esc(x.lot+' · DLC '+x.dlc)+'</option>').join('')+'</select>'):'')
     +f('width:96px','Disponible','<input class="num" value="'+FQ(dp)+'" disabled style="'+gris+'">')
     +f('width:84px','Quantité','<input id="sd-add-q" class="num" value="'+nf(q)+'" oninput="sdAddPrev()" '+kd+'>')
+    +(qcV(k)?f('width:130px','Quantité commandée','<input id="sd-add-qc" class="num" value="'+(qc==null?'':nf(qc))+'"'+(bcDe(d)?' title="Quantité de l\'article dans '+esc(bcDe(d).n)+' ; modifiable"':'')+' '+kd+'>'):'')
     +f('width:112px','Coût unitaire',k==='entrees'?'<input id="sd-add-cu" class="num" value="'+nf(cu)+'" oninput="sdAddPrev()" '+kd+'>':'<input id="sd-add-cu" class="num" value="'+nf(cu)+'" disabled style="'+gris+'" title="Coût moyen pondéré de l\'article">')
     +f('width:120px','Valeur','<input id="sd-add-v" class="num" value="'+F(q*cu)+'" disabled style="'+gris+'">')
     +'<div style="display:flex;gap:6px;margin-left:auto">'+(A.i!=null?'<button class="b b-s" onclick="sdAddAnnuler(\''+k+'\')" title="Annuler la modification">✕</button><button class="b b-p" onclick="sdAddOk(\''+k+'\')">Enregistrer</button>'

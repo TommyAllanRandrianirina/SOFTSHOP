@@ -27,7 +27,7 @@ const vente = d => d && LIB[d.ty];   /* pièce gérée par ces actions : vente o
 const prochainNo = (ty, achat) => achat && W.DA_API ? W.DA_API.prochainNo(ty) : A.prochainNo(ty);
 /* Lignes d'une pièce : saisies (pièces créées dans la maquette), détaillées (FV-2026-000142) ou de démonstration */
 function lignesDe(d){
-  if(Array.isArray(d.lignes)) return d.lignes.map(   /* certaines commandes de démonstration portent un nombre de lignes : lignes de démonstration */l=>({a:l.a, q:l.q, pu:l.pu, rem:+l.rem||0}));
+  if(Array.isArray(d.lignes)) return d.lignes.map(   /* certaines commandes de démonstration portent un nombre de lignes : lignes de démonstration */l=>({a:l.a, q:l.q, pu:l.pu, rem:+l.rem||0, cond:l.cond||null, puUA:!!l.puUA}));   /* conditionnement repris : P.U. de l'unité d'achat */
   if(d.n==='FV-2026-000142') return LIGNES.filter(l=>l.a).map(l=>({a:l.a, q:l.q, pu:l.pu, rem:parseFloat(String(l.rem).replace(',','.'))||0}));
   return lignesDemo(d).map(l=>({a:l.a, q:l.q, pu:l.pu, rem:0}));
 }
@@ -49,7 +49,7 @@ function creer(src, ty, lignes, date){
   const achat=estAchat(src), n=prochainNo(ty, achat);
   const doc={n:n, ty:ty, tyl:LIB[ty], sens:(ty==='FRV'||ty==='AV'||ty==='BRF')?-1:1, d:date||'14/08/2026', ec:'', t:src.t, tc:src.tc, dep:src.dep||(achat?'DEP-ACHAT':'DEP-VENTE'), ref:src.ref||'', site:src.site||'Analakely',
     cr:'R. Andria', e:1, el:'Brouillon', rel:0, rr:0, saisie:true, dev:src.dev||'', cours:src.cours||1, gr:src.gr,   /* devise et cours repris de l'origine */ catCpt:src.catCpt, remG:src.remG||0, source:src.n, origine:'Transformé de '+src.n,
-    lignes:lignes.map(l=>({a:l.a, q:l.q, nb:l.q, cond:null, pu:l.pu, rem:l.rem, manuel:true, remManuel:true, srcTxt:'Repris de '+src.n,
+    lignes:lignes.map(l=>({a:l.a, q:l.q, nb:l.cond ? l.q/l.cond.qte : l.q, cond:l.cond||null, puUA:!!l.puUA, pu:l.pu, rem:l.rem, manuel:true, remManuel:true, srcTxt:'Repris de '+src.n,
       qref:QREF[ty] && QREF[ty].length>1 && src.ty!==ty ? l.qref : undefined}))};   /* quantité origine de la ligne de la pièce amont */
   /* Prix unitaire facultatif sur la demande d'achat : ligne sans prix → prix d'achat proposé (prix de la fiche article, modifiable) */
   if(achat && ty!=='DA') doc.lignes.forEach(l=>{ if(!(l.pu>0)){ l.pu=W.DA_API.prixLigne(doc, l.a, null); l.manuel=false; l.srcTxt='Sans prix sur '+src.n+' : prix d\'achat de la fiche article'; } });
@@ -116,7 +116,7 @@ W.docTransformer = n => {
     if(!(c && c.checked && q>0)) continue;
     const emps = rep ? LX.emps(i, q) : null;
     if(typeof emps==='string') return toast('Répartition des emplacements', emps, 'err');
-    pris.push({a:R[i].a, q:q, pu:R[i].pu, rem:R[i].rem, qref:R[i].q, emps:emps}); idx.push(i); }
+    pris.push({a:R[i].a, q:q, pu:R[i].pu, rem:R[i].rem, cond:R[i].cond, puUA:R[i].puUA, qref:R[i].q, emps:emps}); idx.push(i); }
   fixerOrigine(d); d.trq=d.trq||R.map(()=>0); pris.forEach((p,j)=>{ d.trq[idx[j]]=(d.trq[idx[j]]||0)+p.q; });
   const cree=creer(d, ty, pris, date); majOrigine(d); majReste(d);
   if(frn){ cree.tc=frn.c; cree.t=frn.n; }
@@ -129,7 +129,7 @@ W.docTransformerSel = () => {
   const ty=cibleChoisie(), sel=[...S.sel].map(docDe).filter(x=>transformable(x) && CIBLES[x.ty].includes(ty));
   if(!sel.length) return toast('Aucune pièce','Aucune pièce sélectionnée ne se transforme en '+LIB[ty],'err');
   const sf=sel.filter(sansFrn); if(sf.length) return toast('Fournisseur requis', sf.map(x=>x.n).join(', ')+' : sans fournisseur. Transformez-la depuis sa ligne pour choisir le fournisseur','err');
-  const crees=sel.map(d=>{ if(d.etatAvantTransformation==null){d.etatAvantTransformation=d.e;d.elAvantTransformation=d.el;} const R=restants(d); fixerOrigine(d); d.trq=R.map(l=>l.deja+l.reste); const c=creer(d, ty, R.filter(l=>l.reste>0).map(l=>({a:l.a,q:l.reste,pu:l.pu,rem:l.rem,qref:l.q}))); majOrigine(d); majReste(d); return c.n; });
+  const crees=sel.map(d=>{ if(d.etatAvantTransformation==null){d.etatAvantTransformation=d.e;d.elAvantTransformation=d.el;} const R=restants(d); fixerOrigine(d); d.trq=R.map(l=>l.deja+l.reste); const c=creer(d, ty, R.filter(l=>l.reste>0).map(l=>({a:l.a,q:l.reste,pu:l.pu,rem:l.rem,cond:l.cond,puUA:l.puUA,qref:l.q}))); majOrigine(d); majReste(d); return c.n; });
   S.sel=new Set(); closeModal(); render();
   toast(crees.length+' '+LIB[ty].toLowerCase()+(FEM[ty]?'(s) créée(s)':'(s) créé(s)')+' en brouillon', crees.join(', '),'ok');
 };
@@ -156,7 +156,7 @@ W.imprimerDoc = (n, dup) => {
     +'<div style="text-align:right"><h1>'+esc(d.tyl||'')+'</h1><b>'+esc(d.n)+'</b><br>Date : '+esc(d.d)+(d.liv?'<br>Livraison : '+esc(d.liv):'')+'</div></div>'
     +'<p><b>'+(estAchat(d)?'Fournisseur':'Client')+' :</b> '+esc(d.t||'—')+(d.tc?' ('+esc(d.tc)+')':'')+'</p>'
     +'<table><thead><tr><th>Article</th><th>Désignation</th><th class="r">Qté</th>'+(RQ?'<th class="r">'+A.qRefLib(d)+'</th>':'')+'<th class="r">P.U. HT</th><th class="r">Remise</th><th class="r">Total HT</th></tr></thead><tbody>'
-    +L.map((l,i)=>'<tr><td>'+esc(l.a)+'</td><td>'+esc(artDe(l.a).d)+'</td><td class="r">'+FQ(l.q)+'</td>'+(RQ?'<td class="r">'+(refImp(l,i)==null?'—':FQ(refImp(l,i)))+'</td>':'')+'<td class="r">'+fm(l.pu)+'</td><td class="r">'+(l.rem?String(l.rem).replace('.',',')+' %':'—')+'</td><td class="r">'+fm(l.q*l.pu*(1-l.rem/100))+'</td></tr>').join('')
+    +L.map((l,i)=>'<tr><td>'+esc(l.a)+'</td><td>'+esc(artDe(l.a).d)+'</td><td class="r">'+FQ(l.q)+'</td>'+(RQ?'<td class="r">'+(refImp(l,i)==null?'—':FQ(refImp(l,i)))+'</td>':'')+'<td class="r">'+fm(l.pu)+'</td><td class="r">'+(l.rem?String(l.rem).replace('.',',')+' %':'—')+'</td><td class="r">'+fm((l.puUA&&l.cond ? l.q/l.cond.qte : l.q)*l.pu*(1-l.rem/100))+'</td></tr>').join('')
     +'</tbody></table><div class="tot"><div><span>Total HT</span><b>'+fm(ht)+' '+sy+'</b></div><div><span>Taxes</span><b>'+fm(tva)+' '+sy+'</b></div>'
     +'<div style="border-top:1px solid #1f2937;font-size:16px"><span>Total TTC</span><b>'+fm(ttc)+' '+sy+'</b></div>'
     +(dv?'<div style="font-size:12px;color:#6b7280"><span>Contre-valeur (cours '+FQ(d.cours)+')</span><b>'+Math.round(d.ttc).toLocaleString('fr-FR')+' Ar</b></div>':'')+'</div>'
