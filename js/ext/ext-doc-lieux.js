@@ -233,7 +233,7 @@
   /* Comptes auxiliaires proposés (fiches Clients / Fournisseurs, ext-tiers.js) : clients en vente, fournisseurs en achat, tous en stock */
   const auxs = k => W.auxListe ? auxListe(k==='v' ? 'C' : k==='a' ? 'F' : '') : [];
   const combine = (cg,aux) => cg && aux ? cg+' · '+aux : (cg || aux || '');
-  /* Axe analytique : deux champs, Plan analytique (plans actifs de Paramétrage › Plans analytiques, PLANS_ANA) puis
+  /* Axe analytique : deux champs, Plan analytique (plans actifs de Comptabilité › Plans analytiques, PLANS_ANA) puis
      Section analytique (sections du plan, SECTIONS_ANA, saisie par code ou libellé avec suggestions) ; un couple par plan,
      bouton + pour ajouter un plan. La pièce garde les codes de section (lien vers la comptabilité analytique). */
   const plansAna = () => typeof PLANS_ANA!=='undefined' ? PLANS_ANA : [];

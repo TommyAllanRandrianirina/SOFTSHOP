@@ -76,7 +76,7 @@
       ['Classement', ['/catalogue/gammes','/catalogue/categories','/catalogue/unites'], 'classe'] ],
       simples:{'/catalogue/etiquettes':'etiq'} },
     compta: { groupes:[
-      ['Plan et journaux', ['/comptabilite/plan-comptable','/comptabilite/journaux','/comptabilite/categories-comptables'], 'livre'],
+      ['Plan et journaux', ['/comptabilite/plan-comptable','/comptabilite/plans-analytiques','/comptabilite/journaux','/comptabilite/categories-comptables'], 'livre'],
       ['Taxes et devises', ['/comptabilite/codes-taxe','/comptabilite/devises'], 'devise'],
       ['Comptabilisation', ['/comptabilite/tableau-de-bord','/comptabilite/generation','/comptabilite/ecritures','/comptabilite/variation-stock','/comptabilite/schemas'], 'ecriture'] ] },
     shopia: { simples:{'/shopia':'analyse','/shopia/questions':'question','/shopia/assistant':'aide','/shopia/messagerie':'msg'} }
