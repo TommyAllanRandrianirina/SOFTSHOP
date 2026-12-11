@@ -355,6 +355,8 @@
       if(SD(k)){ if(g.site!==(d.site||'')) sdEntete(k,'site',g.site); if(g.dep!==d.dep) sdEntete(k,'dep',g.dep); }
       else if(g.site!==d.site || g.dep!==d.dep){ d.site=g.site; d.dep=g.dep; viderEmps(d); } }
     Object.assign(d, R);
+    /* entrée de stock : quantité commandée des lignes reproposée depuis le N° BC choisi (ext-stock-docs.js) */
+    if(R.pieces && W.sdMajQc) sdMajQc(k,d);
     /* catégorie comptable : recalcul des taxes de la pièce (fonction de l'en-tête) */
     if(cat!==(d.catCpt!=null ? d.catCpt : catDefaut(k,d))){ if(k==='v' && W.docvCatCpt) docvCatCpt(d.n, cat); else if(k==='a' && W.achatCatCpt) achatCatCpt(d.n, cat); else d.catCpt=cat; }
     render(); toast('Informations générales enregistrées', d.n, 'ok'); };

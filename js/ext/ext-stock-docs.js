@@ -73,7 +73,7 @@ W_.sdEntete = (k,f,v) => { const d=cur(k); if(!d||d.st!==ST.B) return;
   if(f==='site'){ if(siteDe(d.dep)===v) { d.site=v; return render(); } const L=depsSite(v); if(!L.length) return ko('Aucun dépôt','Aucun dépôt actif sur le site '+v+'.'); d.site=v; f='dep'; v=L[0].c; }
   d[f]=v; if(f==='dep'){ d.site=siteDe(v); d.lignes.forEach(l=>{ l.lot=''; }); } if(f==='dep'||f==='motif') reserver(k,d);
   /* Référence = n° de BC : quantité commandée reprise sur les lignes qui n'en ont pas */
-  if(f==='ref' && k==='entrees') d.lignes.forEach(l=>{ if(l.qc==null) l.qc=qcBC(d,l.r); });
+  if(f==='ref') sdMajQc(k,d);
   render(); };
 /* Ligne de saisie : état par document {r, lot, q, cu, i = n° de la ligne en modification} */
 X.sd.add = X.sd.add || {};
@@ -81,11 +81,14 @@ const addDe = d => X.sd.add[d.n] = X.sd.add[d.n] || {};
 /* qc : quantité commandée (entrée de stock, facultative) ; champ vide → null, champ masqué → undefined */
 const lireQ = () => { const q=document.getElementById('sd-add-q'), c=document.getElementById('sd-add-cu'), qc=document.getElementById('sd-add-qc');
   return {q:xnum(q?q.value:0), cu:Math.max(0,xnum(c?c.value:0)), qc:qc ? (qc.value.trim()==='' ? null : Math.max(0,xnum(qc.value))) : undefined}; };
-/* Quantité commandée proposée : quantité origine de l'article dans le BC saisi en « Référence » (DV_API.qRef) */
-const bcDe = d => { const n=String(d.ref||'').trim().toUpperCase(); return n && W_.DV_API ? DB.achats.find(x=>x.ty==='BC'&&x.n===n) : null; };
+/* Quantité commandée proposée : quantité origine de l'article dans le BC des Informations générales (d.pieces.BC,
+   ext-doc-lieux.js), à défaut dans le BC saisi en « Référence » (DV_API.qRef) */
+const bcDe = d => { const n=String((d.pieces&&d.pieces.BC)||d.ref||'').trim().toUpperCase(); return n && W_.DV_API ? DB.achats.find(x=>x.ty==='BC'&&x.n===n) : null; };
 const qcBC = (d,r) => { const bc=bcDe(d); if(!bc) return null;
   const L=(Array.isArray(bc.lignes)?bc.lignes:(typeof lignesDemo==='function'?lignesDemo(bc):[])).filter(l=>l.a===r);
   return L.length ? L.reduce((s,l)=>s+(DV_API.qRef(bc,l)||0),0) : null; };
+/* BC changé (Référence ou Informations générales) : quantité commandée reproposée, sauf valeur saisie à la main */
+W_.sdMajQc = (k,d) => { if(k==='entrees' && d) d.lignes.forEach(l=>{ if(!l.qcM) l.qc=qcBC(d,l.r); }); };
 /* article ou lot changé : quantité et coût tapés conservés, le coût repart du CMUP et la quantité commandée du BC au changement d'article */
 W_.sdAddSet = (k,f,v) => { const d=cur(k); if(!d||d.st!==ST.B) return; const A=addDe(d), s=lireQ(), co=document.getElementById('sd-add-co'); A.q=s.q||1; A.cu=s.cu; A.qc=s.qc; if(co) A.conso=co.value;
   if(f==='r'){ A.r=v; A.lot=''; A.cu=null; A.qc=undefined; } else A.lot=v; render(); };
@@ -95,7 +98,8 @@ W_.sdAddOk = k => { const d=cur(k); if(!d||d.st!==ST.B) return; const A=addDe(d)
   if(!(s.q>0)) return ko('Quantité invalide','La quantité doit être supérieure à 0.');
   const cu=k==='entrees'?s.cu:(artDe(r).cmup||0), co=document.getElementById('sd-add-co'), ln={r:r, lot:A.lot||'', q:s.q, cu:cu}, i=A.i;
   if(co) ln.conso = co.value;
-  if(k==='entrees'){ if(s.qc!==undefined) ln.qc=s.qc; else if(i==null) ln.qc=qcBC(d,r); }
+  /* qcM : quantité commandée saisie à la main (différente de la proposition du BC), conservée au changement de BC */
+  if(k==='entrees'){ const p=qcBC(d,r); if(s.qc!==undefined){ ln.qc=s.qc; ln.qcM=s.qc!==p; } else if(i==null){ ln.qc=p; ln.qcM=false; } }
   if(i!=null && d.lignes[i]){ const o=d.lignes[i]; if(o.r!==r){ o.lots=null; o.lotNew=null; } Object.assign(o,ln); } else d.lignes.push(ln);
   X.sd.add[d.n]={r:r}; reserver(k,d);
   const l=i!=null?d.lignes[i]:d.lignes[d.lignes.length-1];
