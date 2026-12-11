@@ -22,11 +22,11 @@ const dflt = t => ({type:t.t==='C'?'Client':'Fournisseur',coll:t.t==='C'?'411000
 const ex = t => TX[t.c]||(TX[t.c]=dflt(t));
 Object.assign(ex(DB.tiers[0]),{nif:'4001234567',stat:'47111 11 2015 0 10234',adresse:'Lot IVA 12 Analakely',region:'Analamanga',modalite:'30 jours'});
 Object.assign(ex(DB.tiers[4]),{nif:'3000456789',adresse:'Zone industrielle Dakar',pays:'Sénégal',banque:'BOA Madagascar',codeBanque:'00005',agence:'00012',numCompte:'01234567890',cle:'45',swift:'AFRIMGMGXXX',modalite:'30 jours fin de mois'});
-Object.assign(ex(DB.tiers[0]),{forme:'SARL',commercial:'Boutique Tana',email:'contact@boutiquetana.mg',tel2:'020 22 456 78',grille:'Demi-gros',remise:5,delai:30,mode:'Virement bancaire',contacts:[{nom:'Hanta Rakoto',fonction:'Gérante',tel:'034 12 345 67',email:'hanta@boutiquetana.mg',principal:true},{nom:'Tojo Andry',fonction:'Comptable',tel:'034 12 345 68',email:'',principal:false}],cre:'T. Randria'});
-Object.assign(ex(DB.tiers[1]),{forme:'Entreprise individuelle',commercial:'Épicerie Mahamasina',email:'mahamasina@epicerie.mg',grille:'Gros',remise:3,delai:15,mode:'Chèque',contacts:[{nom:'Naina Rasoa',fonction:'Responsable achats',tel:'032 45 678 90',email:'',principal:true}],cre:'T. Randria'});
+Object.assign(ex(DB.tiers[0]),{forme:'SARL',commercial:'Boutique Tana',email:'contact@boutiquetana.mg',tel2:'020 22 456 78',aux:'CLITANA',grille:'Demi-gros',remise:5,delai:30,mode:'Virement bancaire',contacts:[{nom:'Hanta Rakoto',fonction:'Gérante',tel:'034 12 345 67',email:'hanta@boutiquetana.mg',principal:true},{nom:'Tojo Andry',fonction:'Comptable',tel:'034 12 345 68',email:'',principal:false}],cre:'T. Randria'});
+Object.assign(ex(DB.tiers[1]),{forme:'Entreprise individuelle',commercial:'Épicerie Mahamasina',email:'mahamasina@epicerie.mg',aux:'CLIMAHA',grille:'Gros',remise:3,delai:15,mode:'Chèque',contacts:[{nom:'Naina Rasoa',fonction:'Responsable achats',tel:'032 45 678 90',email:'',principal:true}],cre:'T. Randria'});
 Object.assign(ex(DB.tiers[2]),{grille:'Détail',remise:0,delai:0,mode:'Espèces'});
-Object.assign(ex(DB.tiers[4]),{forme:'SA',commercial:'GMD',email:'commandes@grandsmoulins.sn',web:'www.grandsmoulins.sn',remise:2,delai:45,mode:'Virement bancaire',contacts:[{nom:'Moussa Diop',fonction:'Responsable export',tel:'+221 77 123 45 67',email:'m.diop@grandsmoulins.sn',principal:true}],cre:'N. Rabe'});
-Object.assign(ex(DB.tiers[5]),{forme:'SARL',email:'ventes@huileriesoa.mg',remise:0,delai:30,mode:'Mobile Money',cre:'N. Rabe'});
+Object.assign(ex(DB.tiers[4]),{forme:'SA',commercial:'GMD',email:'commandes@grandsmoulins.sn',web:'www.grandsmoulins.sn',aux:'FRN0021',remise:2,delai:45,mode:'Virement bancaire',contacts:[{nom:'Moussa Diop',fonction:'Responsable export',tel:'+221 77 123 45 67',email:'m.diop@grandsmoulins.sn',principal:true}],cre:'N. Rabe'});
+Object.assign(ex(DB.tiers[5]),{forme:'SARL',email:'ventes@huileriesoa.mg',aux:'FRN0045',remise:0,delai:30,mode:'Mobile Money',cre:'N. Rabe'});
 const SC = [
   {c:'CLI-000142',n:'BOUTIQUE TANA CENTRE',type:'Client',nif:'4001234567',tel:'034 12 345 67',coll:'411000',adresse:'Lot IVA 12 Analakely',region:'Analamanga',modalite:'30 jours'},
   {c:'CLI-000450',n:'RAKOTO ANDRY',type:'Client',nif:'4009876543',tel:'034 70 123 45',coll:'411000',adresse:'Ambohipo',region:'Analamanga',modalite:'Comptant'},
@@ -73,6 +73,9 @@ const contactVide = p => ({nom:'',fonction:'',tel:'',email:'',principal:!!p});
 const prochain = type => { const p=type==='Client'?'CLI-':'FRN-', m=Math.max(0,...allT().concat(SC).filter(t=>t.c.startsWith(p)).map(t=>+t.c.slice(4)||0)); return p+String(m+1).padStart(6,'0'); };
 const collectifs = type => { const pf=type==='Client'?'411':'401'; return (X.pc?X.pc.rows:[]).filter(r=>r.niv===4&&r.actif&&r.code.startsWith(pf)); };
 X.txRef = {modes:MODES_REG, grilles:grilleDyn, collectifs:collectifs};   /* repris par l'import Excel (ext-docs-import.js) */
+/* Compte auxiliaire des tiers : repris par les informations générales des pièces (ext-doc-lieux.js) */
+W.auxTiers = c => { const t=c && allT().find(x=>x.c===c); return t ? (ex(t).aux||'') : ''; };
+W.auxListe = t => allT().filter(x=>!t || x.t===t).map(x=>[ex(x).aux||'', x.c+' · '+x.n]).filter(x=>x[0]);
 W.txOpen=(type,code)=>{ const t=code?allT().find(x=>x.c===code):null, e=t?ex(t):null;
   X.txedit=code||null;
   Object.keys(TF).forEach(k=>delete TF[k]);
@@ -121,7 +124,8 @@ xmodal('tx-form',()=>{ const ed=!!X.txedit, cli=TF.t==='C', lock=ed&&TF.used, L=
       +tf('credit','Plafond de crédit',{num:1,max:15})
       +ts('mode','Mode de règlement habituel',[['','Non précisé']].concat(MODES_REG),{hint:'Mode de règlement proposé par défaut sur les pièces de ce tiers.'})
       +'<div class="f"><label>Compte collectif <span class="req">*</span></label><select'+(lock?' disabled':'')+' onchange="txSet(\'coll\',this.value)"><option value="">Sélectionner un compte collectif</option>'
-        +L.map(r=>'<option value="'+r.code+'"'+(r.code===TF.coll?' selected':'')+'>'+r.code+' · '+esc(r.lib)+'</option>').join('')+'</select>'+(L.length?'':'<span class="err" style="color:var(--danger);font-size:12px">Aucun compte collectif '+(cli?'411':'401')+' dans le plan comptable.</span>')+'</div>')
+        +L.map(r=>'<option value="'+r.code+'"'+(r.code===TF.coll?' selected':'')+'>'+r.code+' · '+esc(r.lib)+'</option>').join('')+'</select>'+(L.length?'':'<span class="err" style="color:var(--danger);font-size:12px">Aucun compte collectif '+(cli?'411':'401')+' dans le plan comptable.</span>')+'</div>'
+      +tf('aux','Compte auxiliaire',{mono:1,max:20,hint:'Texte libre, ex. '+(cli?'CLIDUP':'FRN0042')+' : détail du compte collectif pour ce tiers, repris dans les informations générales des pièces.'}))
     +bloc('Coordonnées bancaires',tf('banque','Banque',{max:150})+tf('codeBanque','Code banque',{max:20})+tf('agence','Code agence',{max:20})+tf('numCompte','Numéro de compte',{max:40})+tf('cle','Clé',{max:3})+tf('swift','SWIFT',{max:11})+tf('adrBanque','Adresse de la banque',{max:255})+tf('paysBanque','Pays de la banque'))
     +bloc('Informations propres au Shop',ts('lang','Langue des documents',['FR','MG','EN']))
     +titre('État et commentaire')
@@ -150,7 +154,11 @@ W.txSave=()=>{ const f=TF, ed=!!X.txedit, cli=f.t==='C';
   if(!ed&&T.some(t=>t.c.toLowerCase()===code.toLowerCase())) return bad('Ce code est déjà utilisé.');
   const dup=T.find(t=>t.c!==me&&(norm(t.n)===norm(f.nom)||(f.nif&&ex(t).nif===String(f.nif).trim())||(f.tel&&t.tel&&t.tel.replace(/\s/g,'')===String(f.tel).replace(/\s/g,''))));
   if(dup) return bad('Doublon possible (TIE-06) : '+dup.c+' · '+dup.n+' porte déjà le même nom, NIF ou téléphone.');
-  const flds=['adresse','region','pays','nif','stat','rcs','banque','codeBanque','agence','numCompte','cle','swift','adrBanque','paysBanque','site','coll','actif','forme','commercial','tel2','email','web','mode','commentaire'];
+  /* compte auxiliaire : texte libre en majuscules sans espaces, propre à un seul tiers */
+  f.aux=String(f.aux||'').toUpperCase().replace(/\s/g,'');
+  const dupAux=f.aux && T.find(t=>t.c!==me && ex(t).aux===f.aux);
+  if(dupAux) return bad('Compte auxiliaire déjà utilisé par '+dupAux.c+' · '+dupAux.n+'.');
+  const flds=['aux','adresse','region','pays','nif','stat','rcs','banque','codeBanque','agence','numCompte','cle','swift','adrBanque','paysBanque','site','coll','actif','forme','commercial','tel2','email','web','mode','commentaire'];
   let t;
   if(ed){ t=T.find(x=>x.c===me); t.n=f.nom.trim(); t.tel=String(f.tel).trim(); }
   else { t={c:code.toUpperCase(),n:f.nom.trim(),t:f.t,tel:String(f.tel).trim(),enc:0,pl:null,r30:0,r60:0,r90:0,rp:0,cree:1}; DB.tiers.push(t); }
