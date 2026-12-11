@@ -39,7 +39,7 @@ SCR['/stocks/reste-en-stock'] = {
       +'<th class="r">Physique</th><th class="r">Réservé</th><th class="r">Disponible</th><th class="r">Seuil</th>'
       +'<th class="r">CMUP</th><th class="r">Valorisation</th><th>État</th><th></th></tr></thead><tbody>'
     +arts.map(a=>{const[c,l]=alerte(a);const resv=window.rsvReserve?rsvReserve(a.r):0;
-      return '<tr class="clk" onclick="ficheArticle(\''+a.r+'\')" title="Ouvrir la fiche article">'
+      return '<tr class="clk" onclick="interroArt(\''+a.r+'\')" title="Interroger l\'article">'
       +'<td class="mono">'+esc(a.r)+'</td><td><b>'+esc(a.d)+'</b>'+(window.lotsInfo?lotsInfo(a.r):'')+'</td><td class="mini">'+esc(a.c)+'</td>'
       +'<td class="n" style="'+(a.q<0?'color:var(--danger);font-weight:700':'')+'">'+FQ(a.q)+'</td>'
       +'<td class="n" style="color:var(--ink-3)">'+(resv||'—')+'</td>'

@@ -109,6 +109,82 @@ const proche = r => lotsDe(r).some(l=>jRest(l)<=30);
 
 W_.rsvReserve = ref => (X.rsv||[]).filter(r=>r.r===ref&&!r.lib).reduce((s,r)=>s+(r.mode==='livre'?r.q-r.liv:r.q),0);
 
+/* ── Reste en stock : fenêtre « Interrogation de l'article » (clic sur une ligne) ──
+   Menu vertical Stock / Stock réservé / Tarifs / Mouvements, filtres Site › Dépôt › Emplacement en cascade (sauf Tarifs),
+   tableau, encadré d'informations de l'article et encadré de totaux. Réservé : X.rsv (Stocks › Réservations), comme la liste. */
+X.ia = {r:null, m:'stock', site:'*', dep:'*', emp:'*'};
+const IA_MENUS = [['stock','▦','Stock'],['rsv','◧','Stock réservé'],['prix','¤','Tarifs'],['mvt','⇅','Mouvements']];
+const resteRsv = x => x.mode==='livre' ? x.q-x.liv : x.q;
+const rsvDep = (r,dep) => (X.rsv||[]).filter(x=>x.r===r&&x.dep===dep&&!x.lib).reduce((s,x)=>s+resteRsv(x),0);
+/* emplacements d'un dépôt : structure des dépôts (LIEUX), complétée par les emplacements WMS (X.emp) */
+const empsDep = dep => { const L=W_.LIEUX ? (LIEUX.empls(dep)||[]).map(e=>[e.code, e.code+(e.zone?' · '+e.zone:'')]) : [];
+  (X.emp||[]).filter(e=>e[0]===dep && !L.some(x=>x[0]===e[1])).forEach(e=>L.push([e[1], e[1]+' · '+e[2]])); return L; };
+const empArt = (r,dep) => ((X.emp||[]).find(e=>e[0]===dep&&e[3]===r)||[])[1]||'';   // emplacement de rangement de l'article
+const qEmp = (r,dep,emp) => (X.emp||[]).filter(e=>e[0]===dep&&e[1]===emp&&e[3]===r).reduce((s,e)=>s+e[4],0);
+/* stock réel d'un dépôt, ou de l'emplacement filtré */
+const reIa = (r,c) => X.ia.emp==='*' ? ((DB.stkDep[r]||{})[c]||{re:0}).re : qEmp(r,c,X.ia.emp);
+/* dépôts retenus par les filtres ; l'emplacement ne garde que les dépôts où l'article y est rangé */
+const depsIa = () => { const F_=X.ia; return DB.depots.filter(d=>(F_.site==='*'||d.site===F_.site)&&(F_.dep==='*'||d.c===F_.dep)&&(F_.emp==='*'||empArt(F_.r,d.c)===F_.emp||qEmp(F_.r,d.c,F_.emp)>0)).map(d=>d.c); };
+const lignesDoc = d => { if(d.lignes&&d.lignes.length) return d.lignes; if(d.n==='FV-2026-000142'&&typeof LIGNES!=='undefined') return LIGNES;
+  try{ return typeof lignesDemo==='function' ? lignesDemo(d) : []; }catch(e){ return []; } };
+const remDe = l => typeof l.rem==='number' ? l.rem : parseFloat(String(l.rem||'').replace(',','.'))||0;
+/* historique des prix : lignes de l'article sur les pièces d'achat (hors demandes d'achat) ou de vente, de la plus récente à la plus ancienne */
+const histoPrix = (r,achat) => { const out=[];
+  (achat?DB.achats:DB.docs).filter(d=>d.ty!=='DA'&&d.el!=='Annulé'&&d.d).forEach(d=>lignesDoc(d).filter(l=>l.a===r).forEach(l=>{ const q=+l.q||0, pn=(+l.pu||0)*(1-remDe(l)/100);
+    out.push({d:d.d, n:d.n, ty:d.tyl||d.ty, t:d.t||'—', q:q, pn:Math.round(pn), rem:remDe(l), ht:l.ht!=null?+l.ht:Math.round(q*pn)}); }));
+  return out.sort((x,y)=>jdn(y.d)-jdn(x.d)); };
+const totIa = L => xtable(['Total','>Valeur'], L);
+
+W_.interroArt = r => { X.ia.r=r; if(!X.ia.m) X.ia.m='stock'; modal('art-interro'); };
+W_.iaAfficher = r => { if(!r) return; X.ia.r=r; X.ia.emp='*'; renderOverlay(); };
+W_.iaMenu = m => { X.ia.m=m; renderOverlay(); };
+W_.iaLieu = (f,v) => { X.ia[f]=v; if(f==='site'){ X.ia.dep='*'; X.ia.emp='*'; } if(f==='dep') X.ia.emp='*'; renderOverlay(); };   /* cascade site › dépôt › emplacement */
+
+function iaStock(a){ const r=a.r, L=depsIa().filter(c=>(DB.stkDep[r]||{})[c]).map(c=>{ const m=DB.stkDep[r][c], d=DB.depots.find(x=>x.c===c)||{};
+    const re=reIa(r,c), rs=rsvDep(r,c); return {c:c, n:d.n||c, site:d.site||'—', re:re, en:m.en||0, rs:rs, t:re+(m.en||0)-rs}; });
+  const T=L.reduce((s,x)=>({re:s.re+x.re, en:s.en+x.en, rs:s.rs+x.rs, t:s.t+x.t}),{re:0,en:0,rs:0,t:0});
+  return {tab:xtable(['Intitulé dépôt','Site','Unité','>Stock réel','>Commandé','>Réservé','>Stock à terme'], L.map(x=>['<b>'+esc(x.n)+'</b> <span class="mini">'+esc(x.c)+'</span>', esc(x.site), esc(a.u), FQ(x.re), FQ(x.en), FQ(x.rs), '<b>'+FQ(x.t)+'</b>'])
+      .concat(L.length?[['<b>Total</b>','','','<b>'+FQ(T.re)+'</b>','<b>'+FQ(T.en)+'</b>','<b>'+FQ(T.rs)+'</b>','<b>'+FQ(T.t)+'</b>']]:[])),
+    tot:totIa([['Stock réel',FQ(T.re)+' '+esc(a.u)],['Commandé (achats en cours)',FQ(T.en)],['Réservé',FQ(T.rs)],['Stock à terme (réel + commandé − réservé)','<b>'+FQ(T.t)+'</b>']])}; }
+function iaRsv(a){ const r=a.r, D_=depsIa(), re=D_.reduce((s,c)=>s+reIa(r,c),0);
+  const L=(X.rsv||[]).filter(x=>x.r===r&&D_.indexOf(x.dep)>=0), rs=L.filter(x=>!x.lib).reduce((s,x)=>s+resteRsv(x),0);
+  return {tab:xtable(['Date','N° pièce','Origine / demandeur','Dépôt','Emplacement','>Quantité réservée','État'], L.map(x=>{ const q=resteRsv(x);
+      return [esc(x.cre), '<span class="mono">'+esc(x.id)+'</span>', esc(x.doc), esc(x.dep), esc(empArt(r,x.dep)||'—'), FQ(q), x.lib?xb('Libérée','n'):xb(q>0?'Active':'Soldée',q>0?'o':'n')]; })),
+    tot:totIa([['Stock disponible',FQ(re)+' '+esc(a.u)],['Total réservé',FQ(rs)],['Disponible après réservation','<b>'+FQ(re-rs)+'</b>']])}; }
+function iaPrix(a){ const achat=xt('iaPrix')===0, L=histoPrix(a.r,achat), P=L.map(x=>x.pn), qt=L.reduce((s,x)=>s+x.q,0), ht=L.reduce((s,x)=>s+x.ht,0);
+  return {tab:xtabs('iaPrix',['Prix d\'achat','Prix de vente'])+'<div style="height:10px"></div>'
+      +xtable(['Date','N° pièce','Type',achat?'Fournisseur':'Client','>Quantité','>P.U. net','>Remise','>Montant HT'], L.map(x=>[esc(x.d), '<span class="mono">'+esc(x.n)+'</span>', esc(x.ty), esc(x.t), FQ(x.q), F(x.pn), x.rem?FQ(x.rem)+' %':'—', F(x.ht)])),
+    tot:totIa([['Prix moyen (pondéré)',qt?F(Math.round(ht/qt)):'—'],['Dernier prix',L.length?F(L[0].pn):'—'],['Prix minimum',P.length?F(Math.min.apply(null,P)):'—'],['Prix maximum',P.length?F(Math.max.apply(null,P)):'—']])}; }
+function iaMvt(a){ const r=a.r, D_=depsIa(), L=X.mvt.filter(m=>m[4]===r&&D_.indexOf(m[3])>=0);
+  let s=D_.reduce((t,c)=>t+((DB.stkDep[r]||{})[c]||{re:0}).re,0); const ent=L.filter(m=>m[5]>0).reduce((t,m)=>t+m[5],0), sor=L.filter(m=>m[5]<0).reduce((t,m)=>t-m[5],0);
+  return {tab:xtable(['Date','N° pièce','Type','Dépôt','Emplacement','>Entrée','>Sortie','>Stock après'], L.map(m=>{ const ap=s; s-=m[5];   /* stock du dépôt (les mouvements ne portent pas l'emplacement), du plus récent au plus ancien */
+      return [esc(m[0]), '<span class="mono">'+esc(m[2])+'</span>', esc(m[1]), esc(m[3]), esc(empArt(r,m[3])||'—'), m[5]>0?FQ(m[5]):'', m[5]<0?FQ(-m[5]):'', '<b>'+FQ(ap)+'</b>']; })),
+    tot:totIa([['Total entrées',FQ(ent)],['Total sorties',FQ(sor)],['Solde','<b>'+(ent-sor>0?'+':'')+FQ(ent-sor)+'</b>']])}; }
+
+xmodal('art-interro', () => { const F_=X.ia, a=artDe(F_.r), m=F_.m, dep1=F_.dep!=='*'?F_.dep:'';
+  const V = m==='rsv' ? iaRsv(a) : m==='prix' ? iaPrix(a) : m==='mvt' ? iaMvt(a) : iaStock(a);
+  const p = W_.reaParam ? reaParam(a.r, dep1) : {min:minArt(a.r), max:'—', secu:'—'};
+  const menu='<div class="iam">'+IA_MENUS.map(([k,ic,l])=>'<button class="'+(m===k?'on':'')+'" onclick="iaMenu(\''+k+'\')"><span class="ic">'+ic+'</span>'+l+'</button>').join('')+'</div>';
+  const filtres = m==='prix' ? '' : '<div class="iaf"><div class="f"><label>Site</label>'+xsel([['*','Tous les sites']].concat([...new Set(DB.depots.map(d=>d.site))].map(s=>[s,s])),F_.site,"iaLieu('site',this.value)")+'</div>'
+    +'<div class="f"><label>Dépôt</label>'+xsel([['*','Tous les dépôts']].concat(DB.depots.filter(d=>F_.site==='*'||d.site===F_.site).map(d=>[d.c,d.c+' · '+d.n])),F_.dep,"iaLieu('dep',this.value)")+'</div>'
+    +'<div class="f"><label>Emplacement</label>'+(F_.dep==='*' ? '<select disabled><option>Tous les emplacements</option></select>'
+      : xsel([['*','Tous les emplacements']].concat(empsDep(F_.dep)),F_.emp,"iaLieu('emp',this.value)"))+'</div></div>';
+  const info=totIa([['Unité',esc(a.u)],['Mode de suivi de stock','CMUP · '+F(a.cmup||0)+' Ar'],['Stock minimum / maximum'+(dep1?' ('+esc(dep1)+')':''),FQ(p.min)+' / '+(p.max==='—'?'—':FQ(p.max))],
+    ['Stock sécurité',p.secu==='—'?'—':FQ(p.secu)],['Suivi par lot',lotsDe(a.r).length?lotsDe(a.r).length+' lot(s)':'Non']]).replace('<th>Total</th>','<th>Information</th>');
+  return {s:'xl', t:'Interrogation de l\'article : '+a.r+' '+a.d,
+    b:'<div class="filters" style="margin-bottom:12px"><div class="f"><label>Article</label>'
+      +'<select id="iaSel" style="width:320px">'+ARTS().filter(x=>x.q!==null).map(x=>'<option value="'+esc(x.r)+'"'+(x.r===a.r?' selected':'')+'>'+esc(x.r+' · '+x.d)+'</option>').join('')+'</select></div>'
+      +'<div class="f"><label>&nbsp;</label>'+xbtn('Afficher',"iaAfficher(document.getElementById('iaSel').value)",'s')+'</div></div>'
+      +'<div class="iag"><div>'+menu+filtres+'</div><div>'+V.tab
+      +'<div style="height:12px"></div>'+xgrid(xcard('Informations',info,'c6')+xcard('Totaux',V.tot,'c6'))+'</div></div>',
+    f:xbtn('Ouvrir la fiche article',"closeModal();ficheArticle('"+esc(a.r)+"')",'s')+'<div class="sp">'+xbtn('Fermer','closeModal()','p')+'</div>'}; });
+{ const st=document.createElement('style');   /* menu vertical de la fenêtre : icônes alignées dans une colonne de largeur fixe */
+  st.textContent='.iag{display:grid;grid-template-columns:200px 1fr;gap:16px;align-items:start}.iam{display:flex;flex-direction:column;gap:4px}'
+    +'.iam button{display:flex;align-items:center;gap:8px;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 10px;font-size:13px;cursor:pointer;color:var(--ink-2)}'
+    +'.iam button.on{border-color:var(--primary);color:var(--primary);font-weight:600}.iam .ic{width:18px;flex:none;text-align:center}'
+    +'.iaf{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}.iaf select{width:100%}';
+  document.head.appendChild(st); }
+
 /* ── Branchement sur les écrans existants ── */
 (function(){ const o=SCR['/stocks/seuils']; if(!o) return; const r0=o.r;
   o.r=function(){ const pr=propositionsRea().filter(p=>!(X.reaOk||{})[p.r+p.type]), lab=['Propositions automatiques ('+pr.length+')','Paramétrage min / max'], t3=xtabs('rea',lab.concat('Calcul par dépôt'));
