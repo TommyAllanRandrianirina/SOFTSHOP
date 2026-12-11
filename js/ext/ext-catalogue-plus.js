@@ -1120,21 +1120,22 @@ var CAT_COMPTABLES = [
   {id:'ST-MARCH', lib:'Stock de marchandises', domaine:'Stock', cptGen:'370000', cptVar:'603700', cptAna:'', actif:true},
   {id:'ST-QUAR',  lib:'Stock en quarantaine',  domaine:'Stock', cptGen:'370000', cptVar:'603700', cptAna:'QUARANTAINE', actif:true}
 ];
-/* Sections analytiques (comptabilit\u00e9 analytique) : code \u00e0 5 chiffres, libell\u00e9, axe (plan analytique). Dimension en plus du plan
-   comptable, plusieurs axes en parall\u00e8le. Lien des pi\u00e8ces (Informations g\u00e9n\u00e9rales \u203a Axe analytique) : code de section.
+/* Sections analytiques (comptabilit\u00e9 analytique) : code \u00e0 5 chiffres, libell\u00e9, plan analytique (PLANS_ANA, Param\u00e9trage \u203a Plans analytiques).
+   Dimension en plus du plan comptable, plusieurs plans en parall\u00e8le. Lien des pi\u00e8ces (Informations g\u00e9n\u00e9rales) : code de section.
    20173 : valeur du lien AXELIAISON de TomStock (matrice d'import, 1 208 lignes de mouvements) ; les autres sections sont de d\u00e9monstration. */
 var SECTIONS_ANA = [
-  {code:'10100', lib:'Direction g\u00e9n\u00e9rale',        axe:'Service',      actif:true},
-  {code:'10200', lib:'Service commercial',        axe:'Service',      actif:true},
-  {code:'10300', lib:'Service logistique',        axe:'Service',      actif:true},
-  {code:'10400', lib:'Administration et finances',axe:'Service',      actif:true},
-  {code:'20173', lib:'Section 20173 (reprise TomStock)', axe:'Projet', actif:true},
-  {code:'20174', lib:'Projet Alpha',              axe:'Projet',       actif:true},
-  {code:'20175', lib:'Projet B\u00eata',               axe:'Projet',       actif:true},
-  {code:'30101', lib:'Analakely',                 axe:'G\u00e9ographique', actif:true},
-  {code:'30102', lib:'Ivato',                     axe:'G\u00e9ographique', actif:true},
-  {code:'30201', lib:'Direction Toamasina',       axe:'G\u00e9ographique', actif:true},
-  {code:'30301', lib:'Direction Fort-Dauphin',    axe:'G\u00e9ographique', actif:true}
+  {code:'10100', lib:'Direction g\u00e9n\u00e9rale',        plan:'SERV', actif:true},
+  {code:'10200', lib:'Service commercial',        plan:'SERV', actif:true},
+  {code:'10300', lib:'Service logistique',        plan:'SERV', actif:true},
+  {code:'10400', lib:'Administration et finances',plan:'SERV', actif:true},
+  {code:'20173', lib:'Section 20173 (reprise TomStock)', plan:'PROJ', actif:true},
+  {code:'20174', lib:'Projet Alpha',              plan:'PROJ', actif:true},
+  {code:'20175', lib:'Projet B\u00eata',               plan:'PROJ', actif:true},
+  {code:'30101', lib:'Analakely',                 plan:'GEO',  actif:true},
+  {code:'30102', lib:'Ivato',                     plan:'GEO',  actif:true},
+  {code:'30201', lib:'Direction Toamasina',       plan:'GEO',  actif:true},
+  {code:'30301', lib:'Direction Fort-Dauphin',    plan:'GEO',  actif:true},
+  {code:'40100', lib:'Budget de fonctionnement',  plan:'BUDG', actif:true}
 ];
 /* Cat\u00e9gorie comptable stock de chaque d\u00e9p\u00f4t (nouveau champ du d\u00e9p\u00f4t) : quarantaine \u00e0 part, sinon marchandises */
 (DB.depots||[]).forEach(function(d){ if(d.catStock===undefined) d.catStock = d.type==='Quarantaine' ? 'ST-QUAR' : 'ST-MARCH'; });
