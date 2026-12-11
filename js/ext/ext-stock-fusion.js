@@ -151,10 +151,23 @@ function iaRsv(a){ const r=a.r, D_=depsIa(), re=D_.reduce((s,c)=>s+reIa(r,c),0);
   return {tab:xtable(['Date','N° pièce','Origine / demandeur','Dépôt','Emplacement','>Quantité réservée','État'], L.map(x=>{ const q=resteRsv(x);
       return [esc(x.cre), '<span class="mono">'+esc(x.id)+'</span>', esc(x.doc), esc(x.dep), esc(empArt(r,x.dep)||'—'), FQ(q), x.lib?xb('Libérée','n'):xb(q>0?'Active':'Soldée',q>0?'o':'n')]; })),
     tot:totIa([['Stock disponible',FQ(re)+' '+esc(a.u)],['Total réservé',FQ(rs)],['Disponible après réservation','<b>'+FQ(re-rs)+'</b>']])}; }
-function iaPrix(a){ const achat=xt('iaPrix')===0, L=histoPrix(a.r,achat), P=L.map(x=>x.pn), qt=L.reduce((s,x)=>s+x.q,0), ht=L.reduce((s,x)=>s+x.ht,0);
+/* changements de prix déduits des pièces successives (P.U. net différent de la pièce précédente) : la pièce qui l'a généré
+   et le nombre de pièces passées ensuite au même prix ; du plus récent au plus ancien */
+const chgPrix = L => { const out=[]; L.slice().reverse().forEach(x=>{ const c=out[out.length-1];
+    if(c && c.p1===x.pn){ c.n++; return; } out.push({x:x, p0:c?c.p1:null, p1:x.pn, n:1}); });
+  return out.reverse(); };
+const lienDoc = n => '<a class="mono" href="javascript:void 0" onclick="closeModal();go(\'/document/'+esc(n)+'\')" title="Ouvrir la pièce">'+esc(n)+'</a>';
+/* hausse : défavorable à l'achat (rouge), favorable à la vente (vert) */
+const varPrix = (c,achat) => { if(c.p0==null) return '<span class="ic">•</span>Premier prix'; const v=c.p0?(c.p1-c.p0)/c.p0*100:0;
+  return '<span class="ic" style="color:'+((v>0)===achat?'var(--danger)':'var(--ok)')+'">'+(v>0?'▲':'▼')+'</span>'+(v>0?'+':'')+FQ(Math.round(v*10)/10)+' %'; };
+function iaPrix(a){ const achat=xt('iaPrix')===0, L=histoPrix(a.r,achat), C=chgPrix(L), P=L.map(x=>x.pn), qt=L.reduce((s,x)=>s+x.q,0), ht=L.reduce((s,x)=>s+x.ht,0);
   return {tab:xtabs('iaPrix',['Prix d\'achat','Prix de vente'])+'<div style="height:10px"></div>'
-      +xtable(['Date','N° pièce','Type',achat?'Fournisseur':'Client','>Quantité','>P.U. net','>Remise','>Montant HT'], L.map(x=>[esc(x.d), '<span class="mono">'+esc(x.n)+'</span>', esc(x.ty), esc(x.t), FQ(x.q), F(x.pn), x.rem?FQ(x.rem)+' %':'—', F(x.ht)])),
-    tot:totIa([['Prix moyen (pondéré)',qt?F(Math.round(ht/qt)):'—'],['Dernier prix',L.length?F(L[0].pn):'—'],['Prix minimum',P.length?F(Math.min.apply(null,P)):'—'],['Prix maximum',P.length?F(Math.max.apply(null,P)):'—']])}; }
+      +'<div class="igt">Historique des prix</div>'
+      +xtable(['Date','>Ancien prix','>Nouveau prix','Variation','Document à l\'origine','Type',achat?'Fournisseur':'Client','>Pièces à ce prix'], C.map(c=>[esc(c.x.d), c.p0==null?'—':F(c.p0), '<b>'+F(c.p1)+'</b>',
+        '<span class="iav">'+varPrix(c,achat)+'</span>', lienDoc(c.x.n), esc(c.x.ty), esc(c.x.t), c.n]))
+      +'<div class="igt">Documents</div>'
+      +xtable(['Date','N° pièce','Type',achat?'Fournisseur':'Client','>Quantité','>P.U. net','>Remise','>Montant HT'], L.map(x=>[esc(x.d), lienDoc(x.n), esc(x.ty), esc(x.t), FQ(x.q), F(x.pn), x.rem?FQ(x.rem)+' %':'—', F(x.ht)])),
+    tot:totIa([['Changements de prix',C.length?C.length-1:'—'],['Prix moyen (pondéré)',qt?F(Math.round(ht/qt)):'—'],['Dernier prix',L.length?F(L[0].pn):'—'],['Prix minimum',P.length?F(Math.min.apply(null,P)):'—'],['Prix maximum',P.length?F(Math.max.apply(null,P)):'—']])}; }
 function iaMvt(a){ const r=a.r, D_=depsIa(), L=X.mvt.filter(m=>m[4]===r&&D_.indexOf(m[3])>=0);
   let s=D_.reduce((t,c)=>t+((DB.stkDep[r]||{})[c]||{re:0}).re,0); const ent=L.filter(m=>m[5]>0).reduce((t,m)=>t+m[5],0), sor=L.filter(m=>m[5]<0).reduce((t,m)=>t-m[5],0);
   return {tab:xtable(['Date','N° pièce','Type','Dépôt','Emplacement','>Entrée','>Sortie','>Stock après'], L.map(m=>{ const ap=s; s-=m[5];   /* stock du dépôt (les mouvements ne portent pas l'emplacement), du plus récent au plus ancien */
@@ -182,7 +195,8 @@ xmodal('art-interro', () => { const F_=X.ia, a=artDe(F_.r), m=F_.m, dep1=F_.dep!
 { const st=document.createElement('style');   /* menu vertical de la fenêtre : icônes alignées dans une colonne de largeur fixe */
   st.textContent='.iag{display:grid;grid-template-columns:200px 1fr;gap:16px;align-items:start}.iam{display:flex;flex-direction:column;gap:4px}'
     +'.iam button{display:flex;align-items:center;gap:8px;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 10px;font-size:13px;cursor:pointer;color:var(--ink-2)}'
-    +'.iam button.on{border-color:var(--primary);color:var(--primary);font-weight:600}.iam .ic{width:18px;flex:none;text-align:center}';
+    +'.iam button.on{border-color:var(--primary);color:var(--primary);font-weight:600}.iam .ic{width:18px;flex:none;text-align:center}'
+    +'.iav .ic{display:inline-block;width:16px;margin-right:4px;text-align:center}';   /* variation de prix : flèches alignées */
   document.head.appendChild(st); }
 
 /* ── Branchement sur les écrans existants ── */
