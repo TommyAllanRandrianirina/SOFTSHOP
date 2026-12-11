@@ -233,9 +233,12 @@
   /* Comptes auxiliaires proposés (fiches Clients / Fournisseurs, ext-tiers.js) : clients en vente, fournisseurs en achat, tous en stock */
   const auxs = k => W.auxListe ? auxListe(k==='v' ? 'C' : k==='a' ? 'F' : '') : [];
   const combine = (cg,aux) => cg && aux ? cg+' · '+aux : (cg || aux || '');
-  /* Axes analytiques : dimensions en plus du plan comptable, une section au plus par axe (plusieurs axes en parallèle) */
-  const AXES_ANA = [['Service',['Service commercial','Service logistique','Administration']],['Projet',['Projet Alpha','Projet Bêta']],['Site',['Analakely','Ivato']]];
-  const optsAna = v => AXES_ANA.map(([a,L])=>'<optgroup label="'+esc(a)+'">'+L.map(s=>'<option value="'+esc(a+' : '+s)+'"'+(v.indexOf(a+' : '+s)>=0?' selected':'')+'>'+esc(s)+'</option>').join('')+'</optgroup>').join('');
+  /* Axe analytique : sections de la comptabilité analytique (SECTIONS_ANA, ext-catalogue-plus.js), regroupées par axe ;
+     la pièce garde les codes de section (lien vers la comptabilité analytique), une section au plus par axe */
+  const sections = () => (typeof SECTIONS_ANA!=='undefined' ? SECTIONS_ANA : []).filter(s=>s.actif!==false);
+  const axeDe = code => (sections().find(s=>s.code===code) || {}).axe || code;
+  const optsAna = v => [...new Set(sections().map(s=>s.axe))].map(a=>'<optgroup label="'+esc(a)+'">'+sections().filter(s=>s.axe===a)
+    .map(s=>'<option value="'+esc(s.code)+'"'+(v.indexOf(s.code)>=0?' selected':'')+'>'+esc(s.code+' · '+s.lib)+'</option>').join('')+'</optgroup>').join('');
   /* Valeurs affichées : celles de la pièce, sinon les valeurs par défaut (tiers, catégorie, dépôt) ;
      compte auxiliaire par défaut : celui de la fiche du tiers de la pièce */
   function infos(k,d){ const cat=d.catCpt!=null ? d.catCpt : catDefaut(k,d), c=catDe(k,cat), t=tiersDe(k,d);
@@ -293,7 +296,8 @@
         +sel('Catégorie comptable','igcat',opts(cats(k).map(c=>[c.lib, c.id+' · '+c.lib]), I.cat, 'Non renseignée'),'igCat(\''+k+'\',this.value)')
         +sel('Compte général','igcg',opts(comptes(k), I.cg, '—'),'igAux()')
         +sel('Code taxe','igctx',opts(taxes(), I.ctx, 'Sans code taxe'))
-        +'<label>Axe analytique</label><select multiple size="4" style="height:auto" data-k="igana"'+dis+' title="Ctrl + clic : une section par axe, plusieurs axes possibles">'+optsAna(I.ana)+'</select>'
+        +'<label>Axe analytique</label><div style="display:grid;gap:4px">'+(ed ? '<input data-k="iganaQ" placeholder="Rechercher une section (code ou libellé)…" oninput="igAna(this.value)">' : '')
+        +'<select multiple size="4" style="height:auto" data-k="igana"'+dis+' title="Ctrl + clic : une section par axe, plusieurs axes possibles">'+optsAna(I.ana)+'</select></div>'
         +inp('Compte auxiliaire','igaux',I.aux,0,'igAux()').replace('<input ','<input list="igauxL" ')
         +'<datalist id="igauxL">'+auxs(k).map(x=>'<option value="'+esc(x[0])+'">'+esc(x[1])+'</option>').join('')+'</datalist>'
         +inp('Compte d\'imputation','igcomb',combine(I.cg, I.aux),1)+'</div>',
@@ -304,11 +308,13 @@
   W.igDep = (i,tous,v) => { ig('igemp'+i).innerHTML=optsEmpDoc(v, tous?'*':'', tous); };
   W.igCat = (k,v) => { const c=catDe(k,v); if(c){ ig('igcg').value=c.cptGen||''; ig('igctx').value=c.codeTaxe||''; } W.igAux(); };
   const auxNorm = v => String(v||'').toUpperCase().replace(/\s/g,'');   /* même format que la fiche tiers */
+  /* Recherche dans les sections : masque les autres, les sections déjà choisies restent visibles */
+  W.igAna = q => { q=String(q||'').toLowerCase().trim(); [...ig('igana').options].forEach(o=>{ o.hidden=!!q && !o.selected && o.textContent.toLowerCase().indexOf(q)<0; }); };
   W.igAux = () => { ig('igcomb').value=combine(ig('igcg').value, auxNorm(ig('igaux').value)); };
   W.igOk = arg => { const p=String(arg).split('|'), k=p[0], d=pieceDe(k,p[1]); if(!d || !modifiable(k,d)) return closeModal();
     const A=lieux(k,d), G=A.map((g,i)=>({site:ig('igsite'+i).value, dep:ig('igdep'+i).value, emp:ig('igemp'+i).value})), cat=ig('igcat').value;
     const vide=G.find(g=>!g.dep); if(vide) return toast('Dépôt obligatoire','Aucun dépôt actif sur le site '+vide.site,'err');
-    const ana=[...ig('igana').selectedOptions].map(o=>o.value), axe=ana.map(v=>v.split(' : ')[0]).find((a,i,L)=>L.indexOf(a)!==i);
+    const ana=[...ig('igana').selectedOptions].map(o=>o.value), axe=ana.map(axeDe).find((a,i,L)=>L.indexOf(a)!==i);
     if(axe) return toast('Axe analytique','Une seule section par axe : '+axe,'err');
     const R={ordre:ig('igordre').value.trim(), cg:ig('igcg').value, ctx:ig('igctx').value, aux:auxNorm(ig('igaux').value), ana:ana}, g=G[0];
     /* N° d'achat (entrée) / de vente (sortie) par type : la pièce doit exister avec ce type */

@@ -82,7 +82,7 @@ function Ecr(){ const L=[], A=[], W_=[];
       if(!r.c){ A.push(r.err||'Compte introuvable : '+lib); return; }
       o=o||{}; const k=r.c+'|'+sens+'|'+(o.dep||'')+'|'+(o.cat||'');
       const x=L.find(l=>l.k===k); if(x) x[sens==='D'?'d':'cr']+=mt;
-      else L.push({k:k, c:r.c, lib:lib, src:r.src, d:sens==='D'?mt:0, cr:sens==='C'?mt:0, dep:o.dep||'', cat:o.cat||''}); },
+      else L.push({k:k, c:r.c, lib:lib, src:r.src, d:sens==='D'?mt:0, cr:sens==='C'?mt:0, dep:o.dep||'', cat:o.cat||'', ana:o.ana||''}); },
     fin(parCompte){ /* compense un même compte débité et crédité ; parCompte (transferts) : un compte soldé tous dépôts confondus disparaît */
       const net={}; L.forEach(l=>{ const k=l.c+'|'+l.dep+'|'+l.cat; net[k]=net[k]||Object.assign({},l,{d:0,cr:0}); net[k].d+=l.d; net[k].cr+=l.cr; });
       let R_=Object.values(net).map(l=>{ const n=l.d-l.cr; return Object.assign(l,{d:n>0?n:0, cr:n<0?-n:0}); }).filter(l=>l.d||l.cr);
@@ -94,6 +94,8 @@ function Ecr(){ const L=[], A=[], W_=[];
 const taxeDe = (cat, r) => { const aff=affArt(r,cat), t=TAXES(); return (aff&&aff.codeTaxe&&t.find(x=>x.id===aff.codeTaxe)) || (cat&&cat.codeTaxe&&t.find(x=>x.id===cat.codeTaxe)) || {id:'article', taux:(artDe(r).tva!=null?artDe(r).tva:20), cptTaxe:''}; };
 const mtTaxe = (tx, ht, q) => tx.typeTaux==='Quantite' ? (+tx.taux||0)*(+q||0) : ht*(+tx.taux||0)/100;
 
+/* Sections analytiques de la pièce (Informations générales › Axe analytique) : reportées sur les lignes de charges et de produits */
+const anaDe = d => (d && d.ana || []).join(' · ');
 /* ── Pièce commerciale (vente : client D TTC / ventes C HT / TVA C ; achat : achats D HT / TVA D / fournisseur C TTC) ── */
 function buildCommercial(d, vente){
   const E=Ecr(), s=(d.sens===-1||['AV','FRV','BRF'].includes(d.ty))?-1:1, remG=1-(+d.remG||0)/100;
@@ -104,12 +106,12 @@ function buildCommercial(d, vente){
   let ht=0, tva=0;
   if(lignes.length) lignes.forEach(l=>{ const h=(W.DV_API&&DV_API.htL ? DV_API.htL(l) : (+l.q||0)*(+l.pu||0)*(1-(+l.rem||0)/100))*remG;
       const tx=vente&&W.DV_API&&DV_API.txArt ? DV_API.txArt(d,l.a) : taxeDe(cat,l.a), t=mtTaxe(tx,h,l.q);
-      E.add(compte(vente?'vente':'achat',{cat:cat,art:l.a}), (vente?'Ventes':'Achats')+' · '+catLib, h*s, vente?'C':'D', {cat:catLib, dep:d.dep||''});
+      E.add(compte(vente?'vente':'achat',{cat:cat,art:l.a}), (vente?'Ventes':'Achats')+' · '+catLib, h*s, vente?'C':'D', {cat:catLib, dep:d.dep||'', ana:anaDe(d)});
       if(t) E.add(vente?compte('tvaC',{tx:tx}):compte('tvaD'), 'TVA '+(vente?'collectée':'déductible')+' '+(tx.lib||((+tx.taux||0)+' %')), t*s, vente?'C':'D', {cat:catLib});
       ht+=h; tva+=t; });
   else { /* pièce sans lignes détaillées : montants d'en-tête, catégorie de la pièce */
     ht=Math.abs(+d.ht||0); tva=Math.abs(+d.ttc||0)-ht; const tx=cat&&cat.codeTaxe&&TAXES().find(x=>x.id===cat.codeTaxe);
-    E.add(compte(vente?'vente':'achat',{cat:cat}), (vente?'Ventes':'Achats')+' · '+catLib, ht*s, vente?'C':'D', {cat:catLib, dep:d.dep||''});
+    E.add(compte(vente?'vente':'achat',{cat:cat}), (vente?'Ventes':'Achats')+' · '+catLib, ht*s, vente?'C':'D', {cat:catLib, dep:d.dep||'', ana:anaDe(d)});
     if(tva) E.add(vente?compte('tvaC',{tx:tx}):compte('tvaD'), 'TVA '+(vente?'collectée':'déductible'), tva*s, vente?'C':'D', {cat:catLib}); }
   const ttc=rnd(ht)+rnd(tva);
   E.add(compte(vente?'cli':'frn',{tc:d.tc}), (vente?'Client ':'Fournisseur ')+(d.t||d.tc||''), ttc*s, vente?'D':'C', {cat:catLib});
@@ -125,7 +127,7 @@ function buildStock(lignes, o){ o=o||{}; const E=Ecr(); let val=0;
     if(!catS){ E.A.push('Dépôt '+dp.c+' sans catégorie comptable de stock'); return; }
     if(!cu) E.A.push('Article '+l.art+' sans coût de valorisation (CMUP nul)');
     E.add(compte('stock',{dep:l.dep,art:l.art}), 'Stock '+depNom(l.dep), v, 'D', {dep:l.dep, cat:catLib});
-    if(!o.transfert) E.add(o.perte&&v<0 ? compte('perte') : compte('var',{dep:l.dep,art:l.art}), o.perte&&v<0?'Pertes sur stocks':'Variation de stock '+depNom(l.dep), v, 'C', {dep:l.dep, cat:catLib});
+    if(!o.transfert) E.add(o.perte&&v<0 ? compte('perte') : compte('var',{dep:l.dep,art:l.art}), o.perte&&v<0?'Pertes sur stocks':'Variation de stock '+depNom(l.dep), v, 'C', {dep:l.dep, cat:catLib, ana:o.ana||''});
     if(!o.transfert || v>0) val+=Math.abs(v); });
   return {lignes:E.fin(!!o.transfert), anom:E.A, warn:E.W, ht:rnd(val), tva:0, ttc:rnd(val)}; }
 
@@ -149,7 +151,7 @@ function sources(){ const out=[], P=CP.p;
     const sd=(X.sd&&X.sd.docs)||{}, vus=new Set();
     ['entrees','sorties'].forEach(k=>(sd[k]||[]).filter(d=>d.st==='Validé').forEach(d=>{ vus.add(d.n);
       out.push({k:'STK|'+d.n, ty:'Stock', jnl:P.jStk, doc:d.n, tyl:(k==='entrees'?'Entrée':'Sortie')+' · '+(d.motif||''), d:isoFr(d.date), tiers:d.collab||'', dep:d.dep, route:k==='entrees'?'/stocks/entrees':'/stocks/sorties',
-        build:()=>buildStock((d.lignes||[]).map(l=>({art:l.r, dep:d.dep, q:(k==='entrees'?1:-1)*(+l.q||0), cu:l.cu})), {perte:PERTE.test(d.motif||'')})}); }));
+        build:()=>buildStock((d.lignes||[]).map(l=>({art:l.r, dep:d.dep, q:(k==='entrees'?1:-1)*(+l.q||0), cu:l.cu})), {perte:PERTE.test(d.motif||''), ana:anaDe(d)})}); }));
     (X.tr||[]).filter(t=>t.st===3).forEach(t=>{ vus.add(t.n);
       out.push({k:'STK|'+t.n, ty:'Stock', jnl:P.jStk, doc:t.n, tyl:'Transfert '+t.de+' → '+t.vers, d:isoFr(t.date), tiers:'', dep:t.de+' → '+t.vers, deps:[t.de,t.vers], route:'/stocks/transferts',
         build:()=>buildStock((t.l||[]).flatMap(l=>{ const q=l.rc!=null?+l.rc:+l.q||0, cu=+artDe(l.r).cmup||0; return [{art:l.r,dep:t.de,q:-q,cu:cu},{art:l.r,dep:t.vers,q:q,cu:cu}]; }), {transfert:true})}); });
@@ -217,8 +219,8 @@ const COMPTA_MENU = [['Tableau de bord comptable','/comptabilite/tableau-de-bord
   ['Variation de stock','/comptabilite/variation-stock'],['Schémas comptables','/comptabilite/schemas']];
 { const m=NAV.find(n=>n.id==='compta'); if(m) COMPTA_MENU.forEach(e=>{ if(!m.sub.some(s=>s[1]===e[1])) m.sub.push(e); }); }
 const lien = s => s.route ? '<a href="#'+esc(s.route)+'" onclick="event.preventDefault();closeModal();go(\''+s.route+'\')">'+esc(s.doc)+'</a>' : esc(s.doc);
-const tLignes = L => xtable(['Compte','Libellé','Dépôt','Catégorie','Origine du compte','>Débit','>Crédit'],
-  L.map(l=>['<b class="mono">'+esc(l.c)+'</b><div class="mini">'+esc(cptLib(l.c))+'</div>',esc(l.lib),esc(l.dep?depNom(l.dep):''),esc(l.cat||''),'<span class="mini">'+esc(l.src||'')+'</span>',sg(l.d),sg(l.cr)]),
+const tLignes = L => xtable(['Compte','Libellé','Dépôt','Catégorie','Analytique','Origine du compte','>Débit','>Crédit'],
+  L.map(l=>['<b class="mono">'+esc(l.c)+'</b><div class="mini">'+esc(cptLib(l.c))+'</div>',esc(l.lib),esc(l.dep?depNom(l.dep):''),esc(l.cat||''),'<span class="mono">'+esc(l.ana||'')+'</span>','<span class="mini">'+esc(l.src||'')+'</span>',sg(l.d),sg(l.cr)]),
   '<span>Total</span><span style="margin-left:auto"><b>Débit '+F(L.reduce((a,l)=>a+l.d,0))+'</b> · <b>Crédit '+F(L.reduce((a,l)=>a+l.cr,0))+'</b></span>');
 const tControles = C => '<div style="display:grid;gap:6px">'+C.map(c=>'<div style="display:flex;gap:8px;align-items:flex-start"><span style="font-weight:700;color:'+(c.ok?'var(--ok)':c.lvl==='warn'?'var(--warn)':'var(--danger)')+'">'
   +(c.ok?'✓':c.lvl==='warn'?'!':'✗')+'</span><span><b>'+esc(c.lib)+'</b>'+(c.det?' <span class="mini">· '+esc(c.det)+'</span>':'')+'</span></div>').join('')+'</div>';
