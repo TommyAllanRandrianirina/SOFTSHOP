@@ -261,7 +261,7 @@ const lignesLot = d => (d.lignes||[]).map((l,i)=>i).filter(i=>gere(d.lignes[i].a
 /* Lignes d'une pièce : saisies, sinon lignes de démonstration (pièces de données sans détail, lignesDemo de documents.js) */
 const lignesPiece = x => Array.isArray(x.lignes) ? x.lignes : (typeof lignesDemo==='function' ? lignesDemo(x) : []);
 function commandeRestante(d, i){ const l=d.lignes[i], src=d.source&&docDe(d.source); if(!src || src.ty!=='BC') return null;
-  const cmd=lignesPiece(src).filter(x=>x.a===l.a).reduce((s,x)=>s+(+x.q||0),0);
+  const cmd=lignesPiece(src).filter(x=>x.a===l.a).reduce((s,x)=>s+(+(x.qo!=null?x.qo:x.q)||0),0);   /* quantité origine du BC (reliquat) */
   const recu=(DB.achats||[]).filter(x=>x.ty==='BRC'&&x.source===src.n&&x.e===2&&x.n!==d.n).reduce((s,x)=>s+lignesPiece(x).filter(y=>y.a===l.a).reduce((t,y)=>t+(+y.q||0),0),0);
   return {bc:src.n, cmd:cmd, recu:recu, reste:rnd(cmd-recu)}; }
 function initRecep(d){ d.lotsR=d.lotsR||{}; const src=d.source&&docDe(d.source);

@@ -31,7 +31,17 @@ function lignesDe(d){
   if(d.n==='FV-2026-000142') return LIGNES.filter(l=>l.a).map(l=>({a:l.a, q:l.q, pu:l.pu, rem:parseFloat(String(l.rem).replace(',','.'))||0}));
   return lignesDemo(d).map(l=>({a:l.a, q:l.q, pu:l.pu, rem:0}));
 }
-const restants = d => { const L=lignesDe(d), t=d.trq||[]; return L.map((l,i)=>Object.assign({}, l, {deja:t[i]||0, reste:Math.max(0,l.q-(t[i]||0))})); };
+/* Reliquat des commandes (BC, BCV) : à chaque transformation, la « Qté » de la ligne devient le reste non transformé
+   et la quantité initiale est gardée en « Qté origine » (l.qo, DV_API.QREF) ; le restant se calcule sur la quantité origine */
+const QREF = A.QREF || {}, reliquat = d => QREF[d.ty] && QREF[d.ty].length===1 && Array.isArray(d.lignes);
+const lignesOrig = d => { const L=lignesDe(d); if(reliquat(d) && d.trq) L.forEach((l,i)=>{ const x=d.lignes[i]; if(x && x.qo!=null) l.q=x.qo; }); return L; };
+function majReste(d){ if(!reliquat(d)) return; const t=d.trq||[];
+  d.lignes.forEach((l,i)=>{ if(l.qo==null){ l.qo=l.q; l.kq=l.q ? (l.nb!=null?+l.nb:l.q)/l.q : 1; }   /* kq : Nombre par unité de Qté (conditionnement) */
+    l.q=Math.max(0, l.qo-(t[i]||0)); if(l.nb!=null) l.nb=l.q*(l.kq||1); });
+  if(estAchat(d)) W.DA_API.calc(d); else A.recalc(d); }
+/* 1re transformation : la quantité origine est la quantité saisie (une copie de la commande ne garde pas celle de l'original) */
+const fixerOrigine = d => { if(reliquat(d) && !d.trq) d.lignes.forEach(l=>{ delete l.qo; }); };
+const restants = d => { const L=lignesOrig(d), t=d.trq||[]; return L.map((l,i)=>Object.assign({}, l, {deja:t[i]||0, reste:Math.max(0,l.q-(t[i]||0))})); };
 const transformable = d => !!vente(d) && (CIBLES[d.ty]||[]).length>0 && (d.e===2 || d.e===3 || ((d.ty==='FV'||d.ty==='FA')&&d.e===6)) && restants(d).some(l=>l.reste>0);
 
 /* Création de la pièce cible (brouillon) à partir de lignes [{a,q,pu,rem}] */
@@ -39,7 +49,8 @@ function creer(src, ty, lignes, date){
   const achat=estAchat(src), n=prochainNo(ty, achat);
   const doc={n:n, ty:ty, tyl:LIB[ty], sens:(ty==='FRV'||ty==='AV'||ty==='BRF')?-1:1, d:date||'14/08/2026', ec:'', t:src.t, tc:src.tc, dep:src.dep||(achat?'DEP-ACHAT':'DEP-VENTE'), ref:src.ref||'', site:src.site||'Analakely',
     cr:'R. Andria', e:1, el:'Brouillon', rel:0, rr:0, saisie:true, dev:src.dev||'', cours:src.cours||1, gr:src.gr,   /* devise et cours repris de l'origine */ catCpt:src.catCpt, remG:src.remG||0, source:src.n, origine:'Transformé de '+src.n,
-    lignes:lignes.map(l=>({a:l.a, q:l.q, nb:l.q, cond:null, pu:l.pu, rem:l.rem, manuel:true, remManuel:true, srcTxt:'Repris de '+src.n}))};
+    lignes:lignes.map(l=>({a:l.a, q:l.q, nb:l.q, cond:null, pu:l.pu, rem:l.rem, manuel:true, remManuel:true, srcTxt:'Repris de '+src.n,
+      qref:QREF[ty] && QREF[ty][1]===src.ty ? l.qref : undefined}))};   /* quantité de référence : quantité origine de la ligne amont */
   /* Prix unitaire facultatif sur la demande d'achat : ligne sans prix → prix d'achat proposé (prix de la fiche article, modifiable) */
   if(achat && ty!=='DA') doc.lignes.forEach(l=>{ if(!(l.pu>0)){ l.pu=W.DA_API.prixLigne(doc, l.a, null); l.manuel=false; l.srcTxt='Sans prix sur '+src.n+' : prix d\'achat de la fiche article'; } });
   if(achat){ if(doc.catCpt==null) doc.catCpt=''; if(ty==='BRF') doc.motif='Non conforme à la commande'; W.DA_API.calc(doc); DB.achats.unshift(doc); }
@@ -105,9 +116,9 @@ W.docTransformer = n => {
     if(!(c && c.checked && q>0)) continue;
     const emps = rep ? LX.emps(i, q) : null;
     if(typeof emps==='string') return toast('Répartition des emplacements', emps, 'err');
-    pris.push({a:R[i].a, q:q, pu:R[i].pu, rem:R[i].rem, emps:emps}); idx.push(i); }
-  d.trq=d.trq||R.map(()=>0); pris.forEach((p,j)=>{ d.trq[idx[j]]=(d.trq[idx[j]]||0)+p.q; });
-  const cree=creer(d, ty, pris, date); majOrigine(d);
+    pris.push({a:R[i].a, q:q, pu:R[i].pu, rem:R[i].rem, qref:R[i].q, emps:emps}); idx.push(i); }
+  fixerOrigine(d); d.trq=d.trq||R.map(()=>0); pris.forEach((p,j)=>{ d.trq[idx[j]]=(d.trq[idx[j]]||0)+p.q; });
+  const cree=creer(d, ty, pris, date); majOrigine(d); majReste(d);
   if(frn){ cree.tc=frn.c; cree.t=frn.n; }
   if(LX){ cree.site=LX.site; cree.dep=LX.dep; cree.lignes.forEach((l,j)=>{ if(pris[j].emps) W.LIEUX.fixer(l, pris[j].emps); }); }
   const ouvrir=(document.getElementById('tr-ouvrir')||{}).checked;
@@ -118,7 +129,7 @@ W.docTransformerSel = () => {
   const ty=cibleChoisie(), sel=[...S.sel].map(docDe).filter(x=>transformable(x) && CIBLES[x.ty].includes(ty));
   if(!sel.length) return toast('Aucune pièce','Aucune pièce sélectionnée ne se transforme en '+LIB[ty],'err');
   const sf=sel.filter(sansFrn); if(sf.length) return toast('Fournisseur requis', sf.map(x=>x.n).join(', ')+' : sans fournisseur. Transformez-la depuis sa ligne pour choisir le fournisseur','err');
-  const crees=sel.map(d=>{ if(d.etatAvantTransformation==null){d.etatAvantTransformation=d.e;d.elAvantTransformation=d.el;} const R=restants(d); d.trq=R.map(l=>l.deja+l.reste); const c=creer(d, ty, R.filter(l=>l.reste>0).map(l=>({a:l.a,q:l.reste,pu:l.pu,rem:l.rem}))); majOrigine(d); return c.n; });
+  const crees=sel.map(d=>{ if(d.etatAvantTransformation==null){d.etatAvantTransformation=d.e;d.elAvantTransformation=d.el;} const R=restants(d); fixerOrigine(d); d.trq=R.map(l=>l.deja+l.reste); const c=creer(d, ty, R.filter(l=>l.reste>0).map(l=>({a:l.a,q:l.reste,pu:l.pu,rem:l.rem,qref:l.q}))); majOrigine(d); majReste(d); return c.n; });
   S.sel=new Set(); closeModal(); render();
   toast(crees.length+' '+LIB[ty].toLowerCase()+(FEM[ty]?'(s) créée(s)':'(s) créé(s)')+' en brouillon', crees.join(', '),'ok');
 };
@@ -199,7 +210,7 @@ MODALS['annuler-doc'] = n => { const d=n?docDe(n):null;
     f:'<button class="b b-s" onclick="closeModal()">Fermer</button><div class="sp"><button class="b b-d"'+(aval.length||!d?' disabled':' onclick="docAnnuler(\''+n+'\')"')+'>Annuler le document</button></div>'}; };
 W.docAnnuler = n => { const d=docDe(n); d.e=7; d.el='Annulé'; d.rr=0; d.rel=0;
   if(d.source){ const s=docDe(d.source); if(s && s.trq){ const R=lignesDe(d); lignesDe(s).forEach((l,i)=>{ const r=R.find(x=>x.a===l.a); if(r) s.trq[i]=Math.max(0,(s.trq[i]||0)-r.q); });
-    s.liens=(s.liens||[]).filter(x=>x!==n); majOrigine(s); if(s.trq.every(x=>!x)){ s.e=s.etatAvantTransformation==null?2:s.etatAvantTransformation; s.el=s.elAvantTransformation||'Validé'; s.rel=0; delete s.etatAvantTransformation; delete s.elAvantTransformation; } } }
+    s.liens=(s.liens||[]).filter(x=>x!==n); majOrigine(s); majReste(s); if(s.trq.every(x=>!x)){ s.e=s.etatAvantTransformation==null?2:s.etatAvantTransformation; s.el=s.elAvantTransformation||'Validé'; s.rel=0; delete s.etatAvantTransformation; delete s.elAvantTransformation; } } }
   closeModal(); render(); toast('Document annulé', n+(d.source?' · quantités rendues à '+d.source:''),'ok'); };
 
 /* ── € Régler en masse : uniquement les factures sélectionnées ── */

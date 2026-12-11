@@ -234,21 +234,22 @@
   const auxs = k => W.auxListe ? auxListe(k==='v' ? 'C' : k==='a' ? 'F' : '') : [];
   const combine = (cg,aux) => cg && aux ? cg+' · '+aux : (cg || aux || '');
   /* Axe analytique : deux champs, Plan analytique (plans actifs de Comptabilité › Plans analytiques, PLANS_ANA) puis
-     Section analytique (sections du plan, SECTIONS_ANA, saisie par code ou libellé avec suggestions) ; un couple par plan,
-     bouton + pour ajouter un plan. La pièce garde les codes de section (lien vers la comptabilité analytique). */
+     Axe analytique (axes du plan, SECTIONS_ANA, affichés « Code · Libellé », saisie par code ou libellé avec suggestions) ; un couple par plan,
+     bouton + pour ajouter un plan. La pièce garde les codes des axes (lien vers la comptabilité analytique). */
   const plansAna = () => typeof PLANS_ANA!=='undefined' ? PLANS_ANA : [];
   const sectsAna = () => typeof SECTIONS_ANA!=='undefined' ? SECTIONS_ANA : [];
-  const sectDe = v => { v=String(v||'').trim(); return sectsAna().find(s=>s.code===v) || sectsAna().find(s=>v && s.lib.toLowerCase()===v.toLowerCase()); };
+  const sectDe = v => { v=String(v||'').split(' · ')[0].trim();   /* « Code · Libellé », code ou libellé */ return sectsAna().find(s=>s.code===v) || sectsAna().find(s=>v && s.lib.toLowerCase()===v.toLowerCase()); };
   const optsPlan = v => opts(plansAna().filter(p=>p.actif || p.code===v).map(p=>[p.code, p.code+' · '+p.lib+(p.actif?'':' (inactif)')]), v, '—');
-  const optsSect = pl => sectsAna().filter(s=>pl && s.plan===pl && s.actif!==false).map(s=>'<option value="'+esc(s.code)+'">'+esc(s.code+' · '+s.lib)+'</option>').join('');
+  const libSect = s => s.code+' · '+s.lib;
+  const optsSect = pl => sectsAna().filter(s=>pl && s.plan===pl && s.actif!==false).map(s=>'<option value="'+esc(libSect(s))+'"></option>').join('');
   const anaIco = (k,t,fn) => '<button class="ra" type="button" title="'+t+'" aria-label="'+t+'" onclick="'+fn+'" style="flex:0 0 30px;width:30px;height:30px;padding:0;display:flex;align-items:center;justify-content:center">'
     +'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
     +(k==='plus' ? '<path d="M12 5v14M5 12h14"/>' : '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')+'</svg></button>';
-  /* Lignes plan / section ; icônes dans une colonne de largeur fixe (même verticale d'une ligne à l'autre) */
+  /* Lignes plan / axe ; icônes dans une colonne de largeur fixe (même verticale d'une ligne à l'autre) */
   const lignesAna = (R, ed) => R.map((r,i)=>{ const s=sectDe(r.sec);
     return '<label>Plan analytique</label><select data-k="igpl'+i+'"'+(ed?'':' disabled')+' onchange="igPlan('+i+')">'+optsPlan(r.plan)+'</select>'
-      +'<label>Section analytique</label><div style="display:flex;gap:6px;align-items:center">'
-      +'<input data-k="igsec'+i+'" list="igsecL'+i+'" value="'+esc(r.sec)+'" placeholder="Code ou libellé…" title="'+esc(s ? s.code+' · '+s.lib : '')+'"'+(ed?'':' readonly')+'>'
+      +'<label>Axe analytique</label><div style="display:flex;gap:6px;align-items:center">'
+      +'<input data-k="igsec'+i+'" list="igsecL'+i+'" value="'+esc(s ? libSect(s) : r.sec)+'" placeholder="Code ou libellé…"'+(ed?'':' readonly')+'>'
       +'<datalist id="igsecL'+i+'">'+optsSect(r.plan)+'</datalist>'
       +(ed ? '<div style="display:flex;gap:6px;flex:0 0 66px">'+anaIco('trash','Retirer ce plan','igAnaSupp('+i+')')+(i===R.length-1 ? anaIco('plus','Ajouter un plan analytique','igAnaPlus()') : '')+'</div>' : '')+'</div>'; }).join('');
   /* Valeurs affichées : celles de la pièce, sinon les valeurs par défaut (tiers, catégorie, dépôt) ;
@@ -335,9 +336,9 @@
     const ana=[], vus=[];
     for(const r of anaLignes()){ if(!r.sec) continue;
       const s=sectDe(r.sec), pl=plansAna().find(p=>p.code===r.plan);
-      if(!pl) return toast('Axe analytique','Choisissez le plan analytique de la section '+r.sec,'err');
-      if(!s || s.plan!==r.plan || s.actif===false) return toast('Section introuvable', r.sec+' : aucune section active de ce code dans le plan '+pl.code+' · '+pl.lib,'err');
-      if(vus.indexOf(r.plan)>=0) return toast('Axe analytique','Une seule section par plan : '+pl.code+' · '+pl.lib,'err');
+      if(!pl) return toast('Axe analytique','Choisissez le plan analytique de l\'axe '+r.sec,'err');
+      if(!s || s.plan!==r.plan || s.actif===false) return toast('Axe introuvable', r.sec+' : aucun axe actif de ce code dans le plan '+pl.code+' · '+pl.lib,'err');
+      if(vus.indexOf(r.plan)>=0) return toast('Axe analytique','Un seul axe par plan : '+pl.code+' · '+pl.lib,'err');
       vus.push(r.plan); ana.push(s.code); }
     const R={ordre:ig('igordre').value.trim(), cg:ig('igcg').value, ctx:ig('igctx').value, aux:auxNorm(ig('igaux').value), ana:ana}, g=G[0];
     /* N° d'achat (entrée) / de vente (sortie) par type : la pièce doit exister avec ce type */

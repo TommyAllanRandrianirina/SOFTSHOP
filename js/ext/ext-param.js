@@ -812,7 +812,7 @@ window.matFichier = k => { const m=matDef(k), inp=document.createElement('input'
 
 /* ═══ Plans analytiques (comptabilité analytique) ═══
    Plans (axes) : code, intitulé, actif ; sections de chaque plan (SECTIONS_ANA, ext-catalogue-plus.js) : code à 5 chiffres, libellé, plan, actif.
-   Seuls les plans actifs d'ici sont proposés dans Informations générales des pièces (Plan analytique, puis Section analytique).
+   Seuls les plans actifs d'ici sont proposés dans Informations générales des pièces (Plan analytique, puis Axe analytique).
    Menu : Comptabilité › Plan et journaux › Plans analytiques, juste sous Plan comptable (sous-menu défini dans ext-menus-groupes.js).
    L'ancienne route /parametrage/plans-analytiques renvoie vers la nouvelle. */
 (function(){ const R='/comptabilite/plans-analytiques';
@@ -831,17 +831,17 @@ const paNom = c => (PLANS_ANA.find(p=>p.code===c)||{}).lib || c;
 xscr('/comptabilite/plans-analytiques','Plans analytiques',['Comptabilité','Plans analytiques'],'COMPTA_CONSULTATION',()=>{
   const F=X.paF, q=sansAccent(F.q.trim()), S=paSections().map((s,i)=>[s,i]).filter(([s])=>(!F.plan||s.plan===F.plan)&&(!q||sansAccent(s.code+' '+s.lib).includes(q)));
   return xgrid(xcard('Plans analytiques ('+PLANS_ANA.length+')',
-      xtable(['Code','Intitulé','Sections','Statut','Actions'],PLANS_ANA.map((p,i)=>[
+      xtable(['Code','Intitulé','Axes','Statut','Actions'],PLANS_ANA.map((p,i)=>[
         xb(p.code,'i'),'<b>'+esc(p.lib)+'</b>',paSections().filter(s=>s.plan===p.code).length,xb(p.actif?'Actif':'Inactif',p.actif?'o':'w'),
-        prmActs([['plus','Ajouter une section',"modal('pa-section','|"+p.code+"')"],['eye','Voir les sections',"X.paF.plan='"+p.code+"';render()"],['edit','Modifier',"modal('pa-plan','"+i+"')"],['trash','Supprimer','paSupp('+i+')']])]),
+        prmActs([['plus','Ajouter un axe',"modal('pa-section','|"+p.code+"')"],['eye','Voir les axes',"X.paF.plan='"+p.code+"';render()"],['edit','Modifier',"modal('pa-plan','"+i+"')"],['trash','Supprimer','paSupp('+i+')']])]),
       '<span>'+PLANS_ANA.filter(p=>p.actif).length+' plan(s) actif(s) : seuls ceux-ci sont proposés dans les pièces</span>'),'c12')
-    +xcard('Sections analytiques ('+S.length+')',
+    +xcard('Axes analytiques ('+S.length+')',
       '<div class="filters"><div class="f"><label>Plan</label>'+xsel([['','Tous les plans']].concat(PLANS_ANA.map(p=>[p.code,p.code+' · '+p.lib])),F.plan,'X.paF.plan=this.value;render()','220px')+'</div>'
       +'<div class="f"><label>Recherche</label><input class="pa-q" style="width:280px" placeholder="Code ou libellé…" value="'+esc(F.q)+'" oninput="paRecherche(this)"></div></div>'
       +xtable(['Code','Libellé','Plan','Statut','Actions'],S.map(([s,i])=>[
         '<b class="mono">'+esc(s.code)+'</b>',esc(s.lib),esc(s.plan+' · '+paNom(s.plan)),xb(s.actif!==false?'Active':'Inactive',s.actif!==false?'o':'w'),
         prmActs([['edit','Modifier',"modal('pa-section','"+i+"|')"],['trash','Supprimer','paSectSupp('+i+')']])])),'c12'));
-},{sub:'Comptabilité · axes de la comptabilité analytique et leurs sections, repris dans les informations générales des pièces',acts:()=>xbtn('+ Nouveau plan',"modal('pa-plan','')",'s')+' '+xbtn('+ Nouvelle section',"modal('pa-section','|'+(X.paF.plan||''))",'p')});
+},{sub:'Comptabilité · plans de la comptabilité analytique et leurs axes, repris dans les informations générales des pièces',acts:()=>xbtn('+ Nouveau plan',"modal('pa-plan','')",'s')+' '+xbtn('+ Nouvel axe',"modal('pa-section','|'+(X.paF.plan||''))",'p')});
 window.paRecherche = el => { const pos=el.selectionStart; X.paF.q=el.value; render();
   const i=document.querySelector('#pg .pa-q'); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(e){} } };
 xmodal('pa-plan',a=>{ const i=a===''?-1:+a, nw=i<0, p=nw?{code:'',lib:'',actif:true}:PLANS_ANA[i];
@@ -857,25 +857,25 @@ window.paEnr = i => { const m=document.querySelector('#overlay .mod'), g=k=>m.qu
   if(i<0) PLANS_ANA.push(o); else PLANS_ANA[i]=o;
   xfin([i<0?'Plan créé':'Plan modifié',o.code+' · '+o.lib]); };
 window.paSupp = i => { const p=PLANS_ANA[i];
-  if(paSections().some(s=>s.plan===p.code)) return toast('Suppression impossible','Le plan « '+p.code+' » a des sections : rendez-le inactif.','err');
+  if(paSections().some(s=>s.plan===p.code)) return toast('Suppression impossible','Le plan « '+p.code+' » a des axes : rendez-le inactif.','err');
   PLANS_ANA.splice(i,1); render(); toast('Plan supprimé',p.code+' · '+p.lib,'ok'); };
 /* arg : « index|plan » (index vide = nouvelle section, plan proposé par défaut) */
 xmodal('pa-section',a=>{ const [ix,pl]=String(a).split('|'), i=ix===''?-1:+ix, nw=i<0, s=nw?{code:'',lib:'',plan:pl||'',actif:true}:paSections()[i];
-  return {s:'m',t:nw?'Nouvelle section analytique':'Modifier · '+s.code,
+  return {s:'m',t:nw?'Nouvel axe analytique':'Modifier · '+s.code,
    b:'<div class="frow fr2"><div class="f"><label>Code <span class="req">*</span></label><input data-k="psc" maxlength="5" inputmode="numeric" value="'+esc(s.code)+'"'+(nw?'':' disabled')+' class="mono">'
     +'<div class="mini" style="margin-top:4px">5 chiffres, ex. 20173</div></div>'
     +'<div class="f"><label>Plan analytique <span class="req">*</span></label><select data-k="psp"><option value="">Sélectionner un plan…</option>'
     +PLANS_ANA.map(p=>'<option value="'+esc(p.code)+'"'+(p.code===s.plan?' selected':'')+'>'+esc(p.code+' · '+p.lib+(p.actif?'':' (inactif)'))+'</option>').join('')+'</select></div></div>'
     +'<div class="f" style="margin-top:12px"><label>Libellé <span class="req">*</span></label><input data-k="psl" maxlength="80" value="'+esc(s.lib)+'"></div>'
-    +'<label class="perm" style="margin-top:12px"><input type="checkbox" data-k="psa"'+(s.actif!==false?' checked':'')+'> <span>Section active</span></label>',
+    +'<label class="perm" style="margin-top:12px"><input type="checkbox" data-k="psa"'+(s.actif!==false?' checked':'')+'> <span>Axe actif</span></label>',
    f:xpied(1,'paSectEnr('+i+')','Enregistrer')}; });
 window.paSectEnr = i => { const m=document.querySelector('#overlay .mod'), g=k=>m.querySelector('[data-k='+k+']').value.trim(), code=g('psc');
   if(!code||!g('psl')||!g('psp')) return toast('Saisie incomplète','Code, plan et libellé sont obligatoires.','err');
-  if(!/^\d{5}$/.test(code)) return toast('Code invalide','Le code de section compte 5 chiffres (ex. 20173).','err');
+  if(!/^\d{5}$/.test(code)) return toast('Code invalide','Le code de l\'axe compte 5 chiffres (ex. 20173).','err');
   if(paSections().some((x,k)=>k!==i&&x.code===code)) return toast('Code déjà utilisé',code+' existe déjà.','err');
   const o={code:code,lib:g('psl'),plan:g('psp'),actif:m.querySelector('[data-k=psa]').checked};
   if(i<0) SECTIONS_ANA.push(o); else SECTIONS_ANA[i]=o;
-  xfin([i<0?'Section créée':'Section modifiée',o.code+' · '+o.lib]); };
+  xfin([i<0?'Axe créé':'Axe modifié',o.code+' · '+o.lib]); };
 window.paSectSupp = i => { const s=paSections()[i], n=(DB.docs||[]).concat(DB.achats||[]).filter(d=>(d.ana||[]).indexOf(s.code)>=0).length;
-  if(n) return toast('Suppression impossible','La section '+s.code+' est utilisée par '+n+' pièce(s) : rendez-la inactive.','err');
-  SECTIONS_ANA.splice(i,1); render(); toast('Section supprimée',s.code+' · '+s.lib,'ok'); };
+  if(n) return toast('Suppression impossible','L\'axe '+s.code+' est utilisé par '+n+' pièce(s) : rendez-le inactif.','err');
+  SECTIONS_ANA.splice(i,1); render(); toast('Axe supprimé',s.code+' · '+s.lib,'ok'); };
