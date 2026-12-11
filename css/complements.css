@@ -1,0 +1,97 @@
+/* ══════════════════════════════════════════════════════════════════════
+   SOFTSHOP 2.0 — COMPLÉMENTS
+   Composants des interactions ajoutées à la maquette de référence, dessinés
+   avec les seuls jetons de la charte (aucune couleur nouvelle) : menu des
+   pastilles de filtre, tiroir de filtres, erreurs de saisie hors champ,
+   tranche de balance âgée retenue, glisser-déposer des colonnes.
+   Aucun de ces éléments n'est visible à l'ouverture d'un écran : le rendu
+   par défaut reste celui de la référence.
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* ═══ Menu déroulant d'une pastille de filtre ═══ */
+.fpop-veil{position:fixed;inset:0;z-index:95}
+.fpop{
+  position:fixed;
+  z-index:96;
+  width:250px;
+  max-height:360px;
+  overflow-y:auto;
+  background:var(--surface);
+  border-radius:var(--r-lg);
+  padding:2px 0 6px;
+  animation:mi .12s ease-out;
+  border:1px solid var(--neutral-200);
+  box-shadow:var(--shadow);
+}
+.fpop .palg{padding:10px 14px 4px}
+.fpop-i{display:flex;align-items:center;gap:10px;width:100%;padding:8px 14px;background:none;border:0;cursor:pointer;
+  font:inherit;font-size:13px;color:var(--ink);text-align:left}
+.fpop-i:hover{background:var(--surface-alt)}
+.fpop-i.on{
+  font-weight:600;
+  background:var(--accent-soft);
+  color:var(--navy-700);
+}
+.fpop-i span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fpop-n{font-family:var(--mono);font-size:12px;color:var(--ink-3)}
+.fpop-clr{
+  display:block;
+  width:100%;
+  margin-top:4px;
+  padding:9px 14px 4px;
+  border:0;
+  border-top:1px solid var(--line);
+  background:none;
+  cursor:pointer;
+  font:inherit;
+  font-size:12px;
+  font-weight:600;
+  text-align:left;
+  color:var(--navy-700);
+}
+.fpop-clr:hover{text-decoration:underline}
+
+/* ═══ Tiroir de filtres (bouton visible sous 1024 px, voir responsive.css) ═══ */
+.ftiroir{display:none}
+.ftiroir svg{flex:none}
+.fnb{
+  min-width:18px;
+  height:18px;
+  padding:0 5px;
+  border-radius:9px;
+  color:var(--accent-ink);
+  font-family:var(--mono);
+  font-size:12px;
+  display:inline-grid;
+  place-items:center;
+  background:var(--navy-700);
+}
+.pnl-veil{position:fixed;inset:0;background:var(--veil);z-index:89}
+.fpnl .fdr{display:flex;flex-wrap:wrap;gap:8px;padding:18px 20px}
+
+/* ═══ Données invalides (§10.1) hors des champs .f ═══ */
+.form-err{
+  color:var(--danger);
+  margin:6px 0 10px;
+  font-size:12px;
+  font-weight:400;
+}
+.tw.bad{border-color:var(--danger)}
+input.bad,select.bad{border-color:var(--danger)!important}
+.pays.bad{outline:1px solid var(--danger);outline-offset:4px;border-radius:var(--r-lg)}
+.mod:focus{outline:0}
+
+/* ═══ Tranche de balance âgée retenue comme filtre ═══ */
+.card.tranche.on{
+  border-color:var(--navy-700);
+  box-shadow:none;
+  background:var(--accent-soft);
+}
+
+/* ═══ Configuration des colonnes : élément déplacé ═══ */
+.cols .grip{touch-action:none;user-select:none}
+.cols .perm.drag{background:var(--accent-soft);border-radius:var(--r)}
+
+/* ═══ Éléments du responsive, absents sur grand écran ═══ */
+.menubtn,.side-veil,.tabbar{display:none}
+.orient{flex:1;display:grid;place-items:center;padding:20px;overflow:auto}

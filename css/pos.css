@@ -1,0 +1,198 @@
+/* ══════════════════════════════════════════════════════════════════════
+   SOFTSHOP 2.0 — POINT DE VENTE (POS-01 à POS-18)
+   Écran plein cadre tactile : sélection, panier, encaissement.
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* ═══ Point de vente ═══ */
+.pos{position:fixed;inset:0;background:var(--ground);z-index:80;display:flex;flex-direction:column}
+.posh{
+  display:flex;
+  align-items:center;
+  gap:14px;
+  padding:0 20px;
+  background:var(--navy-900);
+  color:#fff;
+  border-bottom:0;
+  height:64px;
+}
+.posh .ti{
+  font-weight:600;
+  font-family:var(--display);
+  color:#fff;
+  font-size:16px;
+}
+.posh .mt{
+  font-size:12px;
+  font-family:var(--mono);
+  color:rgba(255,255,255,.75);
+}
+.posb{
+  flex:1;
+  display:grid;
+  grid-template-columns:1fr 340px 300px;
+  gap:1px;
+  overflow:hidden;
+  background:var(--neutral-200);
+}
+@media(max-width:1100px){.posb{grid-template-columns:1fr 320px}.poscash{display:none}}
+.posz{background:var(--surface);display:flex;flex-direction:column;overflow:hidden}
+.posz .zh{padding:12px 15px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+.posz .zc{flex:1;overflow-y:auto;padding:14px}
+.tabs{display:flex;gap:6px}
+.tab{
+  padding:7px 13px;
+  border:1px solid var(--line);
+  background:var(--surface);
+  cursor:pointer;
+  font:inherit;
+  border-radius:var(--r);
+  font-size:14px;
+  font-weight:600;
+  color:var(--neutral-700);
+  border-color:var(--neutral-200);
+}
+.tab:hover{
+  background:var(--neutral-100);
+  border-color:var(--neutral-200);
+  color:var(--neutral-700);
+}
+.tab.on{
+  background:var(--navy-700);
+  border-color:var(--navy-700);
+  color:#fff;
+}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:10px}
+.tile{
+  background:var(--surface);
+  border:1px solid var(--line);
+  padding:12px;
+  cursor:pointer;
+  text-align:left;
+  font:inherit;
+  min-height:94px;
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  border-radius:var(--r-lg);
+  border-color:var(--neutral-200);
+}
+.tile:hover{
+  border-color:var(--navy-700);
+  background:var(--accent-soft);
+}
+.tile:active{transform:scale(.97)}
+.tile .d{
+  font-weight:600;
+  line-height:1.28;
+  flex:1;
+  font-size:14px;
+}
+.tile .p{
+  font-family:var(--mono);
+  font-weight:600;
+  font-size:14px;
+  color:var(--navy-700);
+}
+.tile .s{
+  font-family:var(--mono);
+  color:var(--ink-3);
+  font-size:12px;
+}
+.tile.out{opacity:.5}
+.tile.out .s{color:var(--danger);font-weight:600}
+.cart{flex:1;overflow-y:auto}
+.cl{display:grid;grid-template-columns:1fr auto;gap:3px 10px;padding:10px 14px;border-bottom:1px solid var(--surface-3)}
+.cl .d{
+  font-weight:600;
+  font-size:14px;
+}
+.cl .q{
+  font-family:var(--mono);
+  color:var(--ink-2);
+  font-size:12px;
+}
+.cl .t{
+  font-family:var(--mono);
+  font-weight:600;
+  text-align:right;
+  font-variant-numeric:tabular-nums;
+  font-size:14px;
+}
+.cl .qa{display:flex;gap:5px;align-items:center;margin-top:4px}
+.qb{
+  width:25px;
+  height:25px;
+  border:1px solid var(--line);
+  background:var(--surface);
+  cursor:pointer;
+  font-size:14px;
+  line-height:1;
+  color:var(--ink-2);
+  display:grid;
+  place-items:center;
+  border-radius:var(--r);
+  border-color:var(--neutral-200);
+}
+.qb:hover{
+  border-color:var(--navy-700);
+  color:var(--navy-700);
+}
+.tot{padding:14px 16px;border-top:1px solid var(--line);background:var(--surface-alt)}
+.tr{
+  display:flex;
+  justify-content:space-between;
+  padding:3px 0;
+  color:var(--ink-2);
+  font-size:14px;
+}
+.tr.big{
+  font-size:19px;
+  font-weight:600;
+  padding-top:9px;
+  margin-top:7px;
+  border-top:1px solid var(--line);
+  font-family:var(--display);
+  color:var(--navy-950);
+}
+.tr b{font-family:var(--mono);font-variant-numeric:tabular-nums;color:var(--ink)}
+.pays{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:14px}
+.pay{
+  height:58px;
+  border:1px solid var(--line);
+  background:var(--surface);
+  cursor:pointer;
+  font:inherit;
+  font-weight:600;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:3px;
+  border-radius:var(--r-lg);
+  font-size:14px;
+  border-color:var(--neutral-200);
+}
+.pay:hover{
+  border-color:var(--navy-700);
+  background:var(--accent-soft);
+  color:var(--navy-700);
+}
+.pay small{
+  font-family:var(--mono);
+  color:var(--ink-3);
+  font-weight:400;
+  font-size:12px;
+}
+.poskeys{
+  display:flex;
+  gap:16px;
+  padding:9px 20px;
+  background:var(--surface);
+  border-top:1px solid var(--line);
+  color:var(--ink-3);
+  overflow-x:auto;
+  white-space:nowrap;
+  font-family:var(--mono);
+  font-size:12px;
+}
+.poskeys b{color:var(--ink-2)}

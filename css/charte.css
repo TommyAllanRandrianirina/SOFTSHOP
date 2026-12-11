@@ -1,0 +1,52 @@
+/* ══════════════════════════════════════════════════════════════════════
+   SOFTSHOP 2.0 — COMPLÉMENTS DE LA CHARTE (résiduel)
+   Les rectifications de la charte sont désormais dans les feuilles sources
+   (theme, shell, components, pos, complements, responsive). Ne restent ici
+   que les règles sans équivalent ailleurs : logo, sous-menus de second
+   niveau, contrôles hors .f, focus sur fond marine, thème sombre masqué.
+   Ordre : theme → shell → components → pos → complements → charte → responsive.
+   ══════════════════════════════════════════════════════════════════════ */
+
+h1,h2,h3,h4{color:var(--title)}
+a{color:var(--navy-700)}
+p,li{overflow-wrap:anywhere}
+#themeBtn{display:none}
+.side :focus-visible,.top .brand:focus-visible,.tabbar :focus-visible,.posh :focus-visible{outline-color:#E1C340}
+.brand .lg{display:flex;align-items:center;gap:8px}
+.brand .lg svg{width:auto;height:24px;flex:none;display:block}
+.brand .lg{align-self:flex-start;background:#fff;border-radius:8px;padding:3px 10px}
+.brand .lg img{height:30px;width:auto;display:block}
+.brand .an{font-family:var(--display);font-weight:600;font-size:15px;color:#fff;white-space:nowrap}
+.brand .st{font-size:12px;color:rgba(255,255,255,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side.mini .nav-a.on{margin-left:-8px;width:calc(100% + 8px);padding-left:11px}
+.pgh h1::before{content:"";display:block;width:16px;height:2px;background:var(--gold-400);margin-bottom:8px}
+.b:hover:not(:disabled){background:var(--neutral-100)}
+.b svg{width:16px;height:16px;flex:none}
+.b-p:active:not(:disabled){background:var(--navy-900);border-color:var(--navy-900)}
+.card .card{border:0;border-radius:0;padding:0;background:none}
+tbody tr.clk:hover td{background:var(--neutral-50)}
+.f input::placeholder,.f textarea::placeholder{color:var(--neutral-600);font-weight:400}
+.f.bad input,.f.bad select,.f.bad textarea{border-color:var(--danger)}
+.f input[readonly],.f input:disabled,.f select:disabled{background:var(--neutral-100);color:var(--neutral-600)}
+input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--navy-700)}
+.pnl-veil,.side-veil{background:rgba(11,19,50,.5)}
+.posh .b{background:transparent;border-color:rgba(255,255,255,.6);color:#fff}
+.posh .b:hover:not(:disabled){background:rgba(255,255,255,.1)}
+.posh .b-p{background:var(--gold-300);border-color:var(--gold-300);color:var(--navy-950)}
+.posh .b-p:hover:not(:disabled){background:var(--gold-200);border-color:var(--gold-200)}
+code,kbd,pre,samp,td.mono{font-family:var(--sans)!important}
+:where(#pg,#overlay,.pnl) :is(select,input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color])){
+  min-height:44px;padding:0 12px;border:1px solid var(--line-2);border-radius:var(--r);background:var(--surface);
+  color:var(--neutral-800);font:inherit;font-size:14px;font-weight:500}
+:where(#pg,#overlay,.pnl) textarea{padding:10px 12px;border:1px solid var(--line-2);border-radius:var(--r);
+  background:var(--surface);color:var(--neutral-800);font:inherit;font-size:14px}
+:where(#pg,#overlay,.pnl) :is(select,input,textarea):focus-visible{outline:3px solid var(--navy-700);outline-offset:2px;border-color:var(--navy-700)}
+:where(#pg,#overlay,.pnl) input::placeholder{color:var(--neutral-600);font-weight:400}
+.nav-grp{font-weight:600;color:rgba(255,255,255,.88);gap:8px;padding-left:36px;white-space:nowrap}
+.nav-grp .nav-grp-lb{flex:1;text-align:left}
+.nav-grp .cv{font-size:12px;opacity:.7}
+.nav-grp.grp-on{color:#fff}
+.nav-sub>.nav-s:not(.nav-grp):has(.ic2){padding-left:36px}
+.nav-s .ic2{width:16px;height:16px;flex:none;margin-right:8px;opacity:.85}
+.nav-grp .ic2{margin-right:0}
+.nav-sub2 .nav-s{padding-left:60px;font-size:13.5px;min-height:34px;white-space:nowrap}

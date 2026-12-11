@@ -1,0 +1,107 @@
+/* ══════════════════════════════════════════════════════════════════════
+   SOFTSHOP 2.0 — THÈME · CHARTE GRAPHIQUE SOFTWELL v1.0
+   ----------------------------------------------------------------------
+   Jetons de la charte (marine 60 % · neutres 30 % · or 10 %), polices
+   Outfit (titres, chiffres clés) et Inter (tout le reste), auto-hébergées.
+   Les noms de variables d'origine sont conservés : tous les écrans,
+   modales et scripts suivent donc la charte sans autre modification.
+   Thème sombre hors périmètre de la v1 (charte §10.2) : interface claire.
+   Ordre des feuilles : theme → shell → components → pos → complements →
+   charte (rectifications) → responsive.
+   ══════════════════════════════════════════════════════════════════════ */
+
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;overflow-x:clip}
+body{margin:0;overflow-x:clip}
+img,svg,video{max-width:100%}
+button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+table{
+  border-collapse:collapse;
+  font-size:14px;
+}
+
+/* ═══ Polices auto-hébergées (woff2 variables, aucun appel réseau) ═══ */
+@font-face{font-family:"Outfit";font-style:normal;font-weight:100 900;font-display:swap;
+  src:url("../fonts/outfit-latin-wght-normal.woff2") format("woff2");
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Outfit";font-style:normal;font-weight:100 900;font-display:swap;
+  src:url("../fonts/outfit-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:swap;
+  src:url("../fonts/inter-latin-wght-normal.woff2") format("woff2");
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:swap;
+  src:url("../fonts/inter-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Inter";font-style:italic;font-weight:100 900;font-display:swap;
+  src:url("../fonts/inter-latin-wght-italic.woff2") format("woff2");
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+:root{
+  /* ── Échelles primitives de la charte (§4) ── */
+  --navy-50:#F4F7FE;--navy-100:#E3EBFE;--navy-200:#CAD9FB;--navy-300:#A9BDEE;--navy-400:#819AD6;--navy-500:#5F77B9;
+  --navy-600:#455D9C;--navy-700:#2E427B;--navy-800:#243569;--navy-900:#18244F;--navy-950:#0B1332;
+  --gold-50:#F9F8E7;--gold-100:#F0EDD0;--gold-200:#E0DBAD;--gold-300:#E1C340;--gold-400:#AA9E39;--gold-500:#8B7B02;--gold-600:#706000;--gold-700:#594B02;
+  --neutral-50:#F5F7F9;--neutral-100:#E9EBF0;--neutral-200:#D6D9E0;--neutral-300:#B9BEC8;--neutral-400:#969BA8;
+  --neutral-500:#747A88;--neutral-600:#5B606D;--neutral-700:#474C58;--neutral-800:#353944;--neutral-900:#242830;
+
+  /* ── Rôles : fonds, textes, lignes ── */
+  --ground:#F8FAFD; --surface:#FFFFFF; --surface-alt:#F5F7F9; --surface-3:#E9EBF0;
+  --ink:#353944; --ink-2:#474C58; --ink-3:#5B606D; --title:#0B1332;
+  --line:#D6D9E0; --line-2:#878D9A;
+
+  /* ── Action principale de la console : marine 700 ── */
+  --accent:#2E427B; --accent-ink:#FFFFFF; --accent-soft:#EAECF2; --accent-line:#D5D9E5;
+
+  /* ── Statuts (jamais par la couleur seule : libellé + icône) ── */
+  --ok:#047857;     --ok-soft:#ECFDF5;   --ok-line:#A7F3D0;
+  --warn:#B45309;   --warn-soft:#FFFBEB; --warn-line:#FDE68A;
+  --danger:#BE123C; --danger-soft:#FFF1F2; --danger-line:#FECDD3;
+  --info:#2E427B;   --info-soft:#EAECF2; --info-line:#D5D9E5;
+  --hl:#594B02;     --hl-soft:#F6F4E2;   --hl-line:#E5E0B9;
+
+  /* ── Menu latéral : une seule teinte, marine 900 ── */
+  --nav:#18244F; --nav-2:#243569; --nav-fg:rgba(255,255,255,.75); --nav-fg-2:rgba(255,255,255,.75); --nav-label:rgba(255,255,255,.6);
+
+  /* ── Profondeur : surfaces et bordures ; ombre réservée à ce qui flotte ── */
+  --shadow:0 6px 16px -6px rgb(11 19 50/.14);
+  --shadow-lg:0 24px 52px rgb(11 19 50/.28);
+
+  /* ── Couleurs de série des graphiques (6 au plus, dans cet ordre) ── */
+  --s1:#455D9C;--s2:#A9BDEE;--s3:#AA9E39;--s4:#AEB091;--s5:#575D8F;--s6:#BC9C22;
+  --d-accueil:#A9BDEE; --d-pilotage:#455D9C; --d-pos:#AA9E39; --d-achats:#575D8F;
+  --d-ventes:#455D9C; --d-stocks:#AEB091; --d-treso:#BC9C22; --d-tiers:#575D8F;
+  --d-cata:#AA9E39; --d-compta:#455D9C; --d-param:#AEB091; --d-shopia:#575D8F;
+
+  /* ── Typographie : deux familles seulement ── */
+  --display:"Outfit",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --sans:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+
+  --r:8px; --r-lg:12px; --r-xl:16px; --r-pill:6px;
+  --line-input:#878D9A; --accent-text:#706000; --focus-dark:#E1C340;
+  --danger-btn:#DC2626; --danger-btn-hover:#B91C1C; --r-xs:4px;
+  --shadow-xs:0 1px 2px rgb(11 19 50/.05);
+  --shadow-sm:0 1px 2px rgb(11 19 50/.06),0 1px 3px rgb(11 19 50/.04);
+  --shadow-md:0 6px 16px -6px rgb(11 19 50/.14);
+  --dur-fast:120ms; --dur:200ms; --dur-panel:280ms; --ease-accent:cubic-bezier(.05,.7,.1,1);
+  --veil:rgba(11,19,50,.5);
+  --ease:cubic-bezier(.2,0,0,1);
+  color-scheme:light;
+}
+
+html,body{height:100%}
+body{
+  margin:0;
+  background:var(--ground);
+  font-family:var(--sans);
+  font-size:14px;
+  -webkit-font-smoothing:antialiased;
+  font-variant-numeric:tabular-nums;
+  line-height:1.5;
+  color:var(--ink);
+}
+::selection{background:var(--navy-700);color:#fff}
+:focus-visible{outline:3px solid var(--navy-700);outline-offset:2px;border-radius:3px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+

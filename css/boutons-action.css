@@ -1,0 +1,40 @@
+/* SOFTSHOP 2.0 — Boutons d'action de ligne (partagé maquette + portail client). Voir js/boutons-action.js */
+/* Bouton d'action de ligne — gabarit unique (œil / crayon / corbeille…) :
+   carré 32 px encadré, icône SVG 16 px trait 2, espacement 6 px.
+   Les boutons sont normalisés par raNormaliser() (js/boutons-action.js). */
+.ra{
+  border:1px solid var(--neutral-200,#D6D9E0);
+  background:var(--surface,var(--card,#fff));
+  cursor:pointer;
+  display:inline-grid;
+  place-items:center;
+  width:32px;
+  height:32px;
+  padding:0;
+  border-radius:var(--r,8px);
+  color:var(--neutral-600,#5B606D);
+  vertical-align:middle;
+  font-size:14px;
+  line-height:1;
+}
+.ra + .ra{margin-left:6px}
+.ra svg{width:16px;height:16px;display:block}
+.ra:hover{
+  background:var(--neutral-100,#E9EBF0);
+  color:var(--navy-700,#2E427B);
+  border-color:var(--neutral-300,#B9BEC8);
+}
+.ra.ra-del:hover{color:var(--danger,#BE123C);background:var(--danger-soft,#FFF1F2);border-color:var(--danger-line,#FECDD3)}
+.ra:disabled{opacity:.45;cursor:not-allowed}
+/* Conteneurs flex qui ont déjà un écart (gap) : pas de marge en plus */
+.pacts > .ra + .ra,[style*="gap"] > .ra + .ra{margin-left:0}
+/* Dans une cellule de tableau, les boutons d'action restent sur une ligne */
+td .pacts{flex-wrap:nowrap;justify-content:flex-end}
+/* Une cellule contenant des boutons d'action ne passe jamais à la ligne */
+td:has(> .ra),td:has(> * > .ra){white-space:nowrap}
+/* Colonne « Actions » (dernière colonne, posée par raColonnes()) :
+   en-tête et boutons alignés à gauche, colonne ajustée à ses boutons. */
+th.ra-col,td.ra-col{text-align:left!important;white-space:nowrap;width:1%}
+td.ra-col > span,td.ra-col > div,td.ra-col .pacts{justify-content:flex-start!important}
+/* Action indisponible (ex. suppression d'un élément utilisé) : grisée, le clic explique pourquoi */
+.ra.ra-off,.ra.ra-off:hover{opacity:.45;cursor:not-allowed;color:var(--neutral-600,#5B606D);background:var(--surface,#fff);border-color:var(--neutral-200,#D6D9E0)}

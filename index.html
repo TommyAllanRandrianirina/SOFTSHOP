@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="description" content="SOFTSHOP 2.0 — maquette fonctionnelle navigable : 11 domaines métier, écrans réels, modales, permissions par profil et états d'écran commutables.">
+<meta name="author" content="SOFTWELL">
+<title>SOFTSHOP 2.0 — Maquette fonctionnelle</title>
+<link rel="icon" type="image/png" href="assets/icons/favicon.png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+
+
+<!--
+  ============================================================================
+  SOFTSHOP 2.0 — MAQUETTE FONCTIONNELLE NAVIGABLE
+  ----------------------------------------------------------------------------
+  Reproduction de la maquette de référence D:\Projet\SoftShop\maquette\index.html
+  (charte graphique Softwell v1.0), découpée en feuilles de style et en scripts.
+
+  Aucun script distant, aucune compilation. Les deux familles de la charte Softwell (Outfit, Inter) sont
+  auto-hébergées dans le dossier fonts/ ; repli sur les polices système. S'ouvre par double-clic dans n'importe quel navigateur.
+
+  Référence fonctionnelle : D:\Projet\SoftShop\docs\MAQUETTE_FONCTIONNELLE_SoftShop_2.0.md
+
+  MODE D'EMPLOI
+    · Bandeau « Maquette » en haut : changez de PROFIL pour voir la
+      navigation, l'écran de démarrage et les droits s'adapter (ACC-04) ;
+      changez d'ÉTAT pour afficher chargement / vide / erreur.
+    · Ctrl+K : recherche globale (ACU-05).
+    · Menu « Point de vente » : écran plein cadre tactile (POS-01).
+    · Toutes les modales sont fonctionnelles et documentent la règle de
+      gestion qu'elles appliquent.
+  ============================================================================
+-->
+
+<!-- L'ordre des feuilles porte du sens : chacune complète les précédentes. -->
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/shell.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/boutons-action.css">
+<link rel="stylesheet" href="css/pos.css">
+<!-- Composants des interactions ajoutées, puis adaptation tablette / mobile (§12). -->
+<link rel="stylesheet" href="css/complements.css">
+<link rel="stylesheet" href="css/charte.css">
+<link rel="stylesheet" href="css/responsive.css">
+</head>
+
+<body>
+
+<div class="demo">
+  <b>Maquette</b>
+  <label>Profil
+    <select id="roleSel"></select>
+  </label>
+  <label>État
+    <select id="stateSel">
+      <option value="ok">Données disponibles</option>
+      <option value="loading">Chargement</option>
+      <option value="empty">Aucune donnée</option>
+      <option value="error">Erreur</option>
+    </select>
+  </label>
+  <button id="themeBtn">Thème</button>
+  <button id="sideBtn">Replier le menu</button>
+  <a href="conception-bdd.html" style="color:var(--ink-2);text-decoration:none;border-bottom:1px solid var(--line-2);padding-bottom:1px">Dossier base de données ↗</a>
+  <span style="color:var(--ink-3)">Ctrl+K recherche · les écrans, modales et messages sont ceux de la spécification</span>
+</div>
+
+<div class="top">
+  <!-- Menu en tiroir, visible sous 1024 px seulement (§12). -->
+  <button class="menubtn" onclick="toggleDrawer()" aria-label="Menu" aria-expanded="false">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+  </button>
+  <button class="brand" onclick="go('/accueil')" title="Softwell · SoftShop 2.0.0" aria-label="SoftShop, accueil">
+    <span class="lg"><img src="assets/logo-softshop.png" alt="SoftShop" height="30"></span>
+    <span class="st" id="brandSt">Console de gestion</span>
+  </button>
+  <div class="ctx" id="ctx"></div>
+  <div class="topact">
+    <button class="searchbtn" onclick="openPal()">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <span>Rechercher…</span><kbd>Ctrl K</kbd>
+    </button>
+    <button class="iconbtn" onclick="toggleAlerts()" title="Alertes" aria-label="Centre d'alertes">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+      <span class="badge-n" id="alrtN">3</span>
+    </button>
+    <button class="usr" onclick="modal('profil')">
+      <span class="av" id="uav">RA</span>
+      <span style="text-align:left"><span class="nm" id="unm">R. Andria</span><span class="rl" id="url">Gérant</span></span>
+    </button>
+  </div>
+</div>
+
+<div class="body">
+  <nav class="side" id="side" aria-label="Menu principal"></nav>
+  <div class="side-veil" onclick="toggleDrawer(false)"></div>
+  <div class="main">
+    <div class="bc" id="bc"></div>
+    <div class="pg" id="pg"></div>
+  </div>
+</div>
+
+<!-- Barre inférieure à cinq entrées, visible sous 768 px seulement (§12). -->
+<nav class="tabbar" id="tabbar" aria-label="Navigation mobile"></nav>
+<div class="foot" id="foot"></div>
+<div class="toasts" id="toasts"></div>
+<div id="overlay"></div>
+
+<!--
+  Scripts classiques, sans module : la maquette doit s'ouvrir par double-clic
+  (file://), où les modules ES sont refusés. Ils partagent la portée globale
+  et se chargent dans l'ordre de leurs dépendances.
+-->
+<script src="js/data.js"></script>
+<script src="js/navigation.js"></script>
+<script src="js/core.js"></script>
+<script src="js/boutons-action.js"></script>
+<script src="js/fragments.js"></script>
+<script src="js/filters.js"></script>
+<script src="js/validation.js"></script>
+<script src="js/screens/accueil.js"></script>
+<script src="js/screens/pilotage.js"></script>
+<script src="js/screens/documents.js"></script>
+<script src="js/screens/stocks.js"></script>
+<script src="js/screens/tresorerie.js"></script>
+<script src="js/screens/tiers.js"></script>
+<script src="js/screens/catalogue.js"></script>
+<script src="js/screens/comptabilite.js"></script>
+<script src="js/screens/parametrage.js"></script>
+<script src="js/screens/patrons.js"></script>
+<script src="js/modals.js"></script>
+<script src="js/overlay.js"></script>
+<script src="js/pos.js"></script>
+<script src="js/responsive.js"></script>
+<!-- Fonctionnalités complémentaires (document « Softshop – Fonctionnalités complémentaires »). -->
+<script src="js/ext/ext-core.js"></script>
+<script src="js/ext/ext-numerotation.js"></script>
+<script src="js/ext/ext-prod-stock.js"></script>
+<script src="js/ext/ext-mrp.js"></script>
+<script src="js/ext/ext-shop.js"></script>
+<script src="js/ext/ext-compta.js"></script>
+<script src="js/ext/ext-logistique.js"></script>
+<script src="js/ext/ext-ventes.js"></script>
+<script src="js/ext/ext-param.js"></script>
+<script src="js/ext/ext-donnees.js"></script>
+<script src="js/ext/ext-zones.js"></script>
+<script src="js/ext/ext-dispatch.js"></script>
+  <script src="js/ext/ext-capacite.js"></script>
+  <script src="js/ext/ext-wms.js"></script>
+  <script src="js/lib/qrcode.js"></script>
+  <script src="js/ext/ext-chargement.js"></script>
+  <script src="js/ext/ext-selfscan.js"></script>
+  <script src="js/ext/ext-caissier.js"></script>
+<script src="js/ext/ext-pilotage.js"></script>
+<script src="js/ext/ext-tiers.js"></script>
+<script src="js/ext/ext-lieux.js"></script>
+<script src="js/ext/ext-evol.js"></script>
+<script src="js/ext/ext-evol2.js"></script>
+<script src="js/ext/ext-flotte.js"></script>
+<script src="js/ext/ext-inventaire.js"></script>
+<script src="js/ext/ext-stock-docs.js"></script>
+<script src="js/ext/ext-transferts.js"></script>
+<script src="js/ext/ext-reevaluation.js"></script>
+<script src="js/ext/ext-stock-fusion.js"></script>
+<script src="js/ext/ext-stock-valo.js"></script>
+<!-- Écrans complémentaires session courante -->
+<script src="js/ext/ext-pdv-tickets.js"></script>
+<script src="js/ext/ext-tresorerie.js"></script>
+<script src="js/ext/ext-catalogue-plus.js"></script>
+<script src="js/ext/ext-ventes-plus.js"></script>
+<script src="js/ext/ext-achats-plus.js"></script>
+<script src="js/ext/ext-achats-da.js"></script>
+<script src="js/ext/ext-achats-da-plus.js"></script>
+<script src="js/ext/ext-devises.js"></script>
+<script src="js/ext/ext-docs-vente.js"></script>
+<script src="js/ext/ext-docs-achat.js"></script>
+<script src="js/ext/ext-docs-actions.js"></script>
+<script src="js/ext/ext-fidelite.js"></script>
+<script src="js/ext/ext-bons.js"></script>
+<script src="js/ext/ext-tournees.js"></script>
+<script src="js/ext/ext-mobile.js"></script>
+<script src="js/ext/ext-mobile-logi.js"></script>
+<script src="js/ext/ext-recouvrement.js"></script>
+<script src="js/ext/ext-reglements.js"></script>
+<script src="js/ext/ext-enc-reglement.js"></script>
+<script src="js/ext/ext-caisse-itinerante.js"></script>
+<script src="js/ext/ext-collaborateurs.js"></script>
+<script src="js/ext/ext-depots.js"></script>
+<script src="js/ext/ext-doc-lieux.js"></script>
+<!-- Module Production GPAO (CSTF V2) : socle de données, composants, écrans -->
+<script src="js/ext/ext-prod-data.js"></script>
+<script src="js/ext/ext-prod-ui-base.js"></script>
+<script src="js/ext/ext-prod-pilotage.js"></script>
+<script src="js/ext/ext-prod-ref.js"></script>
+<script src="js/ext/ext-prod-exec.js"></script>
+<script src="js/ext/ext-prod-qualite.js"></script>
+<script src="js/ext/ext-imports.js"></script>
+<script src="js/ext/ext-reajust-stocks.js"></script>
+<script src="js/ext/ext-menus.js"></script>
+<script src="js/ext/ext-etat-stocks.js"></script>
+<script src="js/ext/ext-frais-approche.js"></script>
+<script src="js/app.js"></script>
+<script src="js/ext/ext-habilitations.js"></script>
+<script src="js/ext/ext-sites-droits.js"></script>
+<script src="js/ext/ext-points-livraison.js"></script>
+<script src="js/ext/ext-portail.js"></script>
+<script src="js/ext/ext-codes-barres.js"></script>
+<script src="js/ext/ext-lots.js"></script>
+<script src="js/ext/ext-journal-stocks.js"></script>
+<script src="js/ext/ext-etat-sorties-collab.js"></script>
+<script src="js/ext/ext-etats-perso.js"></script>
+<script src="js/ext/ext-docs-import.js"></script>
+<script src="js/ext/ext-procurement.js"></script>
+<script src="js/ext/ext-relances.js"></script>
+<script src="js/ext/ext-tb-premium.js"></script>
+<script src="js/ext/ext-depot-impose.js"></script>
+<script src="js/ext/ext-comptabilisation.js"></script>
+<!-- Caisses (affectation facultative à un site) : à charger en dernier -->
+<script src="js/ext/ext-caisse.js"></script>
+<script src="js/ext/ext-habil-persist.js"></script>
+<script src="js/ext/ext-menus-groupes.js"></script>
+
+</body>
+</html>

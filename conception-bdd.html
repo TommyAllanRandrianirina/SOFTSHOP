@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="SOFTSHOP 2.0 — conception de la base de données unifiée : 140 tables sources fusionnées en 161 tables sur dix schémas, comptabilité intégrée, 25 anomalies corrigées, 14 arbitrages.">
+<meta name="author" content="SOFTWELL">
+<title>SOFTSHOP 2.0 — Socle de données</title>
+
+<!--
+  ============================================================================
+  SOFTSHOP 2.0 — DOSSIER DE CONCEPTION DE LA BASE DE DONNÉES
+  ----------------------------------------------------------------------------
+  Fichier autonome : aucune ressource externe. Ouvrable hors ligne.
+  Version détaillée : docs/CONCEPTION_BDD_SoftShop_2.0.md
+  Schéma SQL complet : db/00_Init_Database.sql à db/99_Seed_Referentiels.sql
+  ============================================================================
+-->
+
+<style>
+/* ═══ Réinitialisation minimale ═══ */
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0}
+img,svg,video{max-width:100%}
+button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+table{border-collapse:collapse}
+</style>
+
+<style>
+/* ─────────────────────────────────────────────────────────────
+   PALETTE « Registre & ardoise »
+   Ancrage : registres comptables reliés, encre pétrole, tampon ocre.
+   Le neutre est biaisé vers le vert-de-gris du pétrole, jamais gris pur.
+   ───────────────────────────────────────────────────────────── */
+:root {
+  --ground:      #EDEFEC;
+  --surface:     #FBFBF9;
+  --surface-alt: #E4E7E3;
+  --ink:         #14242B;
+  --ink-soft:    #53666E;
+  --ink-faint:   #7D8D93;
+  --line:        #D3D7D1;
+  --line-strong: #B4BCB7;
+  --accent:      #0E5C6B;
+  --accent-soft: #DCE9EA;
+  --flag:        #9C5A17;
+  --flag-soft:   #F0E4D4;
+  --ok:          #2C6B4F;
+  --ok-soft:     #DDE8E0;
+  --warn:        #8A6A12;
+  --warn-soft:   #EFE8D2;
+  --stop:        #97402F;
+  --stop-soft:   #F0DFDA;
+
+  --d-ref:    #6B7C88;
+  --d-secu:   #7E5F92;
+  --d-tiers:  #2C7A6B;
+  --d-cata:   #A2671F;
+  --d-doc:    #1C5B85;
+  --d-stock:  #4C7538;
+  --d-caisse: #A0554A;
+  --d-regl:   #78652B;
+  --d-compta: #1F5C5C;
+  --d-sys:    #66626F;
+
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
+  --sans: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --mono: "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", "Menlo", ui-monospace, monospace;
+
+  --w: 1180px;
+  --prose: 70ch;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground:      #0E171C;
+    --surface:     #16222A;
+    --surface-alt: #1D2C34;
+    --ink:         #E3EAE9;
+    --ink-soft:    #94A7AE;
+    --ink-faint:   #6E828A;
+    --line:        #26363E;
+    --line-strong: #3A4C55;
+    --accent:      #56B9C8;
+    --accent-soft: #12333A;
+    --flag:        #D89B54;
+    --flag-soft:   #33261A;
+    --ok:          #6FBE93;
+    --ok-soft:     #162B21;
+    --warn:        #CBAA4E;
+    --warn-soft:   #2C2717;
+    --stop:        #DC8874;
+    --stop-soft:   #34201B;
+
+    --d-ref:    #9AABB6;
+    --d-secu:   #B394C4;
+    --d-tiers:  #5CB7A4;
+    --d-cata:   #D69C4F;
+    --d-doc:    #5C9FC9;
+    --d-stock:  #8CB871;
+    --d-caisse: #D68C80;
+    --d-regl:   #BCA75C;
+    --d-compta: #58A3A3;
+    --d-sys:    #A29CAB;
+  }
+}
+
+:root[data-theme="dark"] {
+  --ground:      #0E171C;
+  --surface:     #16222A;
+  --surface-alt: #1D2C34;
+  --ink:         #E3EAE9;
+  --ink-soft:    #94A7AE;
+  --ink-faint:   #6E828A;
+  --line:        #26363E;
+  --line-strong: #3A4C55;
+  --accent:      #56B9C8;
+  --accent-soft: #12333A;
+  --flag:        #D89B54;
+  --flag-soft:   #33261A;
+  --ok:          #6FBE93;
+  --ok-soft:     #162B21;
+  --warn:        #CBAA4E;
+  --warn-soft:   #2C2717;
+  --stop:        #DC8874;
+  --stop-soft:   #34201B;
+
+  --d-ref:    #9AABB6;
+  --d-secu:   #B394C4;
+  --d-tiers:  #5CB7A4;
+  --d-cata:   #D69C4F;
+  --d-doc:    #5C9FC9;
+  --d-stock:  #8CB871;
+  --d-caisse: #D68C80;
+  --d-regl:   #BCA75C;
+  --d-compta: #58A3A3;
+  --d-sys:    #A29CAB;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+.wrap { max-width: var(--w); margin: 0 auto; padding: 0 28px; }
+
+/* ── Barre de navigation ───────────────────────────────────── */
+.topbar {
+  position: sticky; top: 0; z-index: 40;
+  background: var(--ground);
+  background: color-mix(in srgb, var(--ground) 92%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+.topbar .wrap {
+  display: flex; align-items: center; gap: 22px;
+  min-height: 50px; overflow-x: auto; scrollbar-width: thin;
+}
+.topbar .mark {
+  font-family: var(--mono); font-size: 11px; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--accent); white-space: nowrap;
+  font-weight: 700;
+}
+.topbar nav { display: flex; gap: 18px; }
+.topbar a {
+  font-family: var(--mono); font-size: 11.5px; letter-spacing: .05em;
+  color: var(--ink-soft); text-decoration: none; white-space: nowrap;
+  padding: 4px 0; border-bottom: 2px solid transparent;
+}
+.topbar a:hover { color: var(--ink); border-bottom-color: var(--accent); }
+.topbar a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* ── En-tête ───────────────────────────────────────────────── */
+header.hero { padding: 64px 0 44px; border-bottom: 1px solid var(--line-strong); }
+.eyebrow {
+  font-family: var(--mono); font-size: 11px; letter-spacing: .2em;
+  text-transform: uppercase; color: var(--flag); margin-bottom: 20px;
+}
+h1 {
+  font-family: var(--serif); font-weight: 400;
+  font-size: clamp(2.4rem, 6vw, 4.1rem); line-height: 1.04;
+  letter-spacing: -.015em; margin: 0 0 20px; text-wrap: balance;
+  max-width: 18ch;
+}
+h1 em { font-style: italic; color: var(--accent); }
+.standfirst {
+  font-size: 1.14rem; color: var(--ink-soft); max-width: 62ch;
+  margin: 0 0 34px; line-height: 1.62;
+}
+.meta {
+  display: flex; flex-wrap: wrap; gap: 8px 26px;
+  font-family: var(--mono); font-size: 11.5px; color: var(--ink-faint);
+}
+.meta b { color: var(--ink-soft); font-weight: 600; }
+
+/* ── Compteurs ─────────────────────────────────────────────── */
+.figures {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(158px, 1fr));
+  gap: 1px; background: var(--line); border: 1px solid var(--line);
+  margin: 40px 0 0;
+}
+.fig { background: var(--surface); padding: 18px 20px 16px; }
+.fig .n {
+  font-family: var(--mono); font-variant-numeric: tabular-nums;
+  font-size: 1.85rem; font-weight: 700; line-height: 1.1; color: var(--ink);
+  display: block;
+}
+.fig .n small { font-size: .85rem; font-weight: 500; color: var(--ink-faint); }
+.fig .l {
+  font-size: 12.5px; color: var(--ink-soft); margin-top: 5px; display: block;
+  line-height: 1.4;
+}
+.fig.hi .n { color: var(--accent); }
+.fig.flag .n { color: var(--flag); }
+
+/* ── Sections ──────────────────────────────────────────────── */
+section { padding: 58px 0; border-bottom: 1px solid var(--line); }
+section:last-of-type { border-bottom: 0; }
+
+.shead { display: flex; gap: 20px; align-items: baseline; margin-bottom: 12px; }
+.shead .num {
+  font-family: var(--mono); font-size: 12px; color: var(--flag);
+  font-weight: 700; letter-spacing: .08em; padding-top: .45em; flex: none;
+}
+h2 {
+  font-family: var(--serif); font-weight: 400;
+  font-size: clamp(1.55rem, 3.2vw, 2.1rem); line-height: 1.15;
+  margin: 0; letter-spacing: -.01em; text-wrap: balance;
+}
+h3 {
+  font-family: var(--sans); font-size: 1rem; font-weight: 650;
+  margin: 34px 0 10px; letter-spacing: -.005em;
+}
+.intro { max-width: var(--prose); color: var(--ink-soft); margin: 0 0 26px 0; }
+.intro + .intro { margin-top: -14px; }
+p { max-width: var(--prose); }
+a { color: var(--accent); }
+
+code, .m {
+  font-family: var(--mono); font-size: .875em;
+  background: var(--surface-alt); padding: .1em .38em; border-radius: 2px;
+  color: var(--ink);
+}
+
+/* ── Décisions ─────────────────────────────────────────────── */
+.decisions { display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); }
+.dec {
+  background: var(--surface); padding: 22px 24px;
+  display: grid; grid-template-columns: 58px 1fr; gap: 22px; align-items: start;
+}
+.dec .ref {
+  font-family: var(--mono); font-size: 12px; font-weight: 700;
+  color: var(--accent); letter-spacing: .04em; padding-top: 3px;
+}
+.dec h4 { margin: 0 0 6px; font-size: 1.02rem; font-weight: 650; letter-spacing: -.005em; }
+.dec p { margin: 0; color: var(--ink-soft); font-size: .945rem; max-width: 84ch; }
+.dec .why {
+  margin-top: 9px; font-size: .875rem; color: var(--ink-faint);
+  border-left: 2px solid var(--accent); padding-left: 12px; max-width: 84ch;
+}
+
+/* ── Grille des schémas ────────────────────────────────────── */
+.schemas { display: grid; grid-template-columns: repeat(auto-fill, minmax(228px, 1fr)); gap: 14px; }
+.sch {
+  background: var(--surface); border: 1px solid var(--line);
+  border-top: 3px solid var(--c); padding: 15px 16px 16px;
+  display: flex; flex-direction: column; gap: 7px;
+}
+.sch .top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.sch .name {
+  font-family: var(--mono); font-size: 13.5px; font-weight: 700; color: var(--c);
+  letter-spacing: .01em;
+}
+.sch .cnt {
+  font-family: var(--mono); font-variant-numeric: tabular-nums;
+  font-size: 12px; color: var(--ink-faint); white-space: nowrap;
+}
+.sch .role { font-size: 13px; font-weight: 600; }
+.sch .det { font-size: 12.4px; color: var(--ink-soft); line-height: 1.48; }
+.sch .req {
+  font-family: var(--mono); font-size: 10.5px; color: var(--ink-faint);
+  letter-spacing: .03em; margin-top: auto; padding-top: 6px;
+}
+
+/* ── Diagramme ─────────────────────────────────────────────── */
+.diagram { border: 1px solid var(--line); background: var(--surface); padding: 8px; overflow-x: auto; }
+.diagram svg { display: block; min-width: 720px; width: 100%; height: auto; }
+
+/* Le style du diagramme passe par des règles CSS et non par des attributs de
+   présentation : var() n'est pas supporté de façon fiable dans ces attributs. */
+.diagram .band     { fill: var(--surface-alt); opacity: .5; }
+.diagram .band-acc { fill: var(--accent-soft); opacity: .8; }
+.diagram .blabel   { font-family: var(--mono); font-size: 9.5px; letter-spacing: 1.6px; fill: var(--ink-faint); }
+.diagram .box      { fill: var(--surface); stroke-width: 2; }
+.diagram .box.key  { stroke-width: 2.6; }
+.diagram .bt       { font-family: var(--mono); font-size: 12.5px; font-weight: 700; text-anchor: middle; }
+.diagram .bs       { font-family: var(--mono); font-size: 9.5px; fill: var(--ink-soft); text-anchor: middle; }
+.diagram .link     { stroke: var(--line-strong); stroke-width: 1.4; fill: none; }
+.diagram .dlink    { stroke: var(--flag); stroke-width: 1.4; fill: none; stroke-dasharray: 4 4; }
+.diagram .dlabel   { font-family: var(--mono); font-size: 9.5px; fill: var(--flag); }
+.diagram #ar path  { fill: var(--line-strong); }
+.diagram #ard path { fill: var(--flag); }
+
+.diagram .c-ref    { stroke: var(--d-ref); }     .diagram .t-ref    { fill: var(--d-ref); }
+.diagram .c-secu   { stroke: var(--d-secu); }    .diagram .t-secu   { fill: var(--d-secu); }
+.diagram .c-tiers  { stroke: var(--d-tiers); }   .diagram .t-tiers  { fill: var(--d-tiers); }
+.diagram .c-cata   { stroke: var(--d-cata); }    .diagram .t-cata   { fill: var(--d-cata); }
+.diagram .c-doc    { stroke: var(--d-doc); }     .diagram .t-doc    { fill: var(--d-doc); }
+.diagram .c-stock  { stroke: var(--d-stock); }   .diagram .t-stock  { fill: var(--d-stock); }
+.diagram .c-caisse { stroke: var(--d-caisse); }  .diagram .t-caisse { fill: var(--d-caisse); }
+.diagram .c-regl   { stroke: var(--d-regl); }    .diagram .t-regl   { fill: var(--d-regl); }
+.diagram .c-compta { stroke: var(--d-compta); }  .diagram .t-compta { fill: var(--d-compta); }
+.diagram .c-sys    { stroke: var(--d-sys); }     .diagram .t-sys    { fill: var(--d-sys); }
+.cap {
+  font-family: var(--mono); font-size: 11.5px; color: var(--ink-faint);
+  margin-top: 10px; line-height: 1.5; max-width: 90ch;
+}
+
+/* ── Tableaux ──────────────────────────────────────────────── */
+.tw { overflow-x: auto; border: 1px solid var(--line); background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 13.6px; min-width: 620px; }
+thead th {
+  text-align: left; font-family: var(--mono); font-size: 10.5px;
+  letter-spacing: .1em; text-transform: uppercase; color: var(--ink-faint);
+  font-weight: 600; padding: 11px 14px; border-bottom: 1px solid var(--line-strong);
+  background: var(--surface-alt); white-space: nowrap;
+}
+tbody td { padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.5; }
+tbody tr:last-child td { border-bottom: 0; }
+td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+td .src { font-family: var(--mono); font-size: 12.2px; color: var(--ink-soft); }
+
+/* ── Étiquettes d'état ─────────────────────────────────────── */
+.chip {
+  display: inline-block; font-family: var(--mono); font-size: 10.5px;
+  letter-spacing: .06em; text-transform: uppercase; font-weight: 700;
+  padding: 2px 7px; border-radius: 2px; white-space: nowrap;
+}
+.chip.keep { background: var(--ok-soft);   color: var(--ok); }
+.chip.merge{ background: var(--accent-soft);color: var(--accent); }
+.chip.redo { background: var(--warn-soft); color: var(--warn); }
+.chip.drop { background: var(--stop-soft); color: var(--stop); }
+.chip.block{ background: var(--stop-soft); color: var(--stop); }
+.chip.contra{background: var(--warn-soft); color: var(--warn); }
+.chip.prec { background: var(--surface-alt); color: var(--ink-soft); }
+
+/* ── Bilan provenance ──────────────────────────────────────── */
+.fates { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+.fate { border: 1px solid var(--line); background: var(--surface); padding: 16px 18px; }
+.fate .n {
+  font-family: var(--mono); font-variant-numeric: tabular-nums;
+  font-size: 2.1rem; font-weight: 700; line-height: 1; display: block; margin-bottom: 8px;
+}
+.fate.keep  .n { color: var(--ok); }
+.fate.merge .n { color: var(--accent); }
+.fate.redo  .n { color: var(--warn); }
+.fate.drop  .n { color: var(--stop); }
+.fate .t { font-weight: 650; font-size: .95rem; margin-bottom: 5px; }
+.fate .d { font-size: 12.6px; color: var(--ink-soft); line-height: 1.5; }
+
+/* ── Alertes ───────────────────────────────────────────────── */
+.amb { display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); }
+.a {
+  background: var(--surface); padding: 18px 22px;
+  display: grid; grid-template-columns: 74px 1fr; gap: 20px; align-items: start;
+}
+.a.critical { background: var(--stop-soft); }
+.a .id { font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--ink-soft); padding-top: 2px; }
+.a h4 { margin: 0 0 4px; font-size: .98rem; font-weight: 650; }
+.a p { margin: 0; font-size: .9rem; color: var(--ink-soft); max-width: 86ch; }
+.a .rec {
+  margin-top: 8px; font-size: .875rem; max-width: 86ch;
+  padding-left: 12px; border-left: 2px solid var(--flag); color: var(--ink);
+}
+.a .rec b { font-family: var(--mono); font-size: 10.5px; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--flag); display: block; margin-bottom: 2px; }
+.a .head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 4px; }
+
+/* ── Livrables ─────────────────────────────────────────────── */
+.files { font-family: var(--mono); font-size: 13px; }
+.files td:first-child { color: var(--accent); white-space: nowrap; }
+
+footer {
+  padding: 40px 0 60px; color: var(--ink-faint);
+  font-family: var(--mono); font-size: 11.5px; letter-spacing: .04em;
+  border-top: 1px solid var(--line-strong); margin-top: 20px;
+}
+footer p { max-width: 90ch; line-height: 1.7; }
+
+@media (max-width: 720px) {
+  .wrap { padding: 0 18px; }
+  .dec, .a { grid-template-columns: 1fr; gap: 8px; }
+  header.hero { padding: 40px 0 32px; }
+  section { padding: 42px 0; }
+  .shead { flex-direction: column; gap: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="topbar">
+  <div class="wrap">
+    <span class="mark">SOFTSHOP&nbsp;2.0</span>
+    <nav>
+      <a href="#decisions">Décisions</a>
+      <a href="#architecture">Architecture</a>
+      <a href="#existant">Existant</a>
+      <a href="#anomalies">Anomalies</a>
+      <a href="#arbitrages">Arbitrages</a>
+      <a href="#regles">Règles</a>
+      <a href="#perf">Performance</a>
+      <a href="#reprise">Reprise</a>
+      <a href="#livrables">Livrables</a>
+      <a href="index.html" style="color:var(--accent);border-bottom-color:var(--accent)">Maquette fonctionnelle ↗</a>
+    </nav>
+  </div>
+</div>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">Dossier de conception · Base de données cible</div>
+    <h1>Deux bases divergentes, <em>un seul socle</em></h1>
+    <p class="standfirst">
+      SoftAppliDb et SoftcomptaDb portent aujourd'hui 140 tables, dont dix-neuf concepts
+      strictement dupliqués et des clés primaires si hétérogènes qu'aucune jointure entre les
+      deux n'est possible. Voici la base unique qui les remplace, absorbe la gestion commerciale
+      de SoftShop et intègre nativement la comptabilité.
+    </p>
+    <div class="meta">
+      <span><b>Sources</b> cahier des charges 2.0 · softAppliDb.sql · softComptaDb.sql</span>
+      <span><b>Cible</b> SQL Server 2019+</span>
+      <span><b>Version</b> 1.0 — 14 août 2026</span>
+    </div>
+
+    <div class="figures">
+      <div class="fig"><span class="n">140</span><span class="l">tables dans les deux bases sources</span></div>
+      <div class="fig hi"><span class="n">161</span><span class="l">tables dans la base cible</span></div>
+      <div class="fig hi"><span class="n">10</span><span class="l">schémas métier, un par menu</span></div>
+      <div class="fig"><span class="n">436</span><span class="l">clés étrangères <small>(96 aujourd'hui)</small></span></div>
+      <div class="fig"><span class="n">220</span><span class="l">exigences du cahier des charges</span></div>
+      <div class="fig flag"><span class="n">25</span><span class="l">anomalies relevées dans l'existant</span></div>
+      <div class="fig flag"><span class="n">14</span><span class="l">ambiguïtés à arbitrer</span></div>
+    </div>
+  </div>
+</header>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<section id="decisions">
+  <div class="wrap">
+    <div class="shead"><span class="num">01</span><h2>Cinq décisions portent l'essentiel de la valeur</h2></div>
+    <p class="intro">
+      Douze décisions structurantes sont documentées dans le dossier complet. Ces cinq-là
+      déterminent à elles seules la forme de la base et le coût des lots 2, 4 et 5.
+    </p>
+
+    <div class="decisions">
+      <div class="dec">
+        <span class="ref">D-01</span>
+        <div>
+          <h4>Un seul couple de tables pour les seize types de pièces</h4>
+          <p>
+            <span class="m">doc.Documents</span> et <span class="m">doc.DocumentLignes</span> couvrent
+            demandes d'achat, commandes, réceptions, retours, factures, avoirs, devis, bons de livraison,
+            tickets et mouvements internes. Le comportement de chaque type est paramétré par
+            <span class="m">doc.TypesDocument</span> : sens, incidence sur le stock, obligation de tiers,
+            permission requise, type aval.
+          </p>
+          <div class="why">
+            Le chapitre 10.6 consacre dix-huit exigences au « socle documentaire commun » et précise
+            qu'elles s'appliquent « indifféremment aux deux domaines ». Les écrire une fois plutôt que seize.
+          </div>
+        </div>
+      </div>
+
+      <div class="dec">
+        <span class="ref">D-02</span>
+        <div>
+          <h4>Le ticket de caisse est un document, pas une table à part</h4>
+          <p>
+            VEN-01 l'énonce : « les ventes du point de vente alimentent le même référentiel documentaire ».
+            Un panier mis en attente devient un document à l'état brouillon avec
+            <span class="m">EnAttente = 1</span> — aucune table supplémentaire.
+          </p>
+          <div class="why">
+            Supprime la double comptabilisation du chiffre d'affaires entre caisse et facturation,
+            et répond directement au problème PB-02 (deux écrans de vente coexistants).
+          </div>
+        </div>
+      </div>
+
+      <div class="dec">
+        <span class="ref">D-06</span>
+        <div>
+          <h4>La comptabilité obtient enfin une notion de pièce</h4>
+          <p>
+            <span class="m">Softcompta.Ecritures</span> est une table unique de plus de quatre-vingt-dix
+            colonnes, sans en-tête : rien ne garantit qu'un ensemble de lignes s'équilibre. La cible
+            introduit <span class="m">compta.Pieces</span>, dont les totaux sont maintenus par déclencheur
+            et dont une contrainte refuse toute validation déséquilibrée.
+          </p>
+          <div class="why">
+            La ligne d'écriture impose <span class="m">débit XOR crédit</span> : le sens n'est plus porté
+            simultanément par quatre colonnes redondantes.
+          </div>
+        </div>
+      </div>
+
+      <div class="dec">
+        <span class="ref">D-07</span>
+        <div>
+          <h4>Le commerce ne dépend pas de la comptabilité</h4>
+          <p>
+            Aucune clé étrangère ne part de <span class="m">ref</span>, <span class="m">cata</span>,
+            <span class="m">tiers</span>, <span class="m">doc</span>, <span class="m">stock</span>,
+            <span class="m">caisse</span> ou <span class="m">regl</span> vers <span class="m">compta</span>.
+            Le lien passe par deux tables de paramétrage : <span class="m">compta.ComptesParDefaut</span>
+            résout le compte à utiliser, <span class="m">compta.SchemasComptabilisation</span> décrit les
+            écritures à produire pour chaque événement de gestion.
+          </p>
+          <div class="why">
+            Mise en œuvre littérale de REG-11 : « table de correspondance paramétrable entre les
+            référentiels commerciaux et les comptes comptables ». Le module comptable devient activable
+            ou désactivable sans casser la gestion commerciale.
+          </div>
+        </div>
+      </div>
+
+      <div class="dec">
+        <span class="ref">D-04</span>
+        <div>
+          <h4>La déclinaison est l'unité de gestion, pas l'article</h4>
+          <p>
+            CAT-02 impose un stock, un prix et un code-barres propres à chaque déclinaison. Tout article
+            possède donc au moins une déclinaison, dite « par défaut » : c'est
+            <span class="m">cata.ArticleDeclinaisons</span> que référencent le stock, les lignes de
+            document, les inventaires et les codes-barres.
+          </p>
+          <div class="why">
+            L'alternative — un couple <span class="m">(ArticleId, DeclinaisonId NULL)</span> partout —
+            imposerait des colonnes nullables conditionnelles, des <span class="m">UNION</span> dans
+            toutes les requêtes de stock et rendrait l'unicité du stock inexprimable. Le coût assumé
+            est une jointure de plus, absorbée par les index couvrants.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<section id="architecture">
+  <div class="wrap">
+    <div class="shead"><span class="num">02</span><h2>Dix schémas, un par domaine métier</h2></div>
+    <p class="intro">
+      Le chapitre 14.5 exige « un découpage du code par domaine métier, correspondant aux dix menus ».
+      Le schéma SQL matérialise ce découpage jusque dans la base : droits par domaine, nommage lisible,
+      dépendances explicites.
+    </p>
+
+    <div class="diagram">
+      <svg viewBox="0 0 900 400" role="img" aria-label="Carte d'architecture : socle transverse, référentiels métier, opérations, comptabilité intégrée">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0 0 L10 5 L0 10 z"/>
+          </marker>
+          <marker id="ard" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0 0 L10 5 L0 10 z"/>
+          </marker>
+        </defs>
+
+        <!-- bandes -->
+        <rect class="band" x="14" y="14" width="872" height="86"/>
+        <rect class="band" x="14" y="116" width="872" height="82" opacity=".3"/>
+        <rect class="band" x="14" y="214" width="872" height="82" opacity=".3"/>
+        <rect class="band-acc" x="14" y="312" width="872" height="74"/>
+
+        <text class="blabel" x="24" y="32">SOCLE TRANSVERSE</text>
+        <text class="blabel" x="24" y="134">RÉFÉRENTIELS MÉTIER</text>
+        <text class="blabel" x="24" y="232">OPÉRATIONS</text>
+        <text class="blabel" x="24" y="330">COMPTABILITÉ INTÉGRÉE</text>
+
+        <!-- socle transverse -->
+        <rect class="box c-ref" x="150" y="42" width="200" height="44"/>
+        <text class="bt t-ref" x="250" y="62">ref</text>
+        <text class="bs" x="250" y="77">23 tables · sociétés, sites, devises</text>
+
+        <rect class="box c-secu" x="366" y="42" width="180" height="44"/>
+        <text class="bt t-secu" x="456" y="62">secu</text>
+        <text class="bs" x="456" y="77">17 tables · habilitations</text>
+
+        <rect class="box c-sys" x="562" y="42" width="180" height="44"/>
+        <text class="bt t-sys" x="652" y="62">sys_</text>
+        <text class="bs" x="652" y="77">28 tables · audit, alertes</text>
+
+        <!-- référentiels métier -->
+        <rect class="box c-tiers" x="200" y="140" width="200" height="42"/>
+        <text class="bt t-tiers" x="300" y="159">tiers</text>
+        <text class="bs" x="300" y="173">13 tables · clients, fournisseurs</text>
+
+        <rect class="box c-cata" x="440" y="140" width="200" height="42"/>
+        <text class="bt t-cata" x="540" y="159">cata</text>
+        <text class="bs" x="540" y="173">15 tables · articles, tarifs</text>
+
+        <!-- opérations -->
+        <rect class="box key c-doc" x="60" y="238" width="176" height="42"/>
+        <text class="bt t-doc" x="148" y="257">doc</text>
+        <text class="bs" x="148" y="271">14 tables · documents</text>
+
+        <rect class="box c-stock" x="252" y="238" width="168" height="42"/>
+        <text class="bt t-stock" x="336" y="257">stock</text>
+        <text class="bs" x="336" y="271">10 tables · mouvements</text>
+
+        <rect class="box c-caisse" x="436" y="238" width="168" height="42"/>
+        <text class="bt t-caisse" x="520" y="257">caisse</text>
+        <text class="bs" x="520" y="271">7 tables · sessions</text>
+
+        <rect class="box c-regl" x="620" y="238" width="168" height="42"/>
+        <text class="bt t-regl" x="704" y="257">regl</text>
+        <text class="bs" x="704" y="271">9 tables · règlements</text>
+
+        <!-- comptabilité -->
+        <rect class="box key c-compta" x="252" y="332" width="396" height="42"/>
+        <text class="bt t-compta" x="450" y="351">compta</text>
+        <text class="bs" x="450" y="365">24 tables · pièces, écritures, lettrage, analytique, taxes</text>
+
+        <!-- clés étrangères -->
+        <g class="link" marker-end="url(#ar)">
+          <path d="M250 88 L250 132"/>
+          <path d="M500 88 L530 132"/>
+          <path d="M300 184 L180 232"/>
+          <path d="M540 184 L360 232"/>
+          <path d="M540 184 L560 232"/>
+          <path d="M236 259 L246 259"/>
+          <path d="M420 259 L430 259"/>
+          <path d="M604 259 L614 259"/>
+        </g>
+
+        <!-- liens de génération, résolus par paramétrage -->
+        <g class="dlink" marker-end="url(#ard)">
+          <path d="M148 282 L300 328"/>
+          <path d="M336 282 L380 328"/>
+          <path d="M520 282 L512 328"/>
+          <path d="M704 282 L600 328"/>
+        </g>
+
+        <text class="dlabel" x="672" y="308">résolution par paramétrage</text>
+      </svg>
+    </div>
+    <p class="cap">
+      Traits pleins : clés étrangères. Traits pointillés ocre : liens de <em>génération</em>, résolus par
+      <span class="m">compta.ComptesParDefaut</span> et <span class="m">compta.SchemasComptabilisation</span>.
+      Ce ne sont pas des clés étrangères — c'est ce qui rend le module comptable désactivable.
+    </p>
+
+    <h3>Détail des dix schémas</h3>
+    <div class="schemas">
+      <div class="sch" style="--c: var(--d-ref)">
+        <div class="top"><span class="name">ref</span><span class="cnt">23 tables</span></div>
+        <div class="role">Référentiels transverses</div>
+        <div class="det">Sociétés, sites, dépôts, caisses, devises, taxes, unités, motifs, modes de paiement, numérotation.</div>
+        <div class="req">ADM-01→08 · MUL-01→03</div>
+      </div>
+      <div class="sch" style="--c: var(--d-secu)">
+        <div class="top"><span class="name">secu</span><span class="cnt">17 tables</span></div>
+        <div class="role">Accès et habilitations</div>
+        <div class="det">Utilisateurs, profils, 32 permissions, sessions, dérogations tracées, licence.</div>
+        <div class="req">ACC-01→10 · chap. 12</div>
+      </div>
+      <div class="sch" style="--c: var(--d-tiers)">
+        <div class="top"><span class="name">tiers</span><span class="cnt">13 tables</span></div>
+        <div class="role">Clients et fournisseurs</div>
+        <div class="det">Identité juridique partagée, conditions de vente et d'achat en satellites, encours.</div>
+        <div class="req">TIE-01→09</div>
+      </div>
+      <div class="sch" style="--c: var(--d-cata)">
+        <div class="top"><span class="name">cata</span><span class="cnt">15 tables</span></div>
+        <div class="role">Catalogue et tarification</div>
+        <div class="det">Articles, déclinaisons, gammes, catégories arborescentes, tarifs datés, promotions.</div>
+        <div class="req">CAT-01→14</div>
+      </div>
+      <div class="sch" style="--c: var(--d-doc)">
+        <div class="top"><span class="name">doc</span><span class="cnt">14 tables</span></div>
+        <div class="role">Socle documentaire</div>
+        <div class="det">Achats, ventes, tickets et mouvements internes dans un seul couple de tables.</div>
+        <div class="req">DOC-01→18 · ACH · VEN · POS</div>
+      </div>
+      <div class="sch" style="--c: var(--d-stock)">
+        <div class="top"><span class="name">stock</span><span class="cnt">10 tables</span></div>
+        <div class="role">Stocks et inventaires</div>
+        <div class="det">État courant plus grand livre immuable, seuils, lots, réservations, campagnes.</div>
+        <div class="req">STK-01→12 · INV-01→08</div>
+      </div>
+      <div class="sch" style="--c: var(--d-caisse)">
+        <div class="top"><span class="name">caisse</span><span class="cnt">7 tables</span></div>
+        <div class="role">Trésorerie</div>
+        <div class="det">Ouverture, mouvements, comptage par mode, contrôle, clôture verrouillante.</div>
+        <div class="req">TRE-01→14</div>
+      </div>
+      <div class="sch" style="--c: var(--d-regl)">
+        <div class="top"><span class="name">regl</span><span class="cnt">9 tables</span></div>
+        <div class="role">Règlements et recouvrement</div>
+        <div class="det">Modèle à trois niveaux, échéances, avoirs, relances, dossiers d'impayé.</div>
+        <div class="req">REG-01→11</div>
+      </div>
+      <div class="sch" style="--c: var(--d-compta)">
+        <div class="top"><span class="name">compta</span><span class="cnt">24 tables</span></div>
+        <div class="role">Comptabilité intégrée</div>
+        <div class="det">Exercices, périodes, comptes, journaux, pièces équilibrées, lettrage, analytique à N axes.</div>
+        <div class="req">Avenant au chap. 4</div>
+      </div>
+      <div class="sch" style="--c: var(--d-sys)">
+        <div class="top"><span class="name">sys_</span><span class="cnt">28 tables</span></div>
+        <div class="role">Audit et exploitation</div>
+        <div class="det">Journal d'audit en écriture seule, alertes, imports, sauvegardes, modules commercialisables.</div>
+        <div class="req">ADM-10→13 · ALE · IMP · RPT</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<section id="existant">
+  <div class="wrap">
+    <div class="shead"><span class="num">03</span><h2>Le sort de chaque table existante</h2></div>
+    <p class="intro">
+      Chacune des 140 tables sources a été arbitrée individuellement. Aucune n'est reprise par défaut,
+      aucune n'est écartée sans motif.
+    </p>
+
+    <div class="fates">
+      <div class="fate keep">
+        <span class="n">34</span>
+        <div class="t">Conservées</div>
+        <div class="d">Structure saine, reprise avec retypage ou renommage métier. Exemple :
+          <span class="m">RefreshTokens</span> → <span class="m">secu.Sessions</span>, dont seul le
+          stockage du jeton est corrigé.</div>
+      </div>
+      <div class="fate merge">
+        <span class="n">21</span>
+        <div class="t">Fusionnées en 8</div>
+        <div class="d">Concepts dupliqués entre les deux bases. Exemple : quatre tables
+          (<span class="m">Projects</span>, <span class="m">Societes</span>, <span class="m">Projets</span>,
+          <span class="m">ProjetInfosGenerales</span>) deviennent <span class="m">ref.Societes</span>.</div>
+      </div>
+      <div class="fate redo">
+        <span class="n">3</span>
+        <div class="t">Recréées</div>
+        <div class="d">Concept repris, structure entièrement redessinée :
+          <span class="m">Ecritures</span>, <span class="m">MouvementsCaisse</span>,
+          <span class="m">Numerotations</span>.</div>
+      </div>
+      <div class="fate drop">
+        <span class="n">39</span>
+        <div class="t">Abandonnées</div>
+        <div class="d">Reporting bailleur, marchés publics, organigramme d'ONG, gestion de projets
+          financés : sans objet en gestion commerciale.</div>
+      </div>
+    </div>
+
+    <h3>Les dix-neuf concepts dupliqués entre les deux bases</h3>
+    <div class="tw">
+      <table>
+        <thead>
+          <tr><th>Concept</th><th>SoftAppliDb</th><th>SoftcomptaDb</th><th>Cible</th><th>Sort</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Utilisateur</td>
+            <td><span class="src">Users</span></td>
+            <td><span class="src">SoftComptaUsers</span></td>
+            <td><span class="src">secu.Utilisateurs</span></td>
+            <td><span class="chip merge">Fusion</span></td>
+          </tr>
+          <tr>
+            <td>Site</td>
+            <td><span class="src">Sites</span> <em>uniqueidentifier</em></td>
+            <td><span class="src">Sites</span> <em>nvarchar(450)</em></td>
+            <td><span class="src">ref.Sites</span></td>
+            <td><span class="chip merge">Fusion</span></td>
+          </tr>
+          <tr>
+            <td>Entité de cloisonnement</td>
+            <td><span class="src">Projects</span></td>
+            <td><span class="src">Societes · Projets · ProjetInfosGenerales</span></td>
+            <td><span class="src">ref.Societes</span></td>
+            <td><span class="chip merge">4 → 1</span></td>
+          </tr>
+          <tr>
+            <td>Journal d'audit</td>
+            <td><span class="src">AuditLogs</span></td>
+            <td><span class="src">AuditLogs · AuditLogEntries</span></td>
+            <td><span class="src">sys_.JournalAudit</span></td>
+            <td><span class="chip merge">3 → 1</span></td>
+          </tr>
+          <tr>
+            <td>Habilitations</td>
+            <td><span class="src">Roles · Permissions · RolePermissions · UserRoles · RoleModules · UserModuleConfigs</span></td>
+            <td><span class="src">Groups · GroupPermissions · GroupUsers · SoftComptaUserGroups</span></td>
+            <td><span class="src">secu.Profils · …</span></td>
+            <td><span class="chip merge">Fusion</span></td>
+          </tr>
+          <tr>
+            <td>Plan de codification analytique</td>
+            <td><span class="src">PlanReferentiels · PlanNiveaux · PlanElements</span></td>
+            <td><span class="src">PlansAnalytiques · ComptesAnalytiques · Ecritures.Plan1..Plan10</span></td>
+            <td><span class="src">compta.AxesAnalytiques · …</span></td>
+            <td><span class="chip merge">3 → 1</span></td>
+          </tr>
+          <tr>
+            <td>Tiers</td>
+            <td><span class="src">Beneficiary</span> + 3 satellites</td>
+            <td><span class="src">ParametragesComptesTiers</span></td>
+            <td><span class="src">tiers.Tiers</span> + satellites</td>
+            <td><span class="chip merge">Fusion</span></td>
+          </tr>
+          <tr>
+            <td>Pays</td>
+            <td><span class="src">Countrys</span></td>
+            <td><span class="src">Pays</span></td>
+            <td><span class="src">ref.Pays</span></td>
+            <td><span class="chip merge">Fusion</span></td>
+          </tr>
+          <tr>
+            <td>Modes de paiement</td>
+            <td><span class="src">OtherPaymentModes · MobileMoneyOperators</span></td>
+            <td><span class="src">ModesPaiement</span></td>
+            <td><span class="src">ref.ModesPaiement</span></td>
+            <td><span class="chip merge">Fusion</span></td>
+          </tr>
+          <tr>
+            <td>Plan de comptes</td>
+            <td>—</td>
+            <td><span class="src">ComptesGeneraux · ComptesGenerauxContextes · Comptes</span></td>
+            <td><span class="src">compta.Comptes</span></td>
+            <td><span class="chip merge">3 → 1</span></td>
+          </tr>
+          <tr>
+            <td>Circuits de validation</td>
+            <td>—</td>
+            <td><span class="src">CircuitsValidation · ValidationCircuits</span> <em>(doublon interne)</em></td>
+            <td><span class="src">sys_.CircuitsValidation</span></td>
+            <td><span class="chip merge">Fusion</span></td>
+          </tr>
+          <tr>
+            <td>Historique des migrations</td>
+            <td><span class="src">__SqlMigrationsHistory</span></td>
+            <td><span class="src">__MigrationHistory</span></td>
+            <td><span class="src">dbo.__Migrations</span></td>
+            <td><span class="chip merge">Fusion</span></td>
+          </tr>
+          <tr>
+            <td>Devise et taux de change</td>
+            <td><span class="src">Currency · ExchangeRate</span></td>
+            <td>codes texte en dur</td>
+            <td><span class="src">ref.Devises · ref.TauxChange</span></td>
+            <td><span class="chip keep">Reprise</span></td>
+          </tr>
+          <tr>
+            <td>Numérotation</td>
+            <td><span class="src">Numerotations</span></td>
+            <td><span class="src">Journaux.DernierNumero</span></td>
+            <td><span class="src">ref.Numerotations</span> + compteurs</td>
+            <td><span class="chip redo">Refonte</span></td>
+          </tr>
+          <tr>
+            <td>Modules activables</td>
+            <td>—</td>
+            <td><span class="src">ModuleConfigs · ModuleConfigProjets</span></td>
+            <td><span class="src">sys_.Modules</span></td>
+            <td><span class="chip keep">Reprise</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="cap">Extrait : quinze des dix-neuf concepts. La liste complète figure au chapitre 3.3 du dossier.</p>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<section id="anomalies">
+  <div class="wrap">
+    <div class="shead"><span class="num">04</span><h2>Vingt-cinq anomalies, corrigées à l'endroit exact</h2></div>
+    <p class="intro">
+      Chaque anomalie porte une référence <span class="m">A-xx</span> reprise en commentaire dans le DDL,
+      au niveau de la ligne qui la corrige. En voici les dix plus lourdes de conséquences.
+    </p>
+
+    <div class="tw">
+      <table>
+        <thead>
+          <tr><th style="width:52px">Réf.</th><th>Anomalie</th><th>Conséquence</th><th>Correction</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="m">A-02</span></td>
+            <td><span class="src">Ecritures</span> : 90+ colonnes, pas d'en-tête de pièce, sens porté à la fois par <span class="src">Sens</span>, <span class="src">MontantDebit</span>, <span class="src">MontantCredit</span> et <span class="src">MontLoc</span></td>
+            <td>Écritures déséquilibrées indétectables</td>
+            <td><span class="src">compta.Pieces</span> + <span class="src">EcritureLignes</span>, débit XOR crédit, contrainte d'équilibre</td>
+          </tr>
+          <tr>
+            <td><span class="m">A-03</span></td>
+            <td>Clés hétérogènes pour un même concept : <em>uniqueidentifier</em>, <em>nvarchar(450)</em>, <em>nvarchar(100)</em>, <em>int</em></td>
+            <td>Jointures impossibles, clés étrangères absentes</td>
+            <td>Type unique, 436 clés étrangères posées</td>
+          </tr>
+          <tr>
+            <td><span class="m">A-11</span></td>
+            <td><span class="src">RefreshTokens.Token</span> stocké en clair dans un <em>nvarchar(max)</em> non indexable</td>
+            <td>Fuite de jetons en cas de lecture de la base ; recherche par balayage complet</td>
+            <td>Empreinte SHA-256 en <em>binary(32)</em> + index unique</td>
+          </tr>
+          <tr>
+            <td><span class="m">A-12</span></td>
+            <td><span class="src">SecurityPasswords.EncryptedPassword</span> : chiffrement <em>réversible</em> d'un mot de passe</td>
+            <td>Le secret est récupérable</td>
+            <td>Empreinte à coût paramétrable</td>
+          </tr>
+          <tr>
+            <td><span class="m">A-13</span></td>
+            <td><span class="src">Comptes</span> mêle référentiel et cumuls débit/crédit par exercice</td>
+            <td>Contention en écriture, recalculs incohérents</td>
+            <td>Référentiel et <span class="src">SoldesComptes</span> séparés</td>
+          </tr>
+          <tr>
+            <td><span class="m">A-18</span></td>
+            <td><span class="src">MouvementsCaisse</span> : ni caisse, ni session, ni écart ; <span class="src">Type</span> en texte libre</td>
+            <td>Incompatible avec les quatorze exigences TRE</td>
+            <td>Quatre tables rattachées à <span class="src">SessionsCaisse</span></td>
+          </tr>
+          <tr>
+            <td><span class="m">A-19</span></td>
+            <td><span class="src">PlanElements.Plan1..Plan10</span> : dix colonnes booléennes</td>
+            <td>Modèle figé à dix plans analytiques</td>
+            <td><span class="src">compta.AxesAnalytiques</span> — nombre d'axes illimité</td>
+          </tr>
+          <tr>
+            <td><span class="m">A-05</span></td>
+            <td><span class="src">Journaux.TypeJL</span> : colonne calculée par comparaison de chaîne accentuée</td>
+            <td>Rupture silencieuse si le libellé change</td>
+            <td>Colonne <span class="src">Nature tinyint</span> avec contrainte</td>
+          </tr>
+          <tr>
+            <td><span class="m">A-14</span></td>
+            <td><span class="src">RowVersion</span> présent sur six tables seulement</td>
+            <td>Pas de concurrence optimiste : le dernier écrivain gagne</td>
+            <td><em>rowversion</em> sur toute table éditable</td>
+          </tr>
+          <tr>
+            <td><span class="m">A-25</span></td>
+            <td><span class="src">Numerotations.LastNumber</span> incrémenté sans verrouillage documenté</td>
+            <td>Doublons de numéros de pièce en concurrence</td>
+            <td>Procédure sous <span class="src">UPDLOCK</span>, numéro restitué en cas d'annulation</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<section id="arbitrages">
+  <div class="wrap">
+    <div class="shead"><span class="num">05</span><h2>Ce qui doit être arbitré avant le lot 0</h2></div>
+    <p class="intro">
+      Quatorze points du cahier des charges sont ambigus, contradictoires ou incomplets. Ils sont
+      signalés explicitement plutôt que tranchés silencieusement. Les deux premiers sont bloquants.
+    </p>
+
+    <div class="amb">
+      <div class="a critical">
+        <span class="id">AMB-01</span>
+        <div>
+          <div class="head">
+            <h4>La comptabilité est simultanément dans et hors périmètre</h4>
+            <span class="chip block">Bloquant contractuel</span>
+          </div>
+          <p>
+            Le chapitre 4 énonce : « La comptabilité générale reste du ressort de l'application
+            Soft-COMPTA. SOFTSHOP se limite à produire un export. » La mission de conception demande
+            exactement l'inverse.
+          </p>
+          <div class="rec">
+            <b>Recommandation</b>
+            Traiter l'intégration comme un avenant formel au chapitre 4, avec un périmètre borné :
+            plan de comptes, journaux, pièces, grand livre, balance, lettrage et taxes sont inclus ;
+            états financiers, consolidation et rapprochement bancaire restent exclus. Le module
+            <span class="m">COMPTABILITE</span> permet de livrer les deux offres depuis la même base,
+            et l'export comptable est conservé.
+          </div>
+        </div>
+      </div>
+
+      <div class="a critical">
+        <span class="id">AMB-02</span>
+        <div>
+          <div class="head">
+            <h4>Le schéma de la base SoftShop actuelle n'a pas été fourni</h4>
+            <span class="chip block">Bloquant technique</span>
+          </div>
+          <p>
+            Les deux fichiers SQL transmis décrivent SoftAppliDb et SoftcomptaDb. Aucun ne contient
+            d'article, de document commercial, de stock ni de session de caisse — c'est-à-dire
+            l'essentiel du périmètre que le chapitre 2 décrit comme « actuellement couvert ».
+            Les schémas <span class="m">cata</span>, <span class="m">doc</span>,
+            <span class="m">stock</span> et <span class="m">caisse</span> — 46 tables, 29 % de la
+            cible — sont donc déduits du seul cahier des charges.
+          </p>
+          <div class="rec">
+            <b>Recommandation</b>
+            Obtenir le DDL de production avant le lot 0 et produire un addendum de correspondance
+            « existant → cible ». Sans lui, les contrôles d'agrégats du chapitre 16.1 sont
+            inapplicables et la charge du lot 8 n'est pas chiffrable de façon fiable.
+          </div>
+        </div>
+      </div>
+
+      <div class="a">
+        <span class="id">AMB-06</span>
+        <div>
+          <div class="head">
+            <h4>La machine à états rend une facture directe non réglable</h4>
+            <span class="chip contra">Contradiction</span>
+          </div>
+          <p>
+            Le tableau 11.4 n'autorise, depuis « Validé », que « Partiellement transformé »,
+            « Transformé » et « Annulé ». L'état « Réglé » n'est atteignable que via
+            « Transformé » puis « Facturé ». Or VEN-01 prévoit explicitement qu'« une facture peut
+            être établie directement » : elle ne pourrait jamais être réglée.
+          </p>
+          <div class="rec">
+            <b>Retenu et implémenté</b>
+            La machine à états devient dépendante du type de document
+            (<span class="m">doc.TransitionsEtat</span>). Les pièces de facturation reçoivent les
+            transitions manquantes. Aucune règle du cahier des charges n'est contredite.
+          </div>
+        </div>
+      </div>
+
+      <div class="a">
+        <span class="id">AMB-03</span>
+        <div>
+          <div class="head">
+            <h4>Arrondi « au centime » pour une devise sans subdivision</h4>
+            <span class="chip contra">Contradiction</span>
+          </div>
+          <p>
+            RG-07 impose un « arrondi au centime au demi supérieur », mais la devise d'exploitation
+            est l'Ariary — les montants du chapitre 13.2 sont libellés « 1 284 500 Ar » — qui n'a pas
+            de subdivision d'usage courant.
+          </p>
+          <div class="rec">
+            <b>Retenu et implémenté</b>
+            L'arrondi est paramétré par devise via <span class="m">ref.Devises.NbDecimales</span>
+            (valeur 0 pour MGA). La règle du demi supérieur est conservée telle quelle.
+          </div>
+        </div>
+      </div>
+
+      <div class="a">
+        <span class="id">AMB-08</span>
+        <div>
+          <div class="head">
+            <h4>Annuler un ticket d'une session déjà clôturée</h4>
+            <span class="chip contra">Contradiction</span>
+          </div>
+          <p>
+            POS-11 prévoit « la contre-passation de l'encaissement dans la session ». RG-19 interdit
+            toute modification d'une session clôturée, « y compris par l'administrateur ». Les deux
+            règles sont incompatibles dès que le ticket appartient à une session clôturée.
+          </p>
+          <div class="rec">
+            <b>Retenu et implémenté</b>
+            POS-11 ne s'applique qu'à la session en cours. Au-delà, la correction passe par un retour
+            ou un avoir, imputé sur la session courante.
+          </div>
+        </div>
+      </div>
+
+      <div class="a">
+        <span class="id">AMB-04</span>
+        <div>
+          <div class="head">
+            <h4>React ou Angular&nbsp;?</h4>
+            <span class="chip contra">Contradiction</span>
+          </div>
+          <p>
+            Le chapitre 15 indique « l'interface est développée en React », le chapitre 2 confirme
+            « une interface React », mais le tableau 15.1 porte la décision « Changer en Angular ».
+            Sans impact sur la base — impact majeur sur la charge du lot 1.
+          </p>
+          <div class="rec">
+            <b>Recommandation</b>
+            Arbitrage explicite en lot 0. « Conserver et fiabiliser l'intégralité du patrimoine
+            fonctionnel » est nettement plus coûteux avec un changement de cadriciel.
+          </div>
+        </div>
+      </div>
+
+      <div class="a">
+        <span class="id">AMB-05</span>
+        <div>
+          <div class="head">
+            <h4>« Codes fournisseur » : classification ou référence article&nbsp;?</h4>
+            <span class="chip prec">Précision</span>
+          </div>
+          <p>
+            CAT-12 décrit un « référentiel des codes ou types fournisseur », utilisé en filtre et en
+            rapport aux côtés des catégories et des unités. Deux lectures possibles : un axe de
+            classification, ou la référence d'un article chez un fournisseur donné.
+          </p>
+          <div class="rec">
+            <b>Retenu et implémenté</b>
+            Les deux besoins sont modélisés séparément :
+            <span class="m">cata.FamillesArticles</span> pour la classification (l'alias « code
+            fournisseur » reste en libellé d'écran) et
+            <span class="m">PrixAchatFournisseurs.ReferenceFournisseur</span> pour la référence chez
+            le fournisseur.
+          </div>
+        </div>
+      </div>
+
+      <div class="a">
+        <span class="id">AMB-07</span>
+        <div>
+          <div class="head">
+            <h4>Annulation d'un document déjà transformé</h4>
+            <span class="chip prec">Précision</span>
+          </div>
+          <p>
+            Le chapitre 11.4 autorise « Partiellement transformé → Annulé », tandis que DOC-14 impose
+            la contre-passation des effets de stock et de règlement. Annuler un bon de livraison déjà
+            partiellement facturé casserait la traçabilité de la pièce aval.
+          </p>
+          <div class="rec">
+            <b>Recommandation</b>
+            Interdire l'annulation dès qu'une pièce aval existe, et exiger l'annulation en cascade
+            explicite ou l'établissement d'un avoir.
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="cap">
+      Six autres points — AMB-09 à AMB-14 : unités des cibles tactiles, renvoi erroné d'OBJ-06,
+      superclasses OHADA non documentées, multi-devises contre multi-sociétés, couverture partielle de
+      la matrice d'habilitations, décompte des écrans — sont détaillés au chapitre 12 du dossier.
+    </p>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<section id="regles">
+  <div class="wrap">
+    <div class="shead"><span class="num">06</span><h2>Où chaque règle de gestion est défendue</h2></div>
+    <p class="intro">
+      Les vingt-deux règles du chapitre 11 sont normatives. Celles dont l'intégrité ne peut pas être
+      garantie par une contrainte déclarative sont défendues au plus près de la donnée — déclencheur,
+      procédure ou colonne calculée persistée — et non par la seule couche applicative.
+    </p>
+
+    <div class="tw">
+      <table>
+        <thead>
+          <tr><th style="width:64px">Règle</th><th>Énoncé</th><th>Mécanisme</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="m">RG-02</span></td><td>Remise en pourcentage <em>ou</em> en montant, jamais les deux</td><td>Contrainte <span class="src">CK_DocumentLignes_Remise</span></td></tr>
+          <tr><td><span class="m">RG-05</span></td><td>Taxes calculées par taux, jamais sur le total général</td><td>Table <span class="src">DocumentTaxes</span>, clé <span class="src">(DocumentId, TauxTaxe)</span></td></tr>
+          <tr><td><span class="m">RG-07</span></td><td>Arrondi au demi supérieur</td><td>Fonction <span class="src">ref.fn_Arrondir</span>, pilotée par <span class="src">Devises.NbDecimales</span></td></tr>
+          <tr><td><span class="m">RG-09</span></td><td>Coût moyen unitaire pondéré</td><td>Procédure <span class="src">stock.usp_AppliquerMouvement</span>, sous verrou de ligne</td></tr>
+          <tr><td><span class="m">RG-12</span></td><td>Stock négatif ⇒ coût moyen figé</td><td>Même procédure, test sur la quantité de départ</td></tr>
+          <tr><td><span class="m">RG-13</span></td><td>Quantité disponible = physique − réservée</td><td>Colonne calculée persistée <span class="src">Stocks.QuantiteDisponible</span></td></tr>
+          <tr><td><span class="m">RG-15</span></td><td>Marge à coût figé sur le mouvement</td><td>Colonne <span class="src">DocumentLignes.CoutUnitaireFige</span></td></tr>
+          <tr><td><span class="m">RG-17</span></td><td>Écart de caisse calculé mode par mode</td><td>Colonne calculée <span class="src">SessionComptages.Ecart</span></td></tr>
+          <tr><td><span class="m">RG-19</span></td><td>Session clôturée définitivement figée, <em>y compris pour l'administrateur</em></td><td>Déclencheur <span class="src">TR_SessionsCaisse_Verrouillage</span></td></tr>
+          <tr><td><span class="m">RG-20</span></td><td>Reste à régler = TTC − règlements − avoirs</td><td>Colonne calculée persistée <span class="src">Documents.ResteARegler</span></td></tr>
+          <tr><td><span class="m">RG-21</span></td><td>Encours d'un tiers</td><td>Vue <span class="src">tiers.vw_EncoursTiers</span></td></tr>
+          <tr><td><span class="m">STK-08</span></td><td>Aucun mouvement validé n'est supprimable</td><td>Déclencheur d'immuabilité + <span class="src">DENY UPDATE, DELETE</span></td></tr>
+          <tr><td><span class="m">ADM-10</span></td><td>Journal d'audit non modifiable, rétention de trois ans</td><td>Déclencheur + <span class="src">DENY</span> ; seule la procédure de purge tracée peut supprimer</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Quatre garde-fous vivent dans la base, pas dans l'application</h3>
+    <p>
+      Le journal d'audit, le grand livre de stock, les sessions clôturées et les pièces comptables
+      clôturées sont protégés par un déclencheur <em>et</em> par un refus de droit au rôle applicatif.
+      Une erreur de code, un correctif appliqué à chaud ou un accès direct par l'exploitation ne
+      peuvent pas contourner ces règles — ce qui est précisément ce qu'exige le chapitre 14.2.
+    </p>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<section id="perf">
+  <div class="wrap">
+    <div class="shead"><span class="num">07</span><h2>Tenir les cibles de performance</h2></div>
+    <p class="intro">
+      Le chapitre 14.1 fixe neuf cibles chiffrées sur une volumétrie de 50 000 articles et 2 millions
+      de lignes de mouvement, avec une croissance de cinq fois sur trois ans — soit un horizon
+      à 10 millions de lignes.
+    </p>
+
+    <div class="tw">
+      <table>
+        <thead>
+          <tr><th style="width:70px">Réf.</th><th>Cible</th><th>Levier</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="m">ENF-02</span></td><td>Liste paginée sur 500 000 lignes en moins de 1,5 s</td><td>Index couvrants + <strong>pagination par clé</strong> — jamais d'<span class="src">OFFSET</span> profond, qui lit et jette toutes les lignes précédentes</td></tr>
+          <tr><td><span class="m">ENF-03</span></td><td>Recherche d'article en moins de 300 ms</td><td>Index sur colonne normalisée pour « commence par », catalogue de texte intégral accent-insensible pour « contient »</td></tr>
+          <tr><td><span class="m">ENF-04</span></td><td>Action sur le panier en moins de 300 ms</td><td><span class="src">READ_COMMITTED_SNAPSHOT</span> : le pilotage ne bloque jamais la caisse</td></tr>
+          <tr><td><span class="m">ENF-05</span></td><td>Validation d'un document de 20 lignes en moins de 2 s</td><td>Verrouillage confiné à une ligne de compteur et une ligne de stock</td></tr>
+          <tr><td><span class="m">ENF-07</span></td><td>Rapport sur un exercice complet en moins de 10 s</td><td><strong>Index columnstore non clusterisés</strong> sur les trois tables de mouvement, plus des soldes pré-calculés</td></tr>
+          <tr><td><span class="m">ENF-09</span></td><td>2 M lignes de mouvement, ×5 à trois ans</td><td>Partitionnement annuel sur la date comptable, compression PAGE, basculement des exercices clos vers un groupe de fichiers archive</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Le pilotage sans entrepôt séparé</h3>
+    <p>
+      Les index columnstore non clusterisés laissent les tables en mode ligne pour le transactionnel
+      et servent les agrégats de pilotage en mode colonne. C'est le schéma hybride standard de
+      SQL Server : il évite de construire un entrepôt de données séparé, disproportionné pour une
+      installation de cinquante utilisateurs, tout en tenant la cible des neuf écrans de pilotage.
+    </p>
+
+    <h3>Un détail qui a dicté une colonne</h3>
+    <p>
+      <span class="m">Documents.EstSolde</span> est une colonne <em>matérielle</em>, alors que
+      <span class="m">ResteARegler</span> est calculée. Un prédicat d'index filtré ne peut pas
+      référencer une colonne calculée : <span class="m">EstSolde</span> existe uniquement pour rendre
+      possible l'index des factures impayées, sur lequel reposent le suivi des créances et la balance âgée.
+    </p>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<section id="reprise">
+  <div class="wrap">
+    <div class="shead"><span class="num">08</span><h2>Reprise : pourquoi les migrations additives ne tiennent pas</h2></div>
+    <p class="intro">
+      Le chapitre 15.1 impose « des migrations additives uniquement » sur la base en place. Cette
+      contrainte est incompatible avec la conception demandée, qui fusionne deux bases, retype des
+      clés primaires et normalise une table de quatre-vingt-dix colonnes.
+    </p>
+    <p>
+      La stratégie proposée est <strong>base cible plus transfert contrôlé</strong> : les scripts de
+      reprise restent « livrés, rejouables sans effet de bord et testés sur une copie récente de la
+      production » comme l'exige le chapitre 16 — seule la technique change. Trois arguments la
+      rendent d'ailleurs préférable :
+    </p>
+    <ol>
+      <li>Le retour arrière est un simple changement de chaîne de connexion, la base d'origine restant intacte.</li>
+      <li>La continuité de service exigée au chapitre 20.1 est naturelle avec deux bases en parallèle.</li>
+      <li>La contrainte « aucune interruption d'encaissement supérieure à deux heures » se tient bien mieux avec un transfert préparé à froid qu'avec des <span class="m">ALTER TABLE</span> sur une base de production.</li>
+    </ol>
+
+    <h3>Deux points de vigilance</h3>
+    <p>
+      <strong>Reconstitution des pièces comptables.</strong> <span class="m">Ecritures</span> n'ayant pas
+      d'en-tête, les pièces doivent être reconstruites par regroupement sur journal, période et numéro.
+      Les groupes qui ne s'équilibrent pas devront être isolés dans un journal d'écritures à
+      régulariser <em>plutôt que rejetés</em>, sous peine de perdre de l'historique.
+    </p>
+    <p>
+      <strong>Génération des déclinaisons par défaut.</strong> Créer une déclinaison pour chaque article
+      existant est une transformation structurelle : elle doit être idempotente et produire une table
+      de correspondance conservée pour la reprise des documents.
+    </p>
+    <p>
+      Aux huit contrôles du chapitre 16.1 s'ajoutent trois vérifications rendues nécessaires par la
+      conception : la vue de cohérence stock contre grand livre doit être vide, aucune pièce validée ne
+      doit être déséquilibrée, et aucune numérotation ne doit présenter de rupture de séquence.
+    </p>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<section id="livrables">
+  <div class="wrap">
+    <div class="shead"><span class="num">09</span><h2>Livrables</h2></div>
+    <p class="intro">
+      Quatorze scripts, exécutés dans l'ordre. Le script d'index et de partitionnement est le seul à
+      s'appliquer <em>après</em> le chargement initial des données.
+    </p>
+
+    <div class="tw">
+      <table class="files">
+        <thead><tr><th>Fichier</th><th>Contenu</th><th style="text-align:right">Tables</th></tr></thead>
+        <tbody>
+          <tr><td>00_Init_Database.sql</td><td>Base, options, dix schémas, conventions, suivi des migrations</td><td class="num">1</td></tr>
+          <tr><td>10_Ref.sql</td><td>Référentiels transverses</td><td class="num">23</td></tr>
+          <tr><td>20_Secu.sql</td><td>Accès, habilitations, licence</td><td class="num">17</td></tr>
+          <tr><td>30_Tiers.sql</td><td>Clients et fournisseurs</td><td class="num">13</td></tr>
+          <tr><td>40_Catalogue.sql</td><td>Catalogue et tarification</td><td class="num">15</td></tr>
+          <tr><td>50_Caisse.sql</td><td>Trésorerie et sessions de caisse</td><td class="num">7</td></tr>
+          <tr><td>60_Documents.sql</td><td>Socle documentaire commun</td><td class="num">14</td></tr>
+          <tr><td>70_Stock.sql</td><td>Stocks, mouvements, inventaires</td><td class="num">10</td></tr>
+          <tr><td>80_Reglements.sql</td><td>Règlements, encours, recouvrement</td><td class="num">9</td></tr>
+          <tr><td>90_Compta.sql</td><td>Comptabilité intégrée</td><td class="num">24</td></tr>
+          <tr><td>95_Systeme.sql</td><td>Audit, alertes, exploitation</td><td class="num">28</td></tr>
+          <tr><td>98_Programmabilite.sql</td><td>Fonctions, procédures, déclencheurs d'immuabilité, vues métier</td><td class="num">—</td></tr>
+          <tr><td>99_Seed_Referentiels.sql</td><td>Référentiels standard, initialisation d'une société, droits</td><td class="num">—</td></tr>
+          <tr><td>97_Index_Performance.sql</td><td>Partitionnement, columnstore, texte intégral, compression <em>(après chargement)</em></td><td class="num">—</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Ce que le seed livre en standard</h3>
+    <p>
+      Les trente-deux permissions du chapitre 12.1, les sept profils standard avec la matrice
+      d'affectation du chapitre 12.2 reproduite à l'identique, les quinze types d'alerte du
+      chapitre 10.15, les vingt-neuf rapports du chapitre 10.14, les dix menus du chapitre 9.1 — et une
+      procédure <span class="m">ref.usp_InitialiserSociete</span> qui crée pour chaque nouvelle entité
+      juridique ses unités, taxes, modes de paiement, quarante-trois motifs, seize types de documents
+      avec leur machine à états, ses numérotations, son plan comptable et ses schémas de
+      comptabilisation.
+    </p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p>
+      SOFTWELL · SOFTSHOP 2.0 · Dossier de conception de la base de données · Version 1.0 · Document confidentiel<br>
+      Le dossier complet — analyse détaillée des deux bases sources, douze décisions de conception,
+      inventaire des 161 tables, modèle logique, quatorze arbitrages — accompagne les scripts SQL.
+    </p>
+  </div>
+</footer>
+
+</body>
+</html>

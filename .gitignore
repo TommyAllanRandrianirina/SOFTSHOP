@@ -1,0 +1,8 @@
+# Copies de sauvegarde locales (non publiees)
+Sauve/
+js/SAUVE/
+css/Sauve/
+verification/
+Claude outputs/
+*.bak
+*.bak-*

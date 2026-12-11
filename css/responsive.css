@@ -1,0 +1,266 @@
+/* ══════════════════════════════════════════════════════════════════════
+   SOFTSHOP 2.0 — RESPONSIVE (§12 de la maquette fonctionnelle)
+   ----------------------------------------------------------------------
+   ≥ 1024 px    rendu de la maquette de référence, inchangé (seule la zone
+                d'encaissement du point de vente est concernée jusqu'à 1100 px).
+   768–1023 px  tablette : barre latérale en tiroir, filtres dans un tiroir,
+                formulaires sur une colonne, tableaux défilants à première
+                colonne figée, zones tactiles d'au moins 44 px.
+   < 768 px     téléphone : barre inférieure à cinq entrées, contexte sur une
+                seconde ligne, tableaux en cartes empilées, modales ancrées
+                en bas d'écran.
+   Feuille chargée en dernier : elle ne fait qu'adapter les précédentes.
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* ═══ Rectifications de la charte (ex-charte.css) ═══ */
+@keyframes mi{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (max-width:1023px){
+  .top{height:56px;padding:0 12px 0 0}
+  .brand{width:auto;margin:0 8px 0 0;padding:0 12px}
+  .brand .an,.brand .st{display:none}
+  .menubtn{background:none;border:0;color:var(--neutral-700)}
+  .side,.side.mini{width:min(320px,86vw);background:var(--navy-900)}
+  .nav-a.on{margin-left:0;width:100%;padding-left:12px}
+}
+@media (max-width:767.98px){
+  .tabbar{background:var(--navy-900)}
+  .tb{color:rgba(255,255,255,.75);font-size:12px}
+  .tb.on{color:#fff}
+  .tb.on .tbi{background:rgba(255,255,255,.08);color:var(--gold-300)}
+  .tbi{color:rgba(255,255,255,.75)}
+  .mod{border-radius:var(--r-xl) var(--r-xl) 0 0}
+  .pgh h1{font-size:20px}
+  .pg{padding:8px 16px 32px}
+  .bc{padding:10px 16px}
+}
+
+
+/* ═══ Point de vente : l'encaissement reste accessible ═══
+   La référence masque la zone d'encaissement sous 1100 px. La tablette étant
+   la cible principale du point de vente (§12), la zone est conservée :
+   resserrée jusqu'à 901 px, puis placée sous le panier. */
+@media (max-width:1100px){
+  .posb{grid-template-columns:1fr 300px 240px}
+  .posb .poscash{display:flex}
+  .posz .tabs{min-width:0;overflow-x:auto;scrollbar-width:thin;padding-bottom:2px}
+  .posz .tab{flex:none;white-space:nowrap}
+}
+@media (max-width:900px){
+  .posb{grid-template-columns:1fr 300px;grid-template-rows:minmax(0,1fr) auto}
+  .posb .possel{grid-row:1 / span 2}
+  .poscash > div:last-child{display:none}
+}
+
+/* ═══ Tablette et en dessous ═══ */
+@media (max-width:1023px){
+  /* La page suit la hauteur réellement visible de la fenêtre. */
+  body{display:flex;flex-direction:column;height:100vh;height:100dvh}
+  .demo,.top,.foot,.tabbar{flex:none}
+  .body{flex:1 1 auto;height:auto;min-height:0}
+
+  /* Bandeau supérieur : menu, marque, recherche réduite à son icône. */
+  .top{padding:0 12px}
+  .menubtn{display:grid;place-items:center;flex:none;width:44px;height:44px;margin-right:10px;padding:0;cursor:pointer;
+    border:1px solid var(--line);border-radius:var(--r);background:var(--surface);color:var(--ink-2)}
+  .menubtn:hover{border-color:var(--accent-line);color:var(--ink)}
+  .brand{margin-right:10px;flex:none}
+  .searchbtn{min-width:0;width:44px;height:44px;padding:0;justify-content:center}
+  .searchbtn span,.searchbtn kbd{display:none}
+  .iconbtn{width:44px;height:44px}
+  .usr{padding:5px}
+  .usr > span:last-child{display:none}
+  .ctxsel{min-height:44px}
+
+  /* Barre latérale en tiroir. */
+  .side,.side.mini{position:fixed;top:0;bottom:0;left:0;z-index:85;width:min(320px,86vw);
+    padding:calc(16px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom));
+    transform:translateX(-102%);visibility:hidden;transition:transform .2s ease,visibility .2s}
+  .side.open{transform:none;visibility:visible;box-shadow:var(--shadow-lg)}
+  .side.mini .lb,.side.mini .cv{display:revert}
+  .side.open + .side-veil{display:block;position:fixed;inset:0;z-index:84;background:var(--veil)}
+  .nav-a{min-height:44px}
+  .nav-s{min-height:40px}
+
+  /* Zone centrale. */
+  .bc{padding:10px 16px;overflow-x:auto;white-space:nowrap}
+  .pg{padding:18px 16px 40px}
+
+  /* Filtres dans un tiroir : la barre garde le bouton et la recherche. */
+  .filters .fchip:not(.ftiroir),.filters .freset{display:none}
+  .filters .ftiroir{display:inline-flex}
+  .fsearch{flex:1 1 200px;min-width:0}
+  .fdr .fchip{min-height:44px}
+
+  /* Formulaires sur une colonne. */
+  .fr2,.fr3,.fr4{grid-template-columns:1fr}
+
+  /* Tableaux : défilement dans leur conteneur, première colonne figée. */
+  .tw td.mono{white-space:nowrap}
+  .tw th:first-child,.tw td:first-child{position:sticky;left:0;z-index:1;background:var(--surface);box-shadow:1px 0 0 var(--line)}
+  .tw thead th:first-child{z-index:3}
+  .tw th.sel-col,.tw td.sel-col{width:44px;min-width:44px;max-width:44px;box-shadow:none}
+  .tw th.sel-col + th,.tw td.sel-col + td{position:sticky;left:44px;z-index:1;background:var(--surface);box-shadow:1px 0 0 var(--line)}
+  .tw thead th.sel-col + th{z-index:3}
+  .tw tr.clk:hover td:first-child,.tw tr.clk:hover td.sel-col + td{background:var(--surface-alt)}
+  .tw tr.sel td:first-child,.tw tr.sel td.sel-col + td{background:var(--accent-soft)}
+
+  /* Zones tactiles d'au moins 44 px (règle transverse du §12). */
+  .b{height:auto;min-height:44px}
+  .fchip,.fsearch,.tab,.tabl,.lsti,.palr{min-height:44px}
+  .f input,.f select{height:44px}
+  .ra{width:44px;height:44px}
+  .perm{min-height:44px}
+  .mh .mx{width:44px;height:44px}
+  .qb{width:44px;height:44px;font-size:16px}
+  .tab{display:inline-flex;align-items:center}
+
+  /* Modales : toute la hauteur disponible. */
+  .veil{padding:12px}
+  .mod{max-height:calc(100dvh - 24px)}
+
+  /* Point de vente. */
+  .posh{gap:10px;padding:0 14px}
+  .posh .ti{flex:none;white-space:nowrap}
+  .posh .mt{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .posh .bg{margin-left:0!important}
+}
+
+/* ═══ Téléphone ═══ */
+@media (max-width:767.98px){
+  .demo{height:44px;padding:0 12px;gap:10px;-webkit-overflow-scrolling:touch}
+  .demo select,.demo button{min-height:44px}
+
+  /* Bandeau : marque et actions, puis le contexte sur une ligne défilante. */
+  .top{height:auto;min-height:56px;flex-wrap:wrap;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;row-gap:2px}
+  .ctx{order:3;flex:1 0 100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding-bottom:4px}
+  .ctx::-webkit-scrollbar{display:none}
+  .ctxsel{flex:none;max-width:none}
+  .topact{gap:6px;padding-left:6px}
+
+  /* Barre inférieure à cinq entrées, sur le bleu nuit de la barre latérale. */
+  .tabbar{display:flex;order:3;gap:2px;background:var(--nav);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+  .foot{order:2}
+  .tb{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:52px;padding:4px 2px;border:0;
+    border-radius:var(--r);background:none;cursor:pointer;font:inherit;font-size:12px;font-weight:600;color:var(--nav-fg-2)}
+  .tbi{position:relative;display:grid;place-items:center;width:48px;height:28px;border-radius:14px;color:var(--dc)}
+  .tbi svg{width:20px;height:20px}
+  .tb.on{color:#fff}
+  .tb.on .tbi{background:var(--accent);color:#fff}
+  .tbi .badge-n{top:-4px;right:2px;border-color:var(--nav)}
+
+  /* Page. */
+  .bc{padding:9px 12px}
+  .pg{padding:16px 12px 28px}
+  .pgh{gap:12px}
+  .pgh h1{font-size:19px}
+  .pgh .acts{margin-left:0;width:100%}
+  .grid{gap:12px}
+  .grid.g4{grid-template-columns:repeat(2,1fr)!important}
+  .card{padding:14px}
+  .card .ch{flex-wrap:wrap}
+  .tfoot{gap:6px 18px}
+  .pager{flex-wrap:wrap}
+  .denied{margin:24px auto;padding:28px 18px}
+
+  /* Tableaux en cartes empilées : chaque cellule précédée du libellé de sa colonne. */
+  table.tcard,table.tcard tbody,table.tcard tr,table.tcard td{display:block;width:100%}
+  table.tcard thead{display:none}
+  table.tcard tr{padding:10px 14px;border-bottom:1px solid var(--line)}
+  table.tcard tbody tr:last-child{border-bottom:0}
+  .tw table.tcard td:first-child,.tw table.tcard td.sel-col + td{left:auto;z-index:auto;background:none;box-shadow:none}
+  table.tcard td{position:relative;padding:4px 0 4px 44%;min-height:26px;border:0;text-align:right;white-space:normal}
+  table.tcard td::before{content:attr(data-l);position:absolute;left:0;top:5px;width:40%;text-align:left;
+    font-family:var(--sans);font-size:12px;letter-spacing:.06em;text-transform:uppercase;font-weight:600;color:var(--ink-3)}
+  table.tcard td:not([data-l]){padding-left:0}
+  table.tcard td:not([data-l])::before{content:none}
+  .tw table.tcard td.sel-col{width:auto;min-width:0;max-width:none;text-align:left}
+  table.tcard td.act{padding-top:6px}
+  .card > table.tcard tr,.card table.tcard tr{padding-left:0;padding-right:0}
+
+  /* Modales ancrées en bas d'écran. */
+  .veil{padding:0;place-items:end stretch}
+  .mod{max-height:92dvh;border-radius:14px 14px 0 0}
+  .mf{border-radius:0}
+  .mf .sp{flex-wrap:wrap}
+  .mh,.mb{padding-left:16px;padding-right:16px}
+  .mb{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+  .mf{padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+  .enc-grid{grid-template-columns:1fr!important}
+  .stepper .step{padding:9px 6px;font-size:12px;gap:6px}
+
+  /* Notifications, palette, panneaux. */
+  .toasts{left:12px;right:12px;top:12px;max-width:none}
+  .pal{padding:8vh 10px 10px}
+  .palbox > div:last-child{flex-wrap:wrap;gap:6px 14px!important}
+  .palr .c{min-width:0}
+  .orient .denied{margin:0 auto}
+}
+
+/* La caisse occupe tout l'écran : réserver les zones système en mode bord à bord. */
+@media (max-width:1023px){
+  .posh{height:auto;min-height:calc(64px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top)}
+  .poskeys{padding-bottom:calc(9px + env(safe-area-inset-bottom))}
+}
+
+
+/* ═══ Téléphone : champs à 16 px (anti-zoom iOS, charte §5.3) et poignée de feuille (§7.4) ═══ */
+@media (max-width:767.98px){
+  .f input,.f select,.f textarea,.fsearch,.palbox input,
+  :where(#pg,#overlay,.pnl) :is(select,input,textarea){font-size:16px}
+  .mod::before{content:"";display:block;width:40px;height:4px;border-radius:2px;background:var(--neutral-300);margin:8px auto 0;flex:none}
+}
+
+
+/* ══════════════════════════════════════════════════════════════════════
+   AMÉLIORATIONS RESPONSIVE — écrans complémentaires (styles en ligne)
+   Les écrans ajoutés (js/ext) posent souvent leur mise en page en style
+   en ligne : grilles à 3-5 colonnes, lignes flex sans retour, colonnes
+   en pixels. Ces règles les adaptent sans toucher à chaque écran.
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* Tableaux habillés par envelopperTableaux() (js/responsive.js) */
+.tscroll{overflow-x:auto;max-width:100%;min-width:0;-webkit-overflow-scrolling:touch}
+
+/* Étiquettes : sélection | aperçu | récapitulatif → le récapitulatif passe dessous */
+@media (max-width:1279px){
+  #pg [style*="grid-template-columns:240px 1fr 260px"]{grid-template-columns:minmax(220px,260px) minmax(0,1fr)!important}
+  #pg [style*="grid-template-columns:240px 1fr 260px"] > :nth-child(3){grid-column:1 / -1}
+}
+
+/* ═══ Tablette et en dessous ═══ */
+@media (max-width:1023px){
+  /* Grilles en ligne à 5 ou 6 colonnes : trois par rangée */
+  #pg [style*="grid-template-columns:repeat(5"],#pg [style*="grid-template-columns:repeat(6"]{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  /* Étapes (planification des livraisons…) : défilement horizontal plutôt que débordement */
+  .stepper{overflow-x:auto;scrollbar-width:none}
+  .stepper::-webkit-scrollbar{display:none}
+  .stepper .step{flex:none}
+  /* Les enfants d'une grille ou d'une ligne flex peuvent rétrécir sous leur contenu */
+  #pg [style*="display:grid"] > *,#pg [style*="display:flex"] > *{min-width:0}
+}
+@media (max-width:767.98px){
+  /* Étiquettes : une seule colonne */
+  #pg [style*="grid-template-columns:240px 1fr 260px"]{grid-template-columns:1fr!important}
+
+  /* Grilles en ligne à 3 colonnes et plus (indicateurs, formulaires) : deux par rangée */
+  #pg [style*="grid-template-columns:repeat(3"],#pg [style*="grid-template-columns:repeat(4"],
+  #pg [style*="grid-template-columns:repeat(5"],#pg [style*="grid-template-columns:repeat(6"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  /* Grilles en ligne à colonnes fixes en pixels (repérées par adapterGrilles(), js/responsive.js) : une colonne */
+  #pg .g-pile{grid-template-columns:1fr!important}
+  #pg .g-pile > *{grid-column:auto!important}
+
+  /* Lignes flex sans retour (barres d'actions, en-têtes de carte) : les éléments passent à la ligne
+     plutôt que de sortir de l'écran. Les conteneurs défilants (kanban, onglets) ne sont pas concernés. */
+  #pg [style*="display:flex"]:not([style*="flex-wrap"]):not([style*="overflow"]):not([style*="flex-direction:column"]){flex-wrap:wrap}
+  #pg [style*="margin-left:auto"]{max-width:100%}
+
+  /* Boutons à long libellé : retour à la ligne au lieu de dépasser l'écran */
+  #pg .b,.mod .b{white-space:normal;max-width:100%;text-align:center;line-height:1.25}
+
+  /* Pied de page (auteur, dates) : masqué sur téléphone, la barre inférieure prend sa place */
+  .foot{display:none}
+
+  /* Fenêtres en ligne des écrans complémentaires (position:fixed + carte) : pleine largeur, défilantes */
+  [style*="position:fixed"][style*="inset:0"] > .card{width:100%!important;max-width:100%!important;max-height:92dvh;overflow:auto;border-radius:14px 14px 0 0;align-self:flex-end}
+  [style*="position:fixed"][style*="inset:0"]:has(> .card){align-items:flex-end!important;padding:0!important}
+}
