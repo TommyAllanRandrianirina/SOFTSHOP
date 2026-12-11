@@ -31,9 +31,9 @@ function lignesDe(d){
   if(d.n==='FV-2026-000142') return LIGNES.filter(l=>l.a).map(l=>({a:l.a, q:l.q, pu:l.pu, rem:parseFloat(String(l.rem).replace(',','.'))||0}));
   return lignesDemo(d).map(l=>({a:l.a, q:l.q, pu:l.pu, rem:0}));
 }
-/* Reliquat des commandes (BC, BCV) : à chaque transformation, la « Qté » de la ligne devient le reste non transformé
-   et la quantité initiale est gardée en « Quantité origine » (l.qo, DV_API.QREF) ; le restant se calcule sur la quantité origine */
-const QREF = A.QREF || {}, reliquat = d => QREF[d.ty] && QREF[d.ty].length===1 && Array.isArray(d.lignes);
+/* Reliquat des demandes, devis et commandes (DV_API.RELIQ : DA, BC, DV, BCV) : à chaque transformation, la « Qté » de la ligne
+   devient le reste non transformé et la quantité initiale est gardée en « Quantité origine » (l.qo) ; le restant se calcule sur la quantité origine */
+const reliquat = d => (A.RELIQ||[]).includes(d.ty) && Array.isArray(d.lignes);
 const lignesOrig = d => { const L=lignesDe(d); if(reliquat(d) && d.trq) L.forEach((l,i)=>{ const x=d.lignes[i]; if(x && x.qo!=null) l.q=x.qo; }); return L; };
 function majReste(d){ if(!reliquat(d)) return; const t=d.trq||[];
   d.lignes.forEach((l,i)=>{ if(l.qo==null){ l.qo=l.q; l.kq=l.q ? (l.nb!=null?+l.nb:l.q)/l.q : 1; }   /* kq : Nombre par unité de Qté (conditionnement) */
@@ -50,7 +50,7 @@ function creer(src, ty, lignes, date){
   const doc={n:n, ty:ty, tyl:LIB[ty], sens:(ty==='FRV'||ty==='AV'||ty==='BRF')?-1:1, d:date||'14/08/2026', ec:'', t:src.t, tc:src.tc, dep:src.dep||(achat?'DEP-ACHAT':'DEP-VENTE'), ref:src.ref||'', site:src.site||'Analakely',
     cr:'R. Andria', e:1, el:'Brouillon', rel:0, rr:0, saisie:true, dev:src.dev||'', cours:src.cours||1, gr:src.gr,   /* devise et cours repris de l'origine */ catCpt:src.catCpt, remG:src.remG||0, source:src.n, origine:'Transformé de '+src.n,
     lignes:lignes.map(l=>({a:l.a, q:l.q, nb:l.cond ? l.q/l.cond.qte : l.q, cond:l.cond||null, puUA:!!l.puUA, pu:l.pu, rem:l.rem, manuel:true, remManuel:true, srcTxt:'Repris de '+src.n,
-      qref:QREF[ty] && QREF[ty].length>1 && src.ty!==ty ? l.qref : undefined}))};   /* quantité origine de la ligne de la pièce amont */
+      qref:(A.QREF_K||{})[src.ty] && src.ty!==ty ? l.qref : undefined}))};   /* quantité (origine) de la ligne de la pièce antérieure : commandée, livrée ou facturée */
   /* Prix unitaire facultatif sur la demande d'achat : ligne sans prix → prix d'achat proposé (prix de la fiche article, modifiable) */
   if(achat && ty!=='DA') doc.lignes.forEach(l=>{ if(!(l.pu>0)){ l.pu=W.DA_API.prixLigne(doc, l.a, null); l.manuel=false; l.srcTxt='Sans prix sur '+src.n+' : prix d\'achat de la fiche article'; } });
   if(achat){ if(doc.catCpt==null) doc.catCpt=''; if(ty==='BRF') doc.motif='Non conforme à la commande'; W.DA_API.calc(doc); DB.achats.unshift(doc); }
@@ -139,11 +139,11 @@ W.imprimerDoc = (n, dup) => {
   const d=docDe(n)||DB.achats.find(x=>x.n===n); if(!d) return;
   /* pièce en devise : lignes et totaux dans la devise de la pièce, contre-valeur en Ar */
   const dv = !!(d.dev && d.lignes), L=lignesDe(d), sy = dv ? d.dev : 'Ar';
-  /* colonne « Quantité origine (+ pièce amont) » comme à l'écran (DV_API.QREF) ; commande de démonstration
-     partiellement transformée : Qté = reste, quantité origine = quantité de la ligne */
-  const RQ = QREF[d.ty], X_ = Array.isArray(d.lignes) ? d.lignes : null, t = d.trq || [];
-  if(RQ && RQ.length===1 && !X_ && d.trq) L.forEach((l,i)=>{ l.qo=l.q; l.q=Math.max(0, l.q-(t[i]||0)); });
-  const refImp = (l,i) => RQ.length===1 ? (X_ ? (X_[i].qo!=null && d.trq ? X_[i].qo : l.q) : (l.qo!=null ? l.qo : l.q)) : (X_ && X_[i].qref!=null ? X_[i].qref : null);
+  /* colonnes de quantités comme à l'écran (DV_API) : « Quantité origine » et quantité reprise de la pièce antérieure ;
+     pièce de démonstration partiellement transformée : Qté = reste, quantité origine = quantité de la ligne */
+  const X_ = Array.isArray(d.lignes) ? d.lignes : null, t = d.trq || [], QO = A.QORIG.includes(d.ty), rk = A.qRefK(d);
+  if(A.RELIQ.includes(d.ty) && !X_ && d.trq) L.forEach((l,i)=>{ l.qo=l.q; l.q=Math.max(0, l.q-(t[i]||0)); });
+  const qoImp = (l,i) => X_ ? A.qOrig(d, X_[i]) : (l.qo!=null ? l.qo : l.q), refImp = i => X_ && X_[i].qref!=null ? X_[i].qref : null;
   const fm = v => dv ? (v||0).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2}) : Math.round(v||0).toLocaleString('fr-FR');
   const ht = dv ? d.htD : d.ht, ttc = dv ? d.ttcD : d.ttc, tva = dv ? d.tvaD : (d.lignes ? d.tva : d.ttc-d.ht);
   const h='<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>'+esc(d.n)+'</title><style>'
@@ -155,8 +155,8 @@ W.imprimerDoc = (n, dup) => {
     +'<div class="tete"><div><b>SOFTMARKET SARL</b><br>Analakely, Antananarivo</div>'
     +'<div style="text-align:right"><h1>'+esc(d.tyl||'')+'</h1><b>'+esc(d.n)+'</b><br>Date : '+esc(d.d)+(d.liv?'<br>Livraison : '+esc(d.liv):'')+'</div></div>'
     +'<p><b>'+(estAchat(d)?'Fournisseur':'Client')+' :</b> '+esc(d.t||'—')+(d.tc?' ('+esc(d.tc)+')':'')+'</p>'
-    +'<table><thead><tr><th>Article</th><th>Désignation</th><th class="r">Qté</th>'+(RQ?'<th class="r">'+A.qRefLib(d)+'</th>':'')+'<th class="r">P.U. HT</th><th class="r">Remise</th><th class="r">Total HT</th></tr></thead><tbody>'
-    +L.map((l,i)=>'<tr><td>'+esc(l.a)+'</td><td>'+esc(artDe(l.a).d)+'</td><td class="r">'+FQ(l.q)+'</td>'+(RQ?'<td class="r">'+(refImp(l,i)==null?'—':FQ(refImp(l,i)))+'</td>':'')+'<td class="r">'+fm(l.pu)+'</td><td class="r">'+(l.rem?String(l.rem).replace('.',',')+' %':'—')+'</td><td class="r">'+fm((l.puUA&&l.cond ? l.q/l.cond.qte : l.q)*l.pu*(1-l.rem/100))+'</td></tr>').join('')
+    +'<table><thead><tr><th>Article</th><th>Désignation</th><th class="r">Qté</th>'+(QO?'<th class="r">Quantité origine</th>':'')+(rk?'<th class="r">'+A.QREF_LIB[rk]+'</th>':'')+'<th class="r">P.U. HT</th><th class="r">Remise</th><th class="r">Total HT</th></tr></thead><tbody>'
+    +L.map((l,i)=>'<tr><td>'+esc(l.a)+'</td><td>'+esc(artDe(l.a).d)+'</td><td class="r">'+FQ(l.q)+'</td>'+(QO?'<td class="r">'+FQ(qoImp(l,i))+'</td>':'')+(rk?'<td class="r">'+(refImp(i)==null?'—':FQ(refImp(i)))+'</td>':'')+'<td class="r">'+fm(l.pu)+'</td><td class="r">'+(l.rem?String(l.rem).replace('.',',')+' %':'—')+'</td><td class="r">'+fm((l.puUA&&l.cond ? l.q/l.cond.qte : l.q)*l.pu*(1-l.rem/100))+'</td></tr>').join('')
     +'</tbody></table><div class="tot"><div><span>Total HT</span><b>'+fm(ht)+' '+sy+'</b></div><div><span>Taxes</span><b>'+fm(tva)+' '+sy+'</b></div>'
     +'<div style="border-top:1px solid #1f2937;font-size:16px"><span>Total TTC</span><b>'+fm(ttc)+' '+sy+'</b></div>'
     +(dv?'<div style="font-size:12px;color:#6b7280"><span>Contre-valeur (cours '+FQ(d.cours)+')</span><b>'+Math.round(d.ttc).toLocaleString('fr-FR')+' Ar</b></div>':'')+'</div>'

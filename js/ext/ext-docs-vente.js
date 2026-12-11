@@ -140,8 +140,10 @@ const CHAMPS = [
   {k:'svc',   l:'Service (du consommateur)', def:0},
   {k:'lot',   l:'Lot / N° de série (articles gérés par lot)', def:['stock']},
   {k:'cond',  l:'Conditionnement', doms:DOC_DOMS},
-  {k:'qref',  l:'Quantité origine', doms:DOC_DOMS},
-  {k:'qcmd',  l:'Quantité commandée', doms:['stock']},
+  {k:'qo',    l:'Quantité origine', doms:DOC_DOMS},
+  {k:'qcde',  l:'Quantité commandée'},
+  {k:'qliv',  l:'Quantité livrée', doms:DOC_DOMS},
+  {k:'qfac',  l:'Quantité facturée', doms:DOC_DOMS},
   {k:'rem',   l:'Remise %', doms:DOC_DOMS},
   {k:'tx',    l:'Taxe / code taxe', doms:DOC_DOMS},
   {k:'ht',    l:'Montant HT (devise de la pièce)', doms:DOC_DOMS},
@@ -183,30 +185,34 @@ const consoSel = (id, val, on) => '<select'+(id?' id="'+id+'"':'')+' onchange="'
 const consoLigne = (l, pre) => { const e=document.getElementById(pre+'-add-co'); if(e) l.conso = e.value; return l; };
 W.dvSaisieConso = (pre, v) => { const e=document.getElementById(pre+'-add-svc'); if(e) e.value = consoSvc(v)||'—'; };
 W.dvLigneConso = (n, i, v) => { const d=DB.docs.concat(DB.achats).find(x=>x.n===n), l=d&&d.lignes[i]; if(!l || d.e!==1) return; l.conso = v; render(); };
-
-/* ── Reliquat : quantité de référence de chaque ligne, à côté de « Qté » (achats et ventes) ──
-   Commande (BC, BCV) : « Quantité origine » = quantité initiale (l.qo, fixée à la 1re transformation ; la « Qté » devient le reste
-   non transformé). Pièces aval : « Quantité origine » + code de la pièce amont attendue, quantité de sa ligne reprise à la
-   transformation (l.qref) : réception ← BC, BL ← BCV, facture d'achat ← BRC, facture ← BLV, retour / avoir ← FA ou FV ;
-   autre pièce amont (ex. facture faite depuis la commande) : son code dans le libellé. Saisie directe : « — ». */
-const QREF = {BC:['Quantité origine'], BCV:['Quantité origine'], BRC:['Quantité origine BC','BC'], BLV:['Quantité origine BCV','BCV'],
-  FA:['Quantité origine BRC','BRC'], FV:['Quantité origine BLV','BLV'], BRF:['Quantité origine FA','FA'], FRV:['Quantité origine FV','FV'], AV:['Quantité origine FV','FV']};
-const qRef = (d,l) => !QREF[d.ty] ? null : QREF[d.ty].length===1 ? (l.qo!=null && d.trq ? l.qo : l.q) : (l.qref!=null ? l.qref : null);
-/* Libellé : « Quantité origine » (commande) ou « Quantité origine » + code de la pièce amont réelle (sinon celle attendue) */
-const qRefLib = d => { const R=QREF[d.ty]; if(!R) return ''; if(R.length===1) return R[0];
-  const s=d.source && DB.docs.concat(DB.achats).find(x=>x.n===d.source); return 'Quantité origine '+(s ? s.ty : R[1]); };
+/* ── Reliquat : quantités des lignes, à côté de « Qté » (achats et ventes) ──
+   « Quantité origine » (toutes les pièces) : la Qté saisie sur la pièce ouverte, reprise ligne par ligne. Sur une demande,
+   un devis ou une commande (RELIQ) transformée partiellement, elle garde la quantité initiale (l.qo, fixée à la 1re
+   transformation) et la « Qté » devient le reliquat. Ailleurs (pièce qui mouvemente le stock ou facture), la Qté ne change pas.
+   Quantités reprises de la pièce antérieure à la transformation (l.qref) : « Quantité commandée » (depuis BC / BCV),
+   « Quantité livrée » (depuis BRC / BLV), « Quantité facturée » (depuis FA / FV). Saisie directe : « — ». */
+const QORIG = ['DA','BC','BRC','FA','BRF','DV','BCV','BLV','FV','FRV','AV'];
+const RELIQ = ['DA','BC','DV','BCV'];
+const QREF_K = {BC:'qcde', BCV:'qcde', BRC:'qliv', BLV:'qliv', FA:'qfac', FV:'qfac'};   /* type de la pièce antérieure → colonne */
+const QREF_DEF = {BRC:'BC', BLV:'BCV', FA:'BRC', FV:'BLV', BRF:'FA', FRV:'FV', AV:'FV'};   /* pièce antérieure attendue */
+const QREF_LIB = {qcde:'Quantité commandée', qliv:'Quantité livrée', qfac:'Quantité facturée'};
+const qOrig = (d,l) => l.qo!=null && d.trq ? l.qo : l.q;
+/* Colonne de quantité reprise : d'après la pièce antérieure réelle (ex. facture faite depuis la commande : commandée), sinon attendue */
+const qRefK = d => { if(!QREF_DEF[d.ty]) return null; const s=d.source && DB.docs.concat(DB.achats).find(x=>x.n===d.source);
+  return QREF_K[s && QREF_K[s.ty] && s.ty!==d.ty ? s.ty : QREF_DEF[d.ty]]; };
+const qRef = (d,l) => l.qref!=null ? l.qref : null;
 /* Quantité de référence r et repère d'écart avec la quantité q (largeur fixe : repères alignés d'une ligne à l'autre) ;
    repris par les entrées de stock (« Quantité commandée », ext-stock-docs.js) */
 const qEcart = (r,q) => (r==null ? '<span class="mini">—</span>' : FQ(r))
   +'<span style="display:inline-block;width:16px;text-align:center;color:var(--warn)"'+(r!=null && Math.abs(r-(+q||0))>1e-9?' title="Écart : '+FQ(q)+' sur la pièce pour '+FQ(r)+' en référence">◐':'>')+'</span>';
-const qRefCell = (d,l) => '<td class="n" style="white-space:nowrap">'+qEcart(qRef(d,l), l.q)+'</td>';
+const qCell = (r,q) => '<td class="n" style="white-space:nowrap">'+qEcart(r,q)+'</td>';
 /* Tableau des lignes : P.U., montants HT et TTC en devise (signe) puis en Ar, colonnes selon le paramètre.
    o : {dom, pre, modif, edit (index de la ligne en modification), fn:{q,pu,rem,edit,del}, ttc:(d,l)=>TTC signé en devise, tx:(d,l)=>code taxe, src:l=>html, vide} */
 function tableLignes(d, o){
   const v = k => voir(o.dom,k,d), sens=d.sens===-1?-1:1, k=coursDe(d), s=symb(d), m=o.modif, n=d.n, p=o.pre;
   /* o.empl : colonne « Emplacement » (dépôt structuré, pièce qui mouvemente le stock : LIEUX.colonne, ext-doc-lieux.js) */
-  const empl = o.empl && v('emp') ? o.empl : null;
-  const cols = [['#',1],['Article',1],['Réf. secondaire',v('ref2')],['Dépôt',v('dep')],[empl?empl.titre:'',!!empl],['Lot / série',v('lot')],['Consommateur',v('conso')],['Service',v('svc')],['Cond.',v('cond')],['Qté',1,1],[qRefLib(d),v('qref')&&!!QREF[d.ty],1],['P.U. HT ('+s+')',1,1],['P.U. HT ('+BASE()+')',v('puAr'),1],
+  const empl = o.empl && v('emp') ? o.empl : null, rk = qRefK(d);   /* rk : colonne de quantité reprise de la pièce antérieure */
+  const cols = [['#',1],['Article',1],['Réf. secondaire',v('ref2')],['Dépôt',v('dep')],[empl?empl.titre:'',!!empl],['Lot / série',v('lot')],['Consommateur',v('conso')],['Service',v('svc')],['Cond.',v('cond')],['Qté',1,1],['Quantité origine',v('qo')&&QORIG.includes(d.ty),1],[QREF_LIB[rk]||'',!!rk&&v(rk),1],['P.U. HT ('+s+')',1,1],['P.U. HT ('+BASE()+')',v('puAr'),1],
     ['Remise',v('rem'),1],['Taxe',v('tx'),1],['Total HT ('+s+')',v('ht'),1],['Total HT ('+BASE()+')',v('htAr'),1],['Total TTC ('+s+')',v('ttc'),1],['Total TTC ('+BASE()+')',v('ttcAr'),1],['',1]].filter(c=>c[1]);
   const rows = d.lignes.map((l,i)=>{ const a=artDe(l.a), ht=htL(l)*sens, ttc=o.ttc(d,l);
     const remTxt = +l.rem ? String(l.rem).replace('.',',') : '';
@@ -220,7 +226,7 @@ function tableLignes(d, o){
       +(v('svc')?'<td class="mini">'+esc(consoSvc(l.conso)||'—')+'</td>':'')
       +(v('cond')?'<td class="mini" style="white-space:nowrap">'+(l.cond?'<span title="'+esc(l.cond.tip||(l.cond.lib+' : '+FQ(l.cond.qte)+' '+uniteArt(l.a)))+'">'+esc(l.cond.lib)+'</span>':esc(uniteArt(l.a)))+'</td>':'')
       +'<td class="n">'+(m?'<input id="'+p+'-q-'+i+'" class="num" style="width:62px" value="'+FQ(l.q)+'" oninput="'+o.fn.q+'(\''+n+'\','+i+',this.value)">':'<b>'+FQ(l.q)+'</b>')+'</td>'
-      +(v('qref')&&QREF[d.ty]?qRefCell(d,l):'')
+      +(v('qo')&&QORIG.includes(d.ty)?qCell(qOrig(d,l),l.q):'')+(rk&&v(rk)?qCell(qRef(d,l),l.q):'')
       +'<td class="n" style="white-space:nowrap">'+(m?'<input id="'+p+'-pu-'+i+'" class="num" style="width:90px" value="'+FM(d,l.pu)+'" oninput="'+o.fn.pu+'(\''+n+'\','+i+',this.value)" title="P.U. HT en '+esc(d.dev||BASE())+'">'+(d.dev?' '+s:''):MD(d,l.pu))+(l.puUA&&l.cond?'<div class="mini">/ '+esc(l.cond.ua||l.cond.lib)+'</div>':'')+'</td>'
       /* P.U. en devise de tenue : saisissable aussi (la contre-valeur en devise est recalculée) */
       +(v('puAr')?'<td class="n" style="white-space:nowrap">'+(m&&o.fn.puAr?'<input id="'+p+'-puar-'+i+'" class="num" style="width:96px" value="'+F(l.pu*k)+'" oninput="'+o.fn.puAr+'(\''+n+'\','+i+',this.value)" title="P.U. HT en '+esc(BASE())+' ; le P.U. en '+esc(d.dev||'')+' est recalculé au cours '+FQ(k)+'">':'<span class="mini" id="'+p+'-puar-'+i+'">'+F(l.pu*k)+'</span>')+'</td>':'')
@@ -553,8 +559,8 @@ function sansEcheances(h){ const a=h.indexOf(ECH); return a<0 ? h : h.slice(0,a)
 const remNum = r => { const x = parseFloat(String(r==null?'':r).replace(',','.')); return isNaN(x) ? 0 : x; };
 function lignesConsult(d){
   const src = (d.n==='FV-2026-000142' && typeof LIGNES!=='undefined') ? LIGNES.filter(l=>l.a) : (typeof lignesDemo==='function' ? lignesDemo(d) : []);
-  /* commande partiellement transformée : Qté = reste non transformé, Qté origine = quantité initiale */
-  const t = QREF[d.ty] && QREF[d.ty].length===1 && d.trq || null;
+  /* pièce partiellement transformée (RELIQ) : Qté = reste non transformé, Quantité origine = quantité initiale */
+  const t = RELIQ.includes(d.ty) && d.trq || null;
   return src.map((l,i)=>({a:l.a, q:t?Math.max(0,l.q-(t[i]||0)):l.q, qo:l.q, nb:t?Math.max(0,l.q-(t[i]||0)):l.q, cond:null, pu:l.pu, rem:remNum(l.rem), manuel:true, remManuel:true, tva:l.tva!=null?l.tva:(artDe(l.a).tva!=null?artDe(l.a).tva:20),
     srcTxt:d.n==='FV-2026-000142' ? 'Prix de la pièce' : 'Ligne de démonstration'}));
 }
@@ -712,5 +718,5 @@ W.DV_API = {TYPES:TYPES, calcPrev:calcPrev, recalc:recalc, appliquerRegles:appli
   coursDe:coursDe, symb:symb, FM:FM, rndD:rndD, enDevise:enDevise, champsDevise:champsDevise, contreValeur:contreValeur,
   majContreValeur:majContreValeur, changerDevise:changerDevise, coursALaDate:coursALaDate, champDate:champDate, dateOk:dateOk, coursPropose:coursPropose, BASE:BASE,
   tableLignes:tableLignes, saisieLigne:saisieLigne, majLigneAff:majLigneAff, majPrevAr:majPrevAr, btnChamps:btnChamps, MD:MD, choixTypes:choixTypes,
-  voir:voir, ref2De:ref2De, consoSel:consoSel, consoSvc:consoSvc, consoLigne:consoLigne, QREF:QREF, qRefLib:qRefLib, qRef:qRef, qEcart:qEcart};
+  voir:voir, ref2De:ref2De, consoSel:consoSel, consoSvc:consoSvc, consoLigne:consoLigne, RELIQ:RELIQ, QORIG:QORIG, QREF_K:QREF_K, QREF_LIB:QREF_LIB, qRefK:qRefK, qOrig:qOrig, qRef:qRef, qEcart:qEcart};
 })();

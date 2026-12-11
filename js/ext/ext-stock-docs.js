@@ -82,11 +82,11 @@ const addDe = d => X.sd.add[d.n] = X.sd.add[d.n] || {};
 const lireQ = () => { const q=document.getElementById('sd-add-q'), c=document.getElementById('sd-add-cu'), qc=document.getElementById('sd-add-qc');
   return {q:xnum(q?q.value:0), cu:Math.max(0,xnum(c?c.value:0)), qc:qc ? (qc.value.trim()==='' ? null : Math.max(0,xnum(qc.value))) : undefined}; };
 /* Quantité commandée proposée : quantité origine de l'article dans le BC des Informations générales (d.pieces.BC,
-   ext-doc-lieux.js), à défaut dans le BC saisi en « Référence » (DV_API.qRef) */
+   ext-doc-lieux.js), à défaut dans le BC saisi en « Référence » (DV_API.qOrig) */
 const bcDe = d => { const n=String((d.pieces&&d.pieces.BC)||d.ref||'').trim().toUpperCase(); return n && W_.DV_API ? DB.achats.find(x=>x.ty==='BC'&&x.n===n) : null; };
 const qcBC = (d,r) => { const bc=bcDe(d); if(!bc) return null;
   const L=(Array.isArray(bc.lignes)?bc.lignes:(typeof lignesDemo==='function'?lignesDemo(bc):[])).filter(l=>l.a===r);
-  return L.length ? L.reduce((s,l)=>s+(DV_API.qRef(bc,l)||0),0) : null; };
+  return L.length ? L.reduce((s,l)=>s+(DV_API.qOrig(bc,l)||0),0) : null; };
 /* BC changé (Référence ou Informations générales) : quantité commandée reproposée, sauf valeur saisie à la main */
 W_.sdMajQc = (k,d) => { if(k==='entrees' && d) d.lignes.forEach(l=>{ if(!l.qcM) l.qc=qcBC(d,l.r); }); };
 /* article ou lot changé : quantité et coût tapés conservés, le coût repart du CMUP et la quantité commandée du BC au changement d'article */
@@ -175,7 +175,7 @@ function entete(k,d,ed){ const ev=f=>'sdEntete(\''+k+'\',\''+f+'\',this.value)',
   return row(date+fSite+fDep+fMot+fRef,'fr4',0,'grid-template-columns:repeat(5,1fr);')+(fCol?row(fNo+fResp+fCol,'fr4',1,'grid-template-columns:repeat(5,1fr);'):row(fNo+fResp,'fr4',1));
 }
 const chV = c => !!(W_.DV_API && DV_API.voir('stock', c));   /* champ facultatif affiché dans les lignes (⚙ Champs affichés) */
-const qcV = k => k==='entrees' && chV('qcmd');   /* « Quantité commandée » : entrées de stock seulement */
+const qcV = k => k==='entrees' && chV('qcde');   /* « Quantité commandée » : entrées de stock seulement */
 W_.sdLigneConso = (k,i,v) => { const d=cur(k), l=d&&d.lignes[i]; if(!l||d.st!==ST.B) return; l.conso=v; render(); };
 const notesHtml = (k,d,ed) => '<div class="f" style="margin-top:10px"><label>Notes <span class="mini" style="font-weight:400">(facultatif)</span></label><input value="'+esc(d.notes||'')+'" '+(ed?'onchange="sdEntete(\''+k+'\',\'notes\',this.value)"':'readonly')+'></div>';
 
