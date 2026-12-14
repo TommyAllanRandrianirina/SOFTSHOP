@@ -633,78 +633,48 @@ window.siteLire = (m,k) => { const el=m.querySelector('[data-k='+k+']'), v=el?el
   const g=PARAM_GROUPES.find(x=>x[1].indexOf('/parametrage/modeles')>=0)||PARAM_GROUPES.find(x=>x[0]==='Organisation')||PARAM_GROUPES[PARAM_GROUPES.length-1];
   if(g){ const i=g[1].indexOf('/parametrage/modeles'); g[1].splice(i<0?g[1].length:i+1,0,R); } })();
 const mc = (k,d,req) => ({k:k,d:d,h:d,on:true,req:!!req});
-const MAT_MOD = ['Articles','Achats','Ventes','Stock','Tiers','Paramétrage'];
+const MAT_MOD = ['Articles','Achats','Ventes','Stock','Tiers','Logistique','Paramétrage'];
+const matListe = () => X.matrices.slice().sort((a,b)=>MAT_MOD.indexOf(a.module)-MAT_MOD.indexOf(b.module));   /* liste par module */
 X.matSel = 'articles';
+/* Matrices définies ici : plan comptable et codes journaux (mêmes champs que l'import de Comptabilité, ext-compta.js, qui en reprend
+   l'ordre et les en-têtes), gammes. Les autres sont déclarées par l'import qui les lit (matRegistre) : Imports Excel (ext-imports.js :
+   articles, tarifs, stock, catégories, clients, fournisseurs, documents d'achats, de stocks et de ventes) et boutons « Importer » des
+   listes (ext-docs-import.js : dépôts, sites, consommateurs, services, véhicules, conducteurs). */
 X.matrices = [
-  {key:'articles',module:'Articles',lib:'Articles',file:'matrice-articles',sheet:'Articles',ligne:'article',
-    cols:[mc('ref','Référence',1),mc('des','Désignation',1),mc('cb','Code-barres'),mc('nat','Nature'),mc('gam','Gamme'),mc('uni','Unité'),mc('pa','Prix d\'achat'),mc('pv','Prix de vente'),mc('tva','TVA (%)'),
-      mc('cpa','Compte achat'),mc('cpv','Compte vente'),mc('suivi','Suivi de stock'),mc('lot','Gestion par lot'),mc('seuil','Seuil d\'alerte'),mc('actif','Actif')],
-    ex:[{ref:'ART-00412',des:'Riz Makalioka 25 kg',cb:'3700123456789',nat:'Simple',gam:'GAM-001',uni:'Sac',pa:78000,pv:92000,tva:20,cpa:'60100',cpv:'70100',suivi:'Oui',lot:'Non',seuil:20,actif:'Oui'}],
-    notes:['Référence : unique. Une référence déjà existante est mise à jour.','Gamme : identifiant d\'une gamme du catalogue (ex. GAM-001).','Suivi de stock, Gestion par lot, Actif : Oui / Non.']},
-  {key:'achats',module:'Achats',lib:'Documents d\'achat (lignes)',file:'matrice-documents-achat',sheet:'Achats',ligne:'ligne de document',
-    cols:[mc('num','N° document',1),mc('date','Date',1),mc('tiers','Fournisseur',1),mc('ref','Référence article',1),mc('des','Désignation'),mc('qte','Quantité',1),mc('pu','Prix unitaire'),mc('rem','Remise (%)'),mc('tva','TVA (%)'),mc('dep','Dépôt')],
-    ex:[{num:'CF-0001',date:'02/12/2026',tiers:'FOU-0001',ref:'ART-00412',des:'Riz Makalioka 25 kg',qte:40,pu:78000,rem:0,tva:20,dep:'DEP-PRINCIPAL'}],
-    notes:['Les lignes portant le même N° document sont regroupées dans un seul document.','Date au format JJ/MM/AAAA. Fournisseur : code du tiers.']},
-  {key:'ventes',module:'Ventes',lib:'Documents de vente (lignes)',file:'matrice-documents-vente',sheet:'Ventes',ligne:'ligne de document',
-    cols:[mc('num','N° document',1),mc('date','Date',1),mc('tiers','Client',1),mc('ref','Référence article',1),mc('des','Désignation'),mc('qte','Quantité',1),mc('pu','Prix unitaire'),mc('rem','Remise (%)'),mc('tva','TVA (%)'),mc('dep','Dépôt')],
-    ex:[{num:'FV-0001',date:'02/12/2026',tiers:'CLI-000142',ref:'ART-00412',des:'Riz Makalioka 25 kg',qte:10,pu:92000,rem:0,tva:20,dep:'DEP-PRINCIPAL'}],
-    notes:['Les lignes portant le même N° document sont regroupées dans un seul document.','Date au format JJ/MM/AAAA. Client : code du tiers.']},
-  {key:'stock',module:'Stock',lib:'Inventaire / stock initial',file:'matrice-stock',sheet:'Stock',ligne:'article par dépôt',
-    cols:[mc('dep','Dépôt',1),mc('ref','Référence article',1),mc('des','Désignation'),mc('qte','Quantité',1),mc('lot','N° de lot'),mc('per','Date de péremption'),mc('cu','Coût unitaire')],
-    ex:[{dep:'DEP-PRINCIPAL',ref:'ART-00412',des:'Riz Makalioka 25 kg',qte:120,lot:'',per:'',cu:78000}],
-    notes:['Une ligne par article et par dépôt (et par lot si l\'article est géré par lot).','Date de péremption au format JJ/MM/AAAA.']},
-  {key:'tiers-clients',module:'Tiers',lib:'Clients',file:'matrice-clients',sheet:'Clients',ligne:'client',
-    cols:[mc('code','Code',1),mc('nom','Raison sociale',1),mc('nif','NIF'),mc('stat','STAT'),mc('adr','Adresse'),mc('ville','Ville'),mc('tel','Téléphone'),mc('mail','Email'),mc('pay','Mode de paiement'),mc('plaf','Plafond de crédit'),mc('actif','Actif')],
-    ex:[{code:'CLI-000142',nom:'EPICERIE MAHAMASINA',nif:'',stat:'',adr:'Lot 12 Mahamasina',ville:'ANTANANARIVO',tel:'034 00 000 00',mail:'',pay:'Espèces',plaf:0,actif:'Oui'}],
-    notes:['Code : unique. Un code déjà existant est mis à jour.','Actif : Oui / Non.']},
-  {key:'tiers-fournisseurs',module:'Tiers',lib:'Fournisseurs',file:'matrice-fournisseurs',sheet:'Fournisseurs',ligne:'fournisseur',
-    cols:[mc('code','Code',1),mc('nom','Raison sociale',1),mc('nif','NIF'),mc('stat','STAT'),mc('adr','Adresse'),mc('ville','Ville'),mc('tel','Téléphone'),mc('mail','Email'),mc('delai','Délai de paiement (jours)'),mc('actif','Actif')],
-    ex:[{code:'FOU-0001',nom:'SOCIETE RIZ DU LAC',nif:'',stat:'',adr:'',ville:'ANTSIRABE',tel:'',mail:'',delai:30,actif:'Oui'}],
-    notes:['Code : unique. Un code déjà existant est mis à jour.','Actif : Oui / Non.']},
-  /* pc et cj : mêmes champs que l'import de Comptabilité (ext-compta.js) — leurs en-têtes sont repris au téléchargement et à la lecture du fichier */
   {key:'pc',module:'Paramétrage',lib:'Plan comptable',file:'matrice-plan-comptable',sheet:'Plan comptable',ligne:'compte',
+    telecharger:()=>window.pcMatrice(), fichier:f=>window.cmpImportFichier('pc',f),
     cols:[mc('code','Code',1),mc('lib','Libellé',1),mc('sup','Racine'),mc('actif','Actif'),mc('an','Solde AN'),mc('sa','Sans analytique'),mc('tiers','Tiers'),mc('imm','Immobilisations'),mc('let_','Lettrage'),mc('a0','Axe 1'),mc('a1','Axe 2'),mc('a2','Axe 3')],ex:[],notes:[]},
-  {key:'cj',module:'Paramétrage',lib:'Codes journaux',file:'matrice-codes-journaux',sheet:'Codes journaux',ligne:'journal',
+  {key:'cj',module:'Paramétrage',lib:'Codes journaux',file:'matrice-codes-journaux',sheet:'Codes journaux',ligne:'journal',usage:['Comptabilité › Codes journaux : bouton Importer Excel'],
+    telecharger:()=>window.cjMatrice(), fichier:f=>window.cmpImportFichier('cj',f),
     cols:[mc('code','Code',1),mc('lib','Libellé',1),mc('type','Type'),mc('nature','Nature'),mc('cpt','Compte associé'),mc('auto','Numérotation auto'),mc('pre','Préfixe'),mc('sep','Séparateur'),mc('lg','Longueur'),mc('suf','Suffixe'),mc('dn','Dernier numéro'),mc('drf','Exclure DRF'),mc('st','Statut')],ex:[],notes:[]},
   {key:'gammes',module:'Paramétrage',lib:'Gammes d\'articles',file:'matrice-gammes',sheet:'Gammes',ligne:'gamme',
     cols:[mc('id','Identifiant',1),mc('lib','Libellé',1),mc('desc','Description'),mc('fam','Catégorie',1),mc('actif','Actif')],
     ex:[{id:'GAM-010',lib:'Produits laitiers',desc:'Lait, fromage, yaourts',fam:'Alimentaire',actif:'Oui'}],
-    notes:['Identifiant : unique. Actif : Oui / Non.']},
-  {key:'sites',module:'Paramétrage',lib:'Sites',file:'matrice-sites',sheet:'Sites',ligne:'site',
-    cols:[mc('code','Code',1),mc('nom','Libellé',1),mc('ville','Ville',1),mc('adresse','Adresse'),mc('actif','Actif')],
-    ex:[{code:'TNR',nom:'SITE ANTANANARIVO',ville:'ANTANANARIVO',adresse:'',actif:'Oui'}],
-    notes:['Code : 20 caractères maximum, converti en majuscules. Actif : Oui / Non.']}
+    notes:['Identifiant : unique. Actif : Oui / Non.']}
 ];
-X.matrices.forEach(m=>m.cols.forEach((c,i)=>{ c.o=i; }));   /* ordre par défaut, pour la réinitialisation */
+X.matrices.forEach(m=>{ m.usage=m.usage||[]; m.cols.forEach((c,i)=>{ c.o=i; }); });   /* ordre par défaut, pour la réinitialisation */
 const matDef = k => X.matrices.find(m=>m.key===k);
-/* Format et exemple de chaque colonne : texte, ou fonction évaluée à l'ouverture de la fenêtre (valeurs réelles du catalogue). */
-const MAT_ART = {
-  ref:['Texte, 20 caractères au plus. Unique : une référence existante est mise à jour.','ART-00412'],
-  des:['Texte, 120 caractères au plus.','Riz Makalioka 25 kg'],
-  cb:['Chiffres uniquement, 8 à 14 chiffres (EAN). Unique parmi les articles et les conditionnements.','3700123456789'],
-  nat:['Texte : nature de l\'article (ex. Simple).','Simple'],
-  gam:[()=>typeof CAT_GAMMES!=='undefined'?'Identifiant d\'une gamme existante : '+CAT_GAMMES.slice(0,4).map(g=>g.id).join(', ')+(CAT_GAMMES.length>4?'…':'')+'.':'Identifiant d\'une gamme existante (ex. GAM-001).','GAM-001'],
-  uni:[()=>typeof CAT_UNITES!=='undefined'?'Abréviation d\'une unité de mesure existante : '+CAT_UNITES.slice(0,6).map(u=>u.abreg).join(', ')+(CAT_UNITES.length>6?'…':'')+'.':'Abréviation d\'une unité existante (ex. sac, kg, pce).','sac'],
-  pa:['Nombre ≥ 0, sans séparateur de milliers (ex. 78000 ou 78000,50). Exprimé dans l\'unité d\'achat.','78000'],
-  pv:['Nombre ≥ 0, sans séparateur de milliers.','92000'],
-  tva:['Taux en %, de 0 à 100. Doit correspondre à un code taxe existant.','20'],
-  cpa:['Numéro d\'un compte de classe 6 existant au plan comptable.','60100'],
-  cpv:['Numéro d\'un compte de classe 7 existant au plan comptable.','70100'],
-  suivi:['Oui ou Non.','Oui'],
-  lot:['Oui ou Non. Oui exige Suivi de stock = Oui.','Non'],
-  seuil:['Nombre entier ≥ 0, en unité de vente.','20'],
-  actif:['Oui ou Non.','Oui']
-};
 const matNorm = s => sansAccent(String(s==null?'':s).trim().toLowerCase()).replace(/\s+/g,' ');
 const matLabelOf = m => m.module+' › '+m.lib;
 const matInfo = {
   articles:'Contrôle à l\'import : une référence déjà existante met à jour la fiche (elle n\'est pas dupliquée). Une référence en double dans le fichier, ou un code-barres déjà utilisé par un autre article, est refusé.'
 };
-const matFmt = (m,c) => { let f=c.f!==undefined?c.f:(MAT_ART_OF(m,c)[0]); return typeof f==='function'?f():f; };
-const matEx  = (m,c) => { const e=c.e!==undefined?c.e:MAT_ART_OF(m,c)[1]; return e==null?'':e; };
-function MAT_ART_OF(m,c){ if(m.key==='articles'&&MAT_ART[c.k]) return MAT_ART[c.k];
-  const ex=(m.ex&&m.ex[0]&&m.ex[0][c.k]); return [c.k==='actif'?'Oui ou Non.':'Texte.', ex==null?'':ex]; }
+/* Format et exemple de chaque colonne : ceux déclarés par l'import (texte, ou fonction évaluée à l'ouverture de la fenêtre), sinon génériques */
+const matFmt = (m,c) => { const f=c.f!==undefined?c.f:c.k==='actif'?'Oui ou Non.':'Texte.'; return typeof f==='function'?f():f; };
+const matEx  = (m,c) => { const e=c.e!==undefined?c.e:(m.ex&&m.ex[0]&&m.ex[0][c.k]); return e==null?'':e; };
 
+/* ── Matrice = définition unique des colonnes d'un fichier d'import ──
+   matRegistre(clé, {module, lib, file, sheet, ligne, ex, notes, telecharger, fichier}, [{k, d, req, f, e}]) : déclarée par l'import qui la lit
+   (même clé : remplace la définition) ; telecharger() / fichier(f) : modèle et traitement réels de cet import, repris par la fenêtre de la matrice.
+   matUsage(clé, libellé) : écran ou bouton qui lit la matrice (mention « Utilisée par »).
+   matAppliquer(clé, colonnes, kOf) : colonnes de l'import dans l'ordre de la matrice (kOf = code ou en-tête par défaut de la colonne), colonnes exclues retirées, en-tête h de la matrice. */
+window.matRegistre = (key, o, cols) => { const old=matDef(key), m=Object.assign({key:key, ex:[], notes:[]}, o, {usage:(old&&old.usage)||[],
+    cols:cols.map((c,i)=>Object.assign(mc(c.k,c.d,c.req),{f:c.f, e:c.e, o:i}))});
+  if(old) X.matrices[X.matrices.indexOf(old)]=m; else X.matrices.push(m); return m; };
+window.matUsage = (key, lib) => { const m=matDef(key); if(m && m.usage.indexOf(lib)<0) m.usage.push(lib); };
+window.matAppliquer = (key, L, kOf) => { const m=matDef(key); if(!m) return L.map(c=>({c:c, h:null}));
+  return m.cols.filter(x=>x.on).map(x=>({c:L.find(c=>kOf(c)===x.k||kOf(c)===x.d), h:x.h, req:x.req})).filter(x=>x.c); };
+window.matOuvrir = key => { X.matSel=key; go('/parametrage/matrices'); };
 window.matCols   = k => { const m=matDef(k); return m?m.cols.filter(c=>c.on).map(c=>({k:c.k,h:c.h})):null; };
 window.matLabel  = (k,f) => { const m=matDef(k), c=m&&m.cols.find(x=>x.k===f); return c?c.h:undefined; };
 window.matActive = (k,f) => { const m=matDef(k), c=m&&m.cols.find(x=>x.k===f); return c?c.on:true; };
@@ -720,8 +690,8 @@ const matLoadSX = () => window.XLSX ? Promise.resolve(window.XLSX) : (matSxP = m
 const matSave = (name,blob) => { const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },500); };
 const matCsv = aoa => '\ufeff'+aoa.map(r=>r.map(c=>{ const s=String(c==null?'':c); return /[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; }).join(';')).join('\r\n');
 window.matTelecharger = k => { const m=matDef(k); if(!m) return toast('Matrice introuvable',String(k),'err');
-  /* Plan comptable et codes journaux : modèle complet (exemples + instructions) fourni par Comptabilité, avec les en-têtes paramétrés ici */
-  if((k==='pc'||k==='cj') && typeof window[k+'Matrice']==='function') return window[k+'Matrice']();
+  /* modèle de l'import qui lit la matrice (Comptabilité, Imports Excel, boutons Importer), avec l'ordre et les en-têtes paramétrés ici */
+  if(m.telecharger) return m.telecharger();
   const cols=m.cols.filter(c=>c.on); if(!cols.length) return toast('Matrice vide','Aucune colonne n\'est incluse dans « '+m.lib+' ».','err');
   const aoa=[cols.map(c=>c.h)].concat([cols.map(c=>m.ex[0]&&m.ex[0][c.k]!=null?m.ex[0][c.k]:matEx(m,c))]),
     notes=['MATRICE D\'IMPORT — '+m.lib.toUpperCase(),'• Une ligne par '+m.ligne+'. Ne modifiez pas la ligne d\'en-tête ; la ligne d\'exemple peut être remplacée ou supprimée.',
@@ -742,14 +712,15 @@ xscr('/parametrage/matrices','Matrice',['Paramétrage','Matrice'],'REFERENTIEL_G
     esc(c.d),
     '<input style="width:240px" maxlength="60" value="'+esc(c.h)+'" onchange="matHead(\''+m.key+'\','+i+',this.value)">'+(c.h!==c.d?' '+xb('Modifié','i'):''),
     '<label class="perm" style="margin:0"><input type="checkbox"'+(c.on?' checked':'')+(c.req?' disabled':'')+' onchange="matOn(\''+m.key+'\','+i+',this.checked)"> <span>'+(c.on?'Incluse':'Exclue')+'</span></label>']);
-  return xnote('Chaque matrice d\'importation est un modèle Excel à télécharger depuis les listes de consultation (bouton <b>Télécharger matrice d\'importation</b>). Ici, vous définissez <b>l\'ordre</b>, le <b>nom de l\'en-tête</b> de chaque colonne et sa <b>présence</b> dans le fichier. Les colonnes obligatoires ne peuvent pas être exclues.')
-   +'<div class="filters"><div class="f"><label>Matrice</label>'+xsel(X.matrices.map(matLabelOf),matLabelOf(m),'matSel(this.value)','340px')+'</div>'
+  return xnote('Chaque matrice d\'importation est le modèle Excel lu par les imports : <b>Paramétrage › Imports Excel</b> et boutons <b>Importer</b> des listes et des documents. Ici, vous définissez <b>l\'ordre</b>, le <b>nom de l\'en-tête</b> de chaque colonne et sa <b>présence</b> dans le fichier ; le modèle téléchargé et la lecture du fichier suivent immédiatement. Les colonnes obligatoires ne peuvent pas être exclues.')
+   +'<div class="filters"><div class="f"><label>Matrice</label>'+xsel(matListe().map(matLabelOf),matLabelOf(m),'matSel(this.value)','340px')+'</div>'
    +(nbMod?'<div class="f" style="justify-content:flex-end">'+xb(nbMod+' en-tête(s) modifié(s)','i')+'</div>':'')+'</div>'
+   +'<div class="mini" style="margin:-4px 0 12px"><b>Utilisée par :</b> '+(m.usage&&m.usage.length?m.usage.map(esc).join(' · '):'aucun import pour le moment (modèle à télécharger seulement)')+'</div>'
    +xgrid(xcard('En-têtes de colonnes · '+matLabelOf(m),
       xtable(['Ordre','Champ','En-tête par défaut','En-tête dans la matrice','Colonne'],lignes,'<span>'+act.length+' colonne(s) incluse(s) sur '+m.cols.length+'</span>'),'c12'))
    +xgrid(xcard('Aperçu de la ligne d\'en-tête du fichier','<div style="display:flex;flex-wrap:wrap;gap:6px;padding:4px 0">'
       +(act.length?act.map(c=>'<span style="border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-weight:600;font-size:12.5px">'+esc(c.h)+'</span>').join(''):'<span class="mini">Aucune colonne incluse</span>')+'</div>','c12'));
-},{sub:'Paramétrage · en-têtes des colonnes des matrices d\'importation (articles, achats, ventes, stock, tiers, paramétrages)',
+},{sub:'Paramétrage · colonnes, ordre et en-têtes des fichiers lus par les Imports Excel et les boutons Importer des listes et des documents',
    acts:()=>matBtn(X.matSel)+xbtn('Réinitialiser',"matReset()",'s')});
 window.matSel = lib => { const m=X.matrices.find(x=>matLabelOf(x)===lib); if(m){ X.matSel=m.key; render(); } };
 window.matHead = (key,i,v) => { const m=matDef(key), c=m.cols[i], h=String(v).trim();
@@ -792,7 +763,8 @@ window.matCsvListe = k => { const m=matDef(k); matSave(m.file+'-colonnes.csv',ne
   toast('Liste exportée',m.file+'-colonnes.csv','ok'); };
 /* Contrôle du fichier choisi : en-têtes reconnus, colonnes obligatoires présentes, lignes incomplètes, doublons sur la 1re colonne. */
 window.matFichier = k => { const m=matDef(k), inp=document.createElement('input'); inp.type='file'; inp.accept='.xlsx,.xls,.csv';
-  inp.onchange = () => { const f=inp.files[0]; if(!f) return; const res=document.getElementById('mat-res'); if(res) res.innerHTML='<div class="note note-i"><div>Lecture de « '+esc(f.name)+' »…</div></div>';
+  inp.onchange = () => { const f=inp.files[0]; if(!f) return; if(m.fichier){ closeModal(); return m.fichier(f); }   /* import réel de l'écran qui lit la matrice */
+    const res=document.getElementById('mat-res'); if(res) res.innerHTML='<div class="note note-i"><div>Lecture de « '+esc(f.name)+' »…</div></div>';
     const rd=new FileReader(); rd.onload=()=>matLoadSX().then(S=>{
       const wb=S.read(rd.result,{type:'array'}), aoa=S.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:'',raw:false}).filter(r=>r.some(c=>String(c).trim()!==''));
       const cols=m.cols.filter(c=>c.on), head=(aoa[0]||[]).map(matNorm), idx={}; cols.forEach(c=>{ const i=head.indexOf(matNorm(c.h)); if(i>=0) idx[c.k]=i; });
@@ -805,7 +777,7 @@ window.matFichier = k => { const m=matDef(k), inp=document.createElement('input'
         +(inc2.length?'<br>Lignes incomplètes ('+inc2.length+') :'+li(inc2):'')
         +(dbl.length?'<br>Doublons sur « '+esc(kc.h)+' » ('+dbl.length+') :'+li(dbl):'')
         +(inc.length?'<br>Colonne(s) non reconnue(s), ignorée(s) : '+esc(inc.join(', ')):'')
-        +(err?'':'<br>Contrôle réussi. L\'import des données n\'est pas encore branché dans la maquette.')+'</div></div>';
+        +(err?'':'<br>Contrôle réussi. L\'import des données de ce référentiel n\'est pas encore branché dans la maquette.')+'</div></div>';
     }).catch(e=>{ if(res) res.innerHTML='<div class="note note-w"><div>'+esc(e.message||'Fichier illisible')+'</div></div>'; });
     rd.readAsArrayBuffer(f); };
   inp.click(); };

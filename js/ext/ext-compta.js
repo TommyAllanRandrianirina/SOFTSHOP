@@ -226,7 +226,6 @@ const csvIn = txt => { txt=txt.replace(/^\ufeff/,''); const first=txt.split(/\r?
 /* ── Matrices (modèles à télécharger) ── */
 const MAT = {
   pc:{file:'matrice-plan-comptable', sheet:'Plan comptable',
-    head:['Code','Libellé','Racine','Actif','Solde AN','Sans analytique','Tiers','Immobilisations','Lettrage','Axe 1','Axe 2','Axe 3'],
     ex:[['6','Comptes de charges','6','Oui'],['62','Services extérieurs','','Oui'],['625','Déplacements, missions et réceptions','','Oui'],
         ['625100','Frais de déplacement','','Oui',0,'Non','Non','Non','Non','Oui','Non','Non'],
         ['411900','Clients – divers','','Oui',0,'Oui','Oui','Non','Oui','Non','Non','Non']],
@@ -240,7 +239,6 @@ const MAT = {
       '• « Sans analytique » = Oui ignore les axes.',
       '• Un code déjà existant est mis à jour (libellé, statut et, s\'il n\'est pas mouvementé, ses comportements).']},
   cj:{file:'matrice-codes-journaux', sheet:'Codes journaux',
-    head:['Code','Libellé','Type','Nature','Compte associé','Numérotation auto','Préfixe','Séparateur','Longueur','Suffixe','Dernier numéro','Exclure DRF','Statut'],
     ex:[['ACH2','Journal des achats – exemple','Opérations Diverses','Achat','','Oui','ACH','-',4,'',0,'Non','Actif'],
         ['BQ2','Banque – exemple','Trésorerie','Banque','512100','Oui','BQ','-',4,'',0,'Non','Actif'],
         ['OD2','Opérations diverses – exemple','Opérations Diverses','Opérations Diverses','','Non','','',4,'',0,'Oui','Actif']],
@@ -256,10 +254,13 @@ const MAT = {
 };
 W.pcMatrice = () => cmpMatrice('pc');
 W.cjMatrice = () => cmpMatrice('cj');
-const cmpMatrice = kind => { const m=MAT[kind], aoa=[m.head].concat(m.ex.map(r=>r.concat(Array(m.head.length-r.length).fill(''))));
+/* Colonnes du modèle dans l'ordre et avec les en-têtes de Paramétrage › Matrice (même clé : pc, cj) ; i = rang dans COLS et dans les exemples */
+const cmpCols = kind => { const L=COLS[kind].map((c,i)=>({k:c[0], h:c[1], i:i}));
+  return W.matAppliquer ? matAppliquer(kind, L, c=>c.k).map(x=>({k:x.c.k, h:x.h, i:x.c.i})) : L; };
+const cmpMatrice = kind => { const m=MAT[kind], C=cmpCols(kind), aoa=[C.map(c=>c.h)].concat(m.ex.map(r=>C.map(c=>r[c.i]==null?'':r[c.i])));
   loadSX().then(S=>{
     const wb=S.utils.book_new(), ws=S.utils.aoa_to_sheet(aoa);
-    ws['!cols']=m.head.map((h,i)=>({wch:Math.max(h.length+3,i===1?38:14)}));
+    ws['!cols']=C.map(c=>({wch:Math.max(c.h.length+3,c.k==='lib'?38:14)}));
     S.utils.book_append_sheet(wb,ws,m.sheet);
     const wi=S.utils.aoa_to_sheet(m.notes.map(x=>[x])); wi['!cols']=[{wch:120}];
     S.utils.book_append_sheet(wb,wi,'Instructions');
@@ -283,10 +284,10 @@ const readFile = f => new Promise((res,rej)=>{ const r=new FileReader(); r.onerr
       const nm=wb.SheetNames.find(n=>!/instruction/i.test(n)); if(!nm) throw new Error('Aucune feuille de données dans le classeur.');
       res(S.utils.sheet_to_json(wb.Sheets[nm],{header:1,raw:true,defval:''})); }).catch(rej);
     r.readAsArrayBuffer(f); } });
-const parseTable = (aoa,kind) => { const cols=COLS[kind]; let hi=-1, map={};
+const parseTable = (aoa,kind) => { const cols=COLS[kind], H=cmpCols(kind); let hi=-1, map={};   /* en-têtes de la matrice reconnus en premier */
   for(let i=0;i<Math.min(aoa.length,6)&&hi<0;i++){ const m={};
-    (aoa[i]||[]).forEach((h,j)=>{ const n=norm(h); if(!n) return;
-      const c=cols.find(c=>n===norm(c[1])||c[2].includes(n)||(/^a\d$/.test(c[0])&&n.startsWith(norm(c[1])))); if(c&&m[c[0]]==null) m[c[0]]=j; });
+    (aoa[i]||[]).forEach((h,j)=>{ const n=norm(h); if(!n) return; const x=H.find(x=>norm(x.h)===n);
+      const c=x ? cols[x.i] : cols.find(c=>n===norm(c[1])||c[2].includes(n)||(/^a\d$/.test(c[0])&&n.startsWith(norm(c[1])))); if(c&&m[c[0]]==null) m[c[0]]=j; });
     if(m.code!=null&&m.lib!=null){ hi=i; map=m; } }
   if(hi<0) throw new Error('En-tête introuvable : les colonnes « Code » et « Libellé » sont obligatoires. Utilisez la matrice.');
   return aoa.slice(hi+1).map((a,i)=>{ const o={_l:hi+i+2}; Object.keys(map).forEach(k=>{ o[k]=a[map[k]]; }); return o; })

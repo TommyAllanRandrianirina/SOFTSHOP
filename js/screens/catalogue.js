@@ -103,29 +103,15 @@ function artImportListes(){
   };
 }
 
-/* Colonnes du modèle = champs de la fiche article (l = nom de colonne, ne pas modifier dans le fichier ; v = liste de valeurs) */
+/* Colonnes du modèle = matrice « Articles » de Paramétrage › Matrice, lue aussi par Paramétrage › Imports Excel (ext-imports.js, impColonnes) :
+   ordre, en-têtes et colonnes incluses de la matrice (l = nom de colonne, ne pas modifier dans le fichier ; v = liste de valeurs) */
+var ART_IMPORT_V = {cat:'cat', u:'unit', gam:'gamme', nature:'nature', mode:'mode', ptype:'ht', patype:'ht', suivi:'oui', actif:'oui', pub:'oui'};
 function artImportCols(){
   var L = artImportListes();
-  var liste = function(k){ return 'Une valeur parmi : '+L[k].join(' ; ')+'.'; };
-  return [
-    {l:'Référence',                  o:false, f:'Texte unique. Vide : une référence est attribuée à l\'import ; existante : la fiche est mise à jour.', e:'ART-00412', w:16},
-    {l:'Code-barres',                o:false, f:'EAN-13 : 13 chiffres. Unique : ni un autre article, ni un conditionnement ne peut l\'utiliser.', e:'3700123456789', w:18},
-    {l:'Désignation',                o:true,  f:'Texte.', e:'Riz Makalioka 25 kg', w:32},
-    {l:'Description',                o:false, f:'Texte libre, notes internes.', e:'', w:30},
-    {l:'Catégorie',                  o:true,  f:liste('cat'), e:L.cat[0]||'Épicerie', v:'cat', w:20},
-    {l:'Unité de vente',             o:true,  f:'Abréviation de Catalogue › Unités. '+liste('unit'), e:L.unit[0]||'kg', v:'unit', w:16},
-    {l:'Gamme',                      o:false, f:liste('gamme'), e:L.gamme[0]||'', v:'gamme', w:24},
-    {l:'Nature',                     o:true,  f:liste('nature'), e:'Produit simple', v:'nature', w:30},
-    {l:'Type prix de vente',         o:false, f:'HT ou TTC (HT par défaut).', e:'HT', v:'ht', w:18},
-    {l:'Prix de vente (Ar)',         o:false, f:'Nombre positif ou nul.', e:'118000', w:18},
-    {l:'Type prix d\'achat',         o:false, f:'HT ou TTC (HT par défaut).', e:'HT', v:'ht', w:18},
-    {l:'Prix d\'achat (Ar)',         o:false, f:'Nombre positif ou nul.', e:'96500', w:18},
-    {l:'Produit suivi en stock',     o:false, f:'Oui ou Non (Oui par défaut).', e:'Oui', v:'oui', w:22},
-    {l:'Mode de gestion du stock',   o:false, f:liste('mode'), e:'CMUP', v:'mode', w:26},
-    {l:'Seuil d\'alerte',            o:false, f:'Nombre entier positif ou nul.', e:'20', w:14},
-    {l:'Article actif',              o:false, f:'Oui ou Non (Oui par défaut).', e:'Oui', v:'oui', w:14},
-    {l:'Publier sur le portail client', o:false, f:'Oui ou Non (Non par défaut).', e:'Non', v:'oui', w:26}
-  ];
+  return impColonnes('articles').map(function(c){
+    var v = ART_IMPORT_V[c.k], liste = v && v!=='oui' && v!=='ht' && L[v].length ? ' Une valeur parmi : '+L[v].join(' ; ')+'.' : '';
+    return {l:c.l, o:c.o, f:c.f+liste, e:c.e, v:v, w:c.w};
+  });
 }
 
 /* ── Génération du modèle .xlsx (sans bibliothèque : classeur OOXML assemblé en archive ZIP non compressée) ── */
@@ -219,8 +205,7 @@ window.artImportFichier = function(inp){
   var f = inp.files && inp.files[0]; if(!f) return;
   if(!/\.(xlsx|xls|csv)$/i.test(f.name)){ toast('Erreur','Format non pris en charge : utilisez un fichier .xlsx ou .csv'); inp.value=''; return; }
   ART_IMPORT_MODAL.open = false;
-  render();
-  toast('Import des articles','Fichier « '+f.name+' » reçu : contrôle des colonnes et des doublons en cours…','ok');
+  impImporterFichier('articles', f);   /* import réel : Paramétrage › Imports Excel, étape Fichier (ext-imports.js) */
 };
 
 /* Fenêtre « Importer » : o = {pre: préfixe des id, titre, intro, note, cols, fermer, modele, fichier : appels onclick / onchange ;
