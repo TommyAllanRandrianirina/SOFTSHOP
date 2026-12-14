@@ -101,8 +101,11 @@ W.trOuvrir = n => { const t=X.tr.find(x=>x.n===n); if(t && !visible(t)) return t
 W.trFermer = () => { X.trEd=null; render(); };
 W.trNouveau = () => { if(!can('STOCK_GESTION')) return toast('Droit insuffisant','La création d\'un transfert demande le droit de saisie de stock','err');
   const L=depsSite(DB.site), de=(L.find(d=>d.type==='Réserve')||L[0]||DB.depots[0]).c, vers=((L.find(d=>d.c!==de))||DB.depots.find(d=>d.c!==de)).c;
-  const t={n:nouveauNo(), date:aujourdhui, de:de, vers:vers, st:0, wf:'prep', ref:'', motif:MOTIFS[0], notes:'', veh:'', h:[['Préparation',now(),user(),'']], obs:[], l:[], res:[]};
-  X.tr.unshift(t); X.trEd=t.n; render(); toast('Transfert créé', t.n+' · en préparation'); };
+  const t=X.trCreer({de:de, vers:vers}); X.trEd=t.n; render(); toast('Transfert créé', t.n+' · en préparation'); };
+/* Transfert en préparation enregistré (champs o : en-tête et lignes {r, q}) puis réservé ; repris par l'import Excel des documents (ext-imports.js) */
+X.trCreer = o => { const t=Object.assign({n:nouveauNo(), date:aujourdhui, de:'', vers:'', st:0, wf:'prep', ref:'', motif:MOTIFS[0], notes:'', veh:'', h:[['Préparation',now(),user(),'']], obs:[], l:[], res:[]}, o);
+  X.tr.unshift(t); appliquerEtat(t); return t; };
+X.trDispo = dispo;   /* disponible au dépôt d'origine : contrôle de l'import Excel */
 W.trSet = (k,v) => { const t=cur(); if(!t) return;
   const libre = ['ref','notes','veh'];               /* modifiables aussi après expédition */
   if(!modifiable(t) && !(t.st===1 && libre.includes(k))) return toast('Modification impossible','Le document n\'est plus modifiable à l\'étape « '+etat(t)[0]+' »','err');

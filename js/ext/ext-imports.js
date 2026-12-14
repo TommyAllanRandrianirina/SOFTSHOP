@@ -1,7 +1,8 @@
 /* ══════════════════════════════════════════════════════════════════
    IMPORTS EXCEL (Paramétrage › Système et données › Imports Excel) — remplace le stub de patrons.js
    Assistant en 4 étapes : 1 Type et modèle · 2 Fichier · 3 Contrôle · 4 Résultat ; onglet Historique.
-   Types : clients, fournisseurs, articles, tarifs, stock initial, plan comptable, catégories d'articles.
+   Types : clients, fournisseurs, articles, tarifs, stock initial, plan comptable, catégories d'articles,
+   documents d'achats, de stocks et de ventes (une ligne = une ligne d'article, regroupées par N° de pièce ; en-tête, corps, pied).
    Fichiers .xlsx (lu dans le navigateur : archive zip + DecompressionStream, 1re feuille) ou .csv (; , ou tabulation).
    Première ligne = en-têtes ; colonnes rapprochées automatiquement des champs (modifiable à l'étape 2).
    Contrôle ligne par ligne : obligatoires, nombres, e-mail, références (catégorie, unité, article, dépôt, gamme),
@@ -83,7 +84,143 @@ const PC_NIV = {1:1, 2:2, 3:3, 6:4};
 const pcRows = () => (X.pc=X.pc||{rows:[]}).rows;
 const ouiNon = v => { const t=norm(v); return t===''?undefined : ['oui','o','1','vrai','x'].includes(t) ? true : ['non','n','0','faux'].includes(t) ? false : null; };
 
-/* ── Types d'import : colonnes [clé, libellé, obligatoire, nature (txt|num|mail)], contrôle, existant, création, mise à jour ── */
+/* ── Documents d'achats, de stocks et de ventes : une ligne du fichier = une ligne d'article ; les lignes de même N° de pièce
+   forment une pièce (en-tête et pied répétés à l'identique). Colonnes [clé, libellé, obligatoire, nature, partie E (en-tête) /
+   C (corps) / P (pied)] ; mêmes contrôles que la saisie ; pièces créées en brouillon par les fonctions des écrans
+   (DV_API.brouillon et fixerClient, DA_API.brouillon, X.sd.creer, X.trCreer). dom : 'a' achats, 's' stocks, 'v' ventes. ── */
+const PARTS = {E:'En-tête', C:'Corps (une ligne par article)', P:'Pied'};
+const STK = {EN:'entrees', SOR:'sorties', TR:'transferts'};
+const ORIG = {EN:['DA','BC','BRC','FA'], SOR:['DV','BCV','BLV','FV']};   /* pièces rattachables à une entrée / sortie (Informations générales) */
+const txt = x => x==null ? '' : String(x);
+const siteDe = c => (DB.depots.find(x=>x.c===c)||{}).site || '';
+const SITES = () => [...new Set(DB.depots.map(d=>d.site))];
+const depOk = c => DB.depots.some(d=>d.c===c && d.actif!==false);
+const empOk = (dep, e) => !e || !W.LIEUX || !LIEUX.structure(dep) || LIEUX.empls(dep).some(x=>x.code===e);
+const colDe = v => ((X.col||[]).find(c=>norm(c.n)===norm(v))||{}).n;
+const parmi = (L, x) => x+' (attendu : '+L.slice(0,8).join(', ')+(L.length>8?'…':'')+')';
+const anaDe = s => String(s).split(/[;,/]/).map(x=>x.trim().split(' ')[0]).filter(Boolean);
+const iso = s => s.split('/').reverse().join('-');
+/* date JJ/MM/AAAA (aussi AAAA-MM-JJ et date Excel en nombre de jours) */
+const dateFr = v => { let s=String(v).trim(); if(/^\d{5}$/.test(s)) s=new Date(Date.UTC(1899,11,30)+(+s)*864e5).toISOString().slice(0,10);
+  const m=s.match(/^(\d{4})-(\d{2})-(\d{2})$/); if(m) s=m[3]+'/'+m[2]+'/'+m[1];
+  const p=s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/); if(!p) return null; const d=new Date(+p[3], p[2]-1, +p[1]);
+  return d.getFullYear()===+p[3] && d.getMonth()===p[2]-1 && d.getDate()===+p[1] ? p[1].padStart(2,'0')+'/'+p[2].padStart(2,'0')+'/'+p[3] : null; };
+const typesDe = dom => dom==='v' ? Object.keys(DV_API.TYPES) : dom==='a' ? Object.keys(DA_API.TYPES) : Object.keys(STK);
+const motifsDe = (dom, ty) => dom==='a' ? DA_API.MOTIFS : ty==='TR' ? (X.trMotifs||[]) : X.sd.K[STK[ty]].motifs;
+const motif = (dom, v) => motifsDe(dom, v.ty).find(m=>norm(m)===norm(v.motif));
+/* unité de vente (vide ou abrégé) ou conditionnement : de l'article en vente, du fournisseur de la pièce en achat */
+const condDe = (dom, v) => { if(!v.cond || norm(v.cond)===norm(DV_API.uniteArt(v.art))) return {id:''};
+  const L = dom==='v' ? DV_API.condsArt(v.art) : DA_API.condsAchat({tc:v.tiers}, v.art);
+  return L.find(c=>norm(c.lib)===norm(v.cond) || norm(c.id)===norm(v.cond)) || null; };
+const numDef = v => v.num && v.num.indexOf(v.ty+'-')===0 ? v.num : '';   /* N° au format du type : conservé ; sinon N° de regroupement */
+const existe = (dom, ty, n) => dom!=='s' ? DB.docs.concat(DB.achats).some(x=>x.n===n) : ty==='TR' ? X.tr.some(x=>x.n===n) : (X.sd.docs[STK[ty]]||[]).some(x=>x.n===n);
+function colsDoc(dom){ const V=dom==='v', S=dom==='s', E='E', C='C', P='P';
+  return [['num','N° de pièce',0,'maj',E],['ty','Type de pièce',1,'maj',E],['d','Date',1,'date',E]]
+    .concat(S?[]:[['tiers',V?'Code client':'Code fournisseur',V?1:0,'maj',E],['ref',V?'Référence client':'Référence fournisseur',0,'',E],
+        ['liv','Date de livraison',0,'date',E],['ec','Date d\'échéance',0,'date',E]],
+      [['site','Site',0,'',E],['dep',S?'Dépôt (origine d\'un transfert)':'Dépôt',S?1:0,'maj',E]], S?[['vers','Dépôt de destination (transfert)',0,'maj',E]]:[],
+      [['emp','Emplacement',0,'maj',E]], S?[['empv','Emplacement de destination (transfert)',0,'maj',E]]:[], [['ordre','N° d\'ordre',0,'',E]],
+      S?[['motif','Motif',0,'',E],['ref','Référence',0,'',E],['collab','Consommateur / responsable',0,'',E],['veh','Véhicule (transfert)',0,'',E]]
+       :[['dev','Devise',0,'maj',E],['cours','Cours de la devise',0,'num',E]].concat(V?[['gr','Grille tarifaire',0,'maj',E]]:[],
+         [['coll',V?'Vendeur':'Acheteur',0,'',E]], V?[]:[['motif','Motif de retour (bon de retour)',0,'',E]]),
+      [['cat','Catégorie comptable',0,'',E],['cg','Compte général',0,'',E],['ctx','Code taxe',0,'maj',E],['aux','Compte auxiliaire',0,'maj',E],
+       ['ana','Axes analytiques (codes séparés par /)',0,'',E],['orig','Pièce d\'origine',0,'maj',E],['notes','Notes',0,'',E],['art','Code article',1,'maj',C]],
+      S?[['lot','Lot',0,'maj',C]]:[], [['q','Quantité',1,'num',C]],
+      S?[['cu','Coût unitaire (entrée)',0,'num',C],['qref','Quantité commandée (entrée)',0,'num',C]]
+       :[['cond','Unité / conditionnement',0,'',C],['pu','P.U. HT',0,'num',C],['rem','Remise (%)',0,'num',C],['qref','Quantité de la pièce d\'origine',0,'num',C]],
+      [['lemp','Emplacement de la ligne',0,'maj',C]],
+      S?[['tq','Quantité totale de contrôle',0,'num',P]]
+       :[['remG','Remise globale (%)',0,'num',P],['mode','Mode de règlement',0,'',P],['tht','Total HT de contrôle',0,'num',P],['tttc','Total TTC de contrôle',0,'num',P]]); }
+/* Contrôle d'une ligne : en-tête et corps, mêmes règles que la saisie (tiers, dépôt du site, emplacement, devise, comptes, article, quantité, prix, remise) */
+const chkDoc = dom => v => { const TY=typesDe(dom), S=dom==='s', tr=v.ty==='TR', dep=v.dep||(dom==='v'?'DEP-VENTE':'DEP-ACHAT');
+  if(TY.indexOf(v.ty)<0) return 'Type de pièce inconnu : '+parmi(TY, v.ty);
+  if(dom==='v' && !CLIENTS().some(c=>c.c===v.tiers)) return 'Client inconnu : '+v.tiers;
+  if(dom==='a'){ if(v.tiers && !DA_API.FRNS().some(f=>f.c===v.tiers)) return 'Fournisseur inconnu : '+v.tiers;
+    if(!v.tiers && v.ty!=='DA') return 'Code fournisseur obligatoire (facultatif sur une demande d\'achat)'; }
+  if(S && iso(v.d)>iso(aujourdhui)) return 'Date future : non autorisée sur un document de stock';
+  if(v.liv && iso(v.liv)<iso(v.d)) return 'Date de livraison antérieure à la date de la pièce';
+  if(v.ec && iso(v.ec)<iso(v.d)) return 'Date d\'échéance antérieure à la date de la pièce';
+  if(v.site && SITES().indexOf(v.site)<0) return 'Site inconnu : '+parmi(SITES(), v.site);
+  if(v.dep){ if(!depOk(v.dep)) return 'Dépôt inconnu ou inactif : '+v.dep; if(v.site && siteDe(v.dep)!==v.site) return 'Le dépôt '+v.dep+' n\'appartient pas au site '+v.site; }
+  if(tr){ if(!v.vers) return 'Dépôt de destination obligatoire pour un transfert'; if(!depOk(v.vers)) return 'Dépôt de destination inconnu ou inactif : '+v.vers;
+    if(v.vers===v.dep) return 'Dépôts d\'origine et de destination identiques'; if(!empOk(v.vers, v.empv)) return 'Emplacement inconnu dans le dépôt '+v.vers+' : '+v.empv; }
+  else if(S && (v.vers||v.empv||v.veh)) return 'Dépôt et emplacement de destination, véhicule : réservés aux transferts';
+  if(!empOk(dep, v.emp)) return 'Emplacement inconnu dans le dépôt '+dep+' : '+v.emp;
+  if(!empOk(dep, v.lemp)) return 'Emplacement de la ligne inconnu dans le dépôt '+dep+' : '+v.lemp;
+  if(v.dev){ const L=devisesSaisie().map(x=>x.code); if(L.indexOf(v.dev)<0) return 'Devise inconnue : '+parmi(L, v.dev); }
+  if(v.cours!=null){ if(!v.dev) return 'Cours renseigné sans devise'; if(!(v.cours>0)) return 'Cours de la devise : nombre supérieur à 0'; }
+  if(v.gr){ const L=(X.grillesDef||[]).map(g=>g.code); if(L.indexOf(v.gr)<0) return 'Grille tarifaire inconnue : '+parmi(L, v.gr); }
+  if(v.coll && !colDe(v.coll)) return (dom==='v'?'Vendeur':'Acheteur')+' inconnu : '+v.coll;
+  if(v.collab && !colDe(v.collab)) return 'Consommateur / responsable inconnu : '+v.collab;
+  if(v.motif){ if(dom==='a' && v.ty!=='BRF') return 'Motif de retour : réservé aux bons de retour'; if(!motif(dom, v)) return 'Motif inconnu : '+parmi(motifsDe(dom, v.ty), v.motif); }
+  if(v.cat){ const dm=dom==='v'?'Vente':dom==='a'?'Achat':'Stock';
+    if(!(typeof CAT_COMPTABLES!=='undefined'?CAT_COMPTABLES:[]).some(c=>c.lib===v.cat && c.domaine===dm && c.actif!==false)) return 'Catégorie comptable '+dm.toLowerCase()+' inconnue : '+v.cat; }
+  if(v.cg && !pcRows().some(r=>r.code===v.cg)) return 'Compte général absent du plan comptable : '+v.cg;
+  if(v.ctx && !(typeof CAT_TAXES!=='undefined'?CAT_TAXES:[]).some(x=>x.id===v.ctx && x.actif!==false)) return 'Code taxe inconnu : '+v.ctx;
+  if(v.ana){ const vus=[]; for(const c of anaDe(v.ana)){ const s=(typeof SECTIONS_ANA!=='undefined'?SECTIONS_ANA:[]).find(x=>x.code===c && x.actif!==false);
+    if(!s) return 'Axe analytique inconnu : '+c; if(vus.indexOf(s.plan)>=0) return 'Axes analytiques : un seul axe par plan ('+s.plan+')'; vus.push(s.plan); } }
+  if(v.orig){ const o=DB.docs.concat(DB.achats).find(x=>x.n===v.orig); if(!o) return 'Pièce d\'origine introuvable : '+v.orig;
+    if(S ? !ORIG[v.ty] || ORIG[v.ty].indexOf(o.ty)<0 : (dom==='a')!==estAchat(o)) return 'Pièce d\'origine '+v.orig+' : '+(S ? ORIG[v.ty] ? ORIG[v.ty].join(', ')+' attendu' : 'non reprise sur un transfert' : 'pièce '+(dom==='a'?'d\'achat':'de vente')+' attendue'); }
+  const a=art(v.art); if(!a) return 'Article inconnu : '+v.art; if(S && a.q===null) return 'Article non stocké (service) : '+v.art;
+  if(!(v.q>0)) return 'Quantité : nombre supérieur à 0';
+  if(v.lot){ if(tr) return 'Lot : affecté à l\'expédition du transfert, non importé'; if(v.ty==='SOR' && !X.sd.lotsDe(v.dep, v.art).some(x=>x.lot===v.lot)) return 'Lot inconnu dans le dépôt '+v.dep+' : '+v.lot; }
+  if(S){ if(v.cu!=null && v.ty!=='EN') return 'Coût unitaire : réservé aux entrées'; if(v.cu<0) return 'Coût unitaire : nombre positif ou nul';
+    if(v.qref!=null && v.ty!=='EN') return 'Quantité commandée : réservée aux entrées'; }
+  else { if(!condDe(dom, v)) return 'Unité / conditionnement inconnu pour '+v.art+' : '+v.cond;
+    if(v.pu!=null && (v.pu<0 || (!(v.pu>0) && v.ty!=='DA'))) return 'P.U. HT : nombre supérieur à 0';
+    for(const [k,lb] of [['rem','Remise'],['remG','Remise globale']]) if(v[k]!=null && (v[k]<0 || v[k]>=100)) return lb+' : entre 0 et 100 %';
+    if(v.mode && !MODES.some(m=>norm(m)===norm(v.mode))) return 'Mode de règlement inconnu : '+parmi(MODES, v.mode); }
+  if(v.qref!=null && v.qref<0) return 'Quantité de référence : nombre positif ou nul';
+  return ''; };
+/* Contrôle de la pièce : N° définitif libre, stock disponible au dépôt (sortie, transfert) */
+const chkPiece = dom => G => { const v0=G[0];
+  if(numDef(v0) && existe(dom, v0.ty, v0.num)) return 'N° de pièce déjà utilisé : '+v0.num;
+  if(v0.ty==='SOR' || v0.ty==='TR'){ const ag={}; G.forEach(v=>{ const k=v.art+'|'+(v.lot||''); ag[k]=(ag[k]||0)+v.q; });
+    for(const k of Object.keys(ag)){ const [r,lot]=k.split('|'), q=v0.ty==='TR' ? X.trDispo({de:v0.dep, res:[]}, r) : X.sd.dispo({dep:v0.dep, res:[]}, {r:r, lot:lot});
+      if(ag[k]>q) return 'Stock insuffisant : '+r+(lot?' lot '+lot:'')+' · '+FQ(q)+' disponible(s) à '+v0.dep+' pour '+FQ(ag[k])+' demandé(s)'; } }
+  return ''; };
+/* Pièce construite (non enregistrée) : en-tête, lignes et pied, totaux calculés par les fonctions des écrans */
+const sansVide = o => { Object.keys(o).forEach(k=>{ if(o[k]==null || o[k]==='') delete o[k]; }); return o; };
+const comptes = (d, v) => { ['ordre','cg','ctx','aux','notes'].forEach(k=>{ if(v[k]) d[k]=v[k]; }); if(v.ana) d.ana=anaDe(v.ana); if(v.cat) d.catCpt=v.cat; return d; };
+const ligneEmp = (l, v) => { if(v.lemp){ l.emp=v.lemp; l.emps=[{c:v.lemp, q:l.q}]; } return l; };
+function construire(dom, G){ const v0=G[0], n=numDef(v0);
+  if(v0.ty==='TR') return comptes(sansVide({n:n, date:v0.d, de:v0.dep, vers:v0.vers, motif:v0.motif?motif(dom,v0):'', ref:v0.ref, notes:v0.notes, veh:v0.veh, empDe:v0.emp, empVers:v0.empv,
+    l:G.map(v=>({r:v.art, q:v.q, rc:null}))}), v0);
+  if(dom==='s') return comptes(sansVide({n:n, date:iso(v0.d), site:siteDe(v0.dep), dep:v0.dep, motif:v0.motif?motif(dom,v0):'', ref:v0.ref, collab:colDe(v0.collab), empDoc:v0.emp,
+    pieces:v0.orig ? {[DB.achats.concat(DB.docs).find(x=>x.n===v0.orig).ty]:v0.orig} : null,
+    lignes:G.map(v=>{ const l=ligneEmp({r:v.art, lot:v.lot||'', q:v.q, cu:v.cu!=null ? v.cu : art(v.art).cmup||0}, v); if(v.qref!=null){ l.qc=v.qref; l.qcM=true; } return l; })}), v0);
+  const A=dom==='v' ? DV_API : DA_API, d=A.brouillon(v0.ty); if(n) d.n=n;
+  d.d=v0.d; ['liv','ec','ref'].forEach(k=>{ if(v0[k]) d[k]=v0[k]; });
+  if(v0.dep){ d.dep=v0.dep; d.site=siteDe(v0.dep); } else if(v0.site) d.site=v0.site;
+  if(v0.emp) d.empDoc=v0.emp;
+  if(v0.dev){ d.dev=v0.dev; d.cours=v0.cours||DV_API.coursPropose(v0.dev, d.d); d.coursManuel=v0.cours!=null; }
+  if(dom==='v'){ DV_API.fixerClient(d, CLIENTS().find(c=>c.c===v0.tiers).n); if(v0.gr) d.gr=v0.gr; if(v0.coll) d.vendeur=colDe(v0.coll); }
+  else { if(v0.tiers){ d.tc=v0.tiers; d.t=DA_API.FRNS().find(f=>f.c===v0.tiers).n; } if(v0.coll) d.acheteur=colDe(v0.coll); if(v0.motif) d.motif=motif(dom, v0); }
+  comptes(d, v0); if(v0.orig){ d.source=v0.orig; d.origine='Importé · origine '+v0.orig; }
+  d.remG=v0.remG||0;
+  G.forEach(v=>{ const l=A.calcPrev(d, {r:v.art, c:condDe(dom, v).id, q:v.q, pu:v.pu, rem:v.rem}).l; if(v.qref!=null) l.qref=v.qref; d.lignes.push(ligneEmp(l, v)); });
+  if(dom==='v') DV_API.recalc(d); else DA_API.calc(d);
+  if(v0.mode) d.ech=[{d:d.ec||d.d, m:d.ttcD!=null ? d.ttcD : d.ttc, mode:MODES.find(m=>norm(m)===norm(v0.mode)), pay:0}];
+  return d; }
+/* Totaux de contrôle du pied : un écart est signalé (la pièce garde les montants calculés) */
+const ecart = dom => G => { const v0=G[0], m=[];
+  if(dom==='s'){ const q=G.reduce((s,v)=>s+v.q,0); return v0.tq!=null && Math.abs(q-v0.tq)>1e-9 ? 'Écart de contrôle : quantité totale '+FQ(q)+' calculée pour '+FQ(v0.tq)+' dans le fichier' : ''; }
+  if(v0.tht==null && v0.tttc==null) return '';
+  const d=construire(dom, G), ht=Math.abs(d.htD!=null?d.htD:d.ht), ttc=Math.abs(d.ttcD!=null?d.ttcD:d.ttc);
+  if(v0.tht!=null && Math.abs(ht-v0.tht)>=1) m.push('total HT '+F(ht)+' calculé pour '+F(v0.tht));
+  if(v0.tttc!=null && Math.abs(ttc-v0.tttc)>=1) m.push('total TTC '+F(ttc)+' calculé pour '+F(v0.tttc));
+  return m.length ? 'Écart de contrôle : '+m.join(' · ')+' (montants calculés retenus)' : ''; };
+/* Création : vente et achat en brouillon ; entrée / sortie en brouillon (réservée), quantité commandée reproposée du BC ; transfert en préparation */
+const creerDoc = dom => G => { const v0=G[0], d=construire(dom, G);
+  if(dom==='v'){ DB.docs.unshift(d); return d; } if(dom==='a'){ DB.achats.unshift(d); return d; }
+  if(v0.ty==='TR') return X.trCreer(d);
+  const k=STK[v0.ty], s=X.sd.creer(k, d); if(s.pieces && W.sdMajQc) sdMajQc(k, s); return s; };
+const rep = (h, L) => L.map(l=>Object.assign({}, h, l));   /* exemples : en-tête et pied répétés sur chaque ligne de la pièce */
+function docT(dom, lb, route, ex){ return {lb:lb, route:route, key:'num', doc:dom, nm:3, cols:colsDoc(dom), ex:ex,
+  vue:['ty','d', dom==='s'?'dep':'tiers', 'art', 'q', dom==='s'?'cu':'pu'],
+  chk:chkDoc(dom), chkP:chkPiece(dom), ecart:ecart(dom), cree:creerDoc(dom)}; }
+
+/* ── Types d'import : colonnes [clé, libellé, obligatoire, nature (txt|num|mail|date|maj)], contrôle, existant, création, mise à jour ── */
 const T = {
   /* Clients et fournisseurs : mêmes règles que « Ajouter un tiers » (ext-tiers.js, txSave) */
   clients:tiersT('C','Clients','/tiers/clients',[
@@ -154,7 +291,23 @@ const T = {
     find:v=>CATS().find(c=>c.id===v.id),
     cree:v=>CATS().push({id:v.id,lib:v.lib,gamme:gamId(v.gam),desc:'',actif:true,arts:0}),
     maj:(o,v)=>{ o.lib=v.lib; if(v.gam){ o.gamme=gamId(v.gam); if(W.catgSyncGamme) catgSyncGamme(o.lib); } },
-    ex:[['CAT-010','Cosmétique','Hygiène & beauté'],['CAT-011','Conserves','Riz et céréales'],['CAT-012','Jouets','Jeux']]}
+    ex:[['CAT-010','Cosmétique','Hygiène & beauté'],['CAT-011','Conserves','Riz et céréales'],['CAT-012','Jouets','Jeux']]},
+  /* Documents : une ligne par article, regroupées par N° de pièce ; exemples = 2 pièces (dont une sur 2 lignes) puis des pièces en erreur */
+  docsAchats:docT('a','Documents d\'achats','/achats/documents',
+    rep({num:'1',ty:'BC',d:aujourdhui,tiers:'FRN-000001',ref:'PRO-7781',liv:'21/08/2026',dep:'DEP-RESERVE',coll:'Jean Rakoto',cat:'Achat local',mode:'Chèque'},
+      [{art:'ART-00412',q:'12',pu:'98 000'},{art:'ART-00920',q:'6',pu:'18 500',rem:'5'}])
+    .concat([{num:'2',ty:'DA',d:aujourdhui,dep:'DEP-RESERVE',notes:'Réassort rentrée',art:'ART-01780',q:'30'},
+      {num:'3',ty:'FA',d:aujourdhui,dep:'DEP-RESERVE',art:'ART-00300',q:'4',pu:'0'}])),
+  docsStocks:docT('s','Documents de stocks','/stocks/entrees',
+    rep({num:'1',ty:'EN',d:aujourdhui,dep:'DEP-VENTE',motif:'Retour de production',ref:'OF-2026-014',collab:'Lova Andry',tq:'36'},
+      [{art:'ART-00920',q:'12',cu:'14 800'},{art:'ART-01780',q:'24',cu:'3 600'}])
+    .concat([{num:'2',ty:'TR',d:aujourdhui,dep:'DEP-RESERVE',vers:'DEP-IVATO',motif:'Réapprovisionnement du magasin',veh:'1234 TBA',art:'ART-00412',q:'5'},
+      {num:'3',ty:'SOR',d:aujourdhui,dep:'DEP-VENTE',motif:'Casse',collab:'Lova Andry',art:'ART-00551',q:'3'}])),
+  docsVentes:docT('v','Documents de ventes','/ventes/documents',
+    rep({num:'1',ty:'FV',d:aujourdhui,tiers:'CLI-000142',ref:'BC client 2208',ec:'13/09/2026',dep:'DEP-VENTE',coll:'Tiana Randria',remG:'5',mode:'Virement bancaire'},
+      [{art:'ART-00412',q:'24',cond:'Boîte de 12'},{art:'ART-00920',q:'10',rem:'2'}])
+    .concat([{num:'2',ty:'BCV',d:aujourdhui,tiers:'CLI-000087',dep:'DEP-VENTE',art:'ART-01230',q:'50',pu:'1 500',rem:'2',tht:'73 500'},
+      {num:'3',ty:'DV',d:aujourdhui,tiers:'CLI-000999',art:'ART-09999',q:'5'}]))
 };
 function stockInit(v){ const a=art(v.ref), sd=DB.stkDep[v.ref]=DB.stkDep[v.ref]||{}, x=sd[v.dep]=sd[v.dep]||{re:0,en:0,so:0,rs:0}, d=v.q-x.re;
   x.re=v.q; if(d) (X.mvt=X.mvt||[]).unshift([aujourdhui.slice(0,5)+' '+hm(),'Stock initial',I.num||'IMP',v.dep,v.ref,d,user()]);
@@ -206,32 +359,57 @@ W.impExemple = () => { const t=T[I.type]; charger('exemple-'+I.type+'.xlsx', 204
 const telecharger = (nom, lignes) => { const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['﻿'+lignes.map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
   a.download=nom; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); };
-W.impModele = () => { const t=T[I.type]; telecharger('modele-import-'+I.type+'.csv', [t.cols.map(c=>c[1]+(c[2]?' *':''))].concat(exLignes(t).slice(0,2)));
+W.impModele = () => { const t=T[I.type]; telecharger('modele-import-'+I.type+'.csv', [t.cols.map(c=>c[1]+(c[2]?' *':''))].concat(exLignes(t).slice(0,t.nm||2)));
   toast('Modèle téléchargé','modele-import-'+I.type+'.csv · s\'ouvre dans Excel','ok'); };
 
 /* ── Contrôle ligne par ligne ── */
 function controle(){ const t=T[I.type], F_=I.file, vus={}; if(!F_) return [];
   const jk=I.map[t.key.split('|')[0]], cles=new Set(jk==null?[]:F_.rows.map(r=>String(r[jk]==null?'':r[jk]).trim().toUpperCase()));   /* clés présentes dans le fichier */
-  return F_.rows.map((r,i)=>{ const v={}, err=[];
+  const L = F_.rows.map((r,i)=>{ const v={}, err=[];
     t.cols.forEach(([k,lb,req,nat])=>{ const j=I.map[k], raw=j==null?'':String(r[j]==null?'':r[j]).trim();
       if(!raw){ if(req) err.push(lb+' obligatoire'); v[k]=nat==='num'?null:''; return; }
       if(nat==='num'){ const n=nb(raw); if(n==null) err.push(lb+' : nombre attendu ('+raw+')'); v[k]=n; }
       else if(nat==='mail'){ if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(raw)) err.push(lb+' invalide ('+raw+')'); v[k]=raw; }
-      else v[k]=(k==='code'||k==='ref'||k==='dep'||k==='id') ? raw.toUpperCase() : raw; });
+      else if(nat==='date'){ v[k]=dateFr(raw); if(!v[k]) err.push(lb+' : date JJ/MM/AAAA attendue ('+raw+')'); }
+      else v[k]=(nat==='maj'||k==='code'||k==='ref'&&!t.doc||k==='dep'||k==='id') ? raw.toUpperCase() : raw; });
     if(!err.length){ const e=t.chk(v, cles); if(e) err.push(e); }
+    if(t.doc) return {n:i+2, v:v, raw:r, st:err.length?'err':'ok', msg:err.join(' · ')};
     const k=keyOf(t,v); if(!err.length){ if(vus[k]) err.push('Doublon dans le fichier (ligne '+vus[k]+')'); else vus[k]=i+2; }
     const ex=!err.length && t.find(v);
-    return {n:i+2, v:v, raw:r, st:err.length?'err':ex?(t.toujoursMaj||I.mode==='maj'?'maj':'ign'):'ok', msg:err.join(' · '), o:ex}; }); }
+    return {n:i+2, v:v, raw:r, st:err.length?'err':ex?(t.toujoursMaj||I.mode==='maj'?'maj':'ign'):'ok', msg:err.join(' · '), o:ex}; });
+  return t.doc ? pieces(t, L) : L; }
+/* Documents : lignes regroupées par N° de pièce (l.p ; vide = une pièce par ligne). En-tête et pied identiques sur les lignes
+   d'une pièce, contrôle de la pièce (N°, stock), une ligne en erreur refuse toute sa pièce ; écart des totaux de contrôle signalé (l.warn). */
+function pieces(t, L){ const G={}, ent=t.cols.filter(c=>c[4]!=='C'), err=(l,m)=>{ l.st='err'; l.msg=l.msg?l.msg+' · '+m:m; };
+  L.forEach(l=>{ l.p=l.v.num||'#'+l.n; (G[l.p]=G[l.p]||[]).push(l); });
+  Object.keys(G).forEach(p=>{ const P=G[p], v0=P[0].v;
+    P.slice(1).forEach(l=>{ const c=ent.find(c=>txt(l.v[c[0]])!==txt(v0[c[0]])); if(c) err(l, c[1]+' différent de la ligne '+P[0].n+' (même pièce)'); });
+    if(!P.some(l=>l.st==='err')){ const e=t.chkP(P.map(l=>l.v)); if(e) P.forEach(l=>err(l, e)); }
+    const E=P.find(l=>l.st==='err');
+    if(E) P.forEach(l=>{ if(l.st!=='err') err(l, 'Pièce refusée : ligne '+E.n+' en erreur'); });
+    else { const w=t.ecart(P.map(l=>l.v)); if(w) P.forEach(l=>{ l.msg=w; l.warn=1; }); } });
+  return L; }
+const nbP = (L, st) => new Set(L.filter(l=>l.st===st).map(l=>l.p)).size;   /* nombre de pièces d'un statut */
 
 W.impImporter = () => { if(!can('IMPORT_DONNEES')) return toast('Droit insuffisant','Import de données non autorisé','err');
   const t=T[I.type], L=controle(), E=L.filter(l=>l.st==='err');
   I.num='IMP-'+aujourdhui.slice(6,10)+'-'+String(I.seq++).padStart(4,'0');
   const res={num:I.num, n:L.length, cr:0, mj:0, ig:L.filter(l=>l.st==='ign').length, er:E.length, L:L, refuse:I.bloquer&&E.length>0};
-  if(!res.refuse) (t.ordre?L.slice().sort(t.ordre):L).forEach(l=>{ if(l.st==='ok'){ t.cree(l.v); res.cr++; } else if(l.st==='maj'){ t.maj(l.o,l.v); res.mj++; } });
+  if(!res.refuse && t.doc){ const G={}; L.forEach(l=>{ if(l.st==='ok') (G[l.p]=G[l.p]||[]).push(l.v); });   /* une pièce par N° : P = pièces créées (liens de l'étape 4) */
+    res.P=Object.keys(G).sort((a,b)=>!!numDef(G[b][0])-!!numDef(G[a][0])).map(p=>{   /* N° imposés d'abord : la numérotation automatique part après eux */ const d=t.cree(G[p]); return {n:d.n, ty:G[p][0].ty, lg:G[p].length}; });
+    res.cr=res.P.length; res.lg=L.filter(l=>l.st==='ok').length; }
+  else if(!res.refuse) (t.ordre?L.slice().sort(t.ordre):L).forEach(l=>{ if(l.st==='ok'){ t.cree(l.v); res.cr++; } else if(l.st==='maj'){ t.maj(l.o,l.v); res.mj++; } });
+  if(t.doc) res.pe=nbP(L,'err');
   res.st=res.refuse?'Refusé':E.length?'Terminé avec erreurs':'Terminé';
   I.h.unshift({d:aujourdhui+' '+hm(), u:user(), type:t.lb, fic:I.file.nom, n:res.n, cr:res.cr, mj:res.mj, ig:res.ig, er:res.er, st:res.st, num:res.num});
   I.res=res; I.step=4; I.max=4; render();
-  toast(res.refuse?'Import refusé':'Import terminé', res.refuse?E.length+' ligne(s) en erreur : aucune donnée importée':res.cr+' créée(s) · '+res.mj+' mise(s) à jour · '+res.ig+' ignorée(s) · '+res.er+' erreur(s)', res.refuse?'err':E.length?'warn':'ok'); };
+  toast(res.refuse?'Import refusé':'Import terminé', res.refuse?E.length+' ligne(s) en erreur : aucune donnée importée'
+    :t.doc?res.cr+' pièce(s) créée(s) en brouillon · '+res.lg+' ligne(s) · '+res.pe+' pièce(s) refusée(s)'
+    :res.cr+' créée(s) · '+res.mj+' mise(s) à jour · '+res.ig+' ignorée(s) · '+res.er+' erreur(s)', res.refuse?'err':E.length?'warn':'ok'); };
+/* Pièce créée : écran de la pièce (vente, achat), document de stock ou transfert ouvert dans sa liste */
+W.impOuvrir = i => { const p=I.res && I.res.P && I.res.P[i], k=p && STK[p.ty]; if(!p) return;
+  if(!k) return go('/document/'+p.n);
+  go('/stocks/'+k); if(k==='transferts') trOuvrir(p.n); else sdOuvrir(k, p.n); };
 W.impRapport = () => { const r=I.res, t=T[I.type];
   telecharger('rapport-erreurs-'+r.num+'.csv', [['Ligne','Erreur'].concat(t.cols.map(c=>c[1]))]
     .concat(r.L.filter(l=>l.st==='err').map(l=>[l.n,l.msg].concat(t.cols.map(c=>I.map[c[0]]==null?'':l.raw[I.map[c[0]]]))))); };
@@ -258,17 +436,23 @@ W.impNouveau = () => { Object.assign(I,{tab:'new', step:1, max:1, file:null, map
   document.head.appendChild(s); })();
 const ST = {ok:['À créer','o'], maj:['Mise à jour','i'], ign:['Existe · ignorée','n'], err:['Erreur','d']};
 
+const chips = L => '<div class="imp-chips">'+L.map(c=>'<span class="imp-chip">'+esc(c[1])+(c[2]?' <i>*</i>':'')+'</span>').join('')+'</div>';
 function etape1(t){ const req=t.cols.filter(c=>c[2]).length;
   return '<div class="grid">'+xcard('Que souhaitez-vous importer ?',
       '<div class="f"><label>Type d\'import <span class="req">*</span></label>'+xsel(Object.keys(T).map(k=>[k,T[k].lb]),I.type,'impSet(\'type\',this.value)','260px')+'</div>'
-     +'<div class="f" style="margin-top:12px"><label>Si une ligne existe déjà (même '+esc(t.cols[0][1].toLowerCase())+')</label>'
-     +(t.toujoursMaj?'<input disabled value="Mettre à jour l\'article existant (un tarif porte toujours sur un article existant)">'
+     +'<div class="f" style="margin-top:12px"><label>'+(t.doc?'Pièces importées':'Si une ligne existe déjà (même '+esc(t.cols[0][1].toLowerCase())+')')+'</label>'
+     +(t.doc?'<input disabled value="'+(t.doc==='s'?'En brouillon (transferts en préparation)':'Créées en brouillon')+'">'
+       :t.toujoursMaj?'<input disabled value="Mettre à jour l\'article existant (un tarif porte toujours sur un article existant)">'
        :xsel([['ignore','Ignorer les lignes qui existent déjà'],['maj','Mettre à jour les lignes existantes']],I.mode,'impSet(\'mode\',this.value)','100%'))+'</div>'
      +'<div style="margin-top:12px">'+xchk(I.bloquer,'impSet(\'bloquer\',this.checked)','Bloquer tout l\'import si une ligne est en erreur')+'</div>','c6')
     +xcard('Modèle de fichier','<div class="mini">Colonnes attendues (<span style="color:var(--danger)">*</span> obligatoire) · '+t.cols.length+' colonnes dont '+req+' obligatoire(s)</div>'
-     +'<div class="imp-chips">'+t.cols.map(c=>'<span class="imp-chip">'+esc(c[1])+(c[2]?' <i>*</i>':'')+'</span>').join('')+'</div>'
+     +(t.doc ? Object.keys(PARTS).map(p=>'<div class="mini" style="margin-top:10px"><b>'+PARTS[p]+'</b></div>'+chips(t.cols.filter(c=>c[4]===p))).join('') : chips(t.cols))
      +xbtn('Télécharger le modèle','impModele()','s')
      +'<div class="mini" style="margin-top:12px">Champs obligatoires et contrôles identiques à ceux de la création manuelle (écran '+esc(t.lb)+').</div>'
+     +(t.doc?'<div class="mini" style="margin-top:4px">Une ligne du fichier = une ligne d\'article ; les lignes de même N° de pièce forment une pièce, avec l\'en-tête et le pied répétés à l\'identique. '
+       +'N° vide : une pièce par ligne ; N° au format du type (ex. '+esc(typesDe(t.doc)[0])+'-2026-000150) : conservé (pièce refusée s\'il est déjà utilisé) ; autre N° (1, 2…) : regroupement, numéro attribué à l\'import. '
+       +'Types de pièce : '+esc(typesDe(t.doc).join(', '))+(t.doc==='a'?' ; code fournisseur obligatoire sauf sur une demande d\'achat':t.doc==='s'?' (EN entrée, SOR sortie, TR transfert)':'')
+       +'. Prix vides : prix proposés comme en saisie ; totaux de contrôle : un écart est signalé.</div>':'')
      +'<div class="mini" style="margin-top:4px">Format .xlsx ou .csv · 5 Mo et '+F(MAXL)+' lignes maximum · première ligne = en-têtes de colonnes.</div>','c6')+'</div>'
     +'<div class="imp-ft"><span></span>'+xbtn('Suivant →','impSuivant()','p')+'</div>'; }
 
@@ -288,23 +472,30 @@ function etape2(t){ const F_=I.file;
     +'<div class="imp-ft">'+xbtn('← Précédent','impStep(1)','s')+xbtn('Suivant →','impSuivant()','p')+'</div>'; }
 
 function etape3(t){ const L=controle(), c=k=>L.filter(l=>l.st===k).length, E=c('err'), imp=c('ok')+c('maj'), bloq=I.bloquer&&E>0;
-  const V=I.filtre==='tout'?L:L.filter(l=>l.st===I.filtre);
-  return '<div class="grid">'+xkpi('Lignes lues',L.length,'',esc(I.file.nom))+xkpi('À créer',c('ok'),'','nouvelles fiches')
-      +xkpi('Existantes',c('maj')+c('ign'),'',c('maj')+' mise(s) à jour · '+c('ign')+' ignorée(s)')+xkpi('En erreur',E,'',E?'non importées':'aucune')
+  const V=I.filtre==='tout'?L:L.filter(l=>l.st===I.filtre), cols=t.vue?t.cols.filter(c=>t.vue.indexOf(c[0])>=0):t.cols;   /* documents : colonnes principales */
+  return '<div class="grid">'+xkpi('Lignes lues',L.length,'',esc(I.file.nom))
+      +(t.doc?xkpi('Pièces à créer',nbP(L,'ok'),'',c('ok')+' ligne(s) · en brouillon')+xkpi('Écarts de contrôle',new Set(L.filter(l=>l.warn).map(l=>l.p)).size,'','pièce(s) · totaux du pied')
+        +xkpi('Pièces refusées',nbP(L,'err'),'',E+' ligne(s) en erreur')
+      :xkpi('À créer',c('ok'),'','nouvelles fiches')+xkpi('Existantes',c('maj')+c('ign'),'',c('maj')+' mise(s) à jour · '+c('ign')+' ignorée(s)')+xkpi('En erreur',E,'',E?'non importées':'aucune'))
     +xcard('Contrôle des lignes',
-      '<div class="filters" style="margin-bottom:10px">'+xsel([['tout','Toutes les lignes'],['err','Erreurs'],['ok','À créer'],['maj','Mises à jour'],['ign','Ignorées']],I.filtre,'impSet(\'filtre\',this.value)','200px')+'</div>'
-      +(V.length?xtable(['>Ligne'].concat(t.cols.map(c=>c[1]),['Statut','Message']),V.slice(0,300).map(l=>[l.n].concat(t.cols.map(c=>{ const x=l.v[c[0]]; return x==null||x===''?'<span class="mini">—</span>':esc(c[3]==='num'?F(x):x); }),
-        [xb(ST[l.st][0],ST[l.st][1]),'<span class="mini"'+(l.st==='err'?' style="color:var(--danger)"':'')+'>'+esc(l.msg)+'</span>'])),
+      '<div class="filters" style="margin-bottom:10px">'+xsel([['tout','Toutes les lignes'],['err','Erreurs'],['ok','À créer']].concat(t.doc?[]:[['maj','Mises à jour'],['ign','Ignorées']]),I.filtre,'impSet(\'filtre\',this.value)','200px')+'</div>'
+      +(V.length?xtable(['>Ligne'].concat(t.doc?['Pièce']:[],cols.map(c=>c[1]),['Statut','Message']),V.slice(0,300).map(l=>[l.n].concat(t.doc?[l.p[0]==='#'?'<span class="mini">auto</span>':esc(l.p)]:[],
+        cols.map(c=>{ const x=l.v[c[0]]; return x==null||x===''?'<span class="mini">—</span>':esc(c[3]==='num'?F(x):x); }),
+        [xb(ST[l.st][0],ST[l.st][1]),'<span class="mini"'+(l.st==='err'?' style="color:var(--danger)"':l.warn?' style="color:var(--warn)"':'')+'>'+esc(l.msg)+'</span>'])),
         '<span>'+Math.min(V.length,300)+' ligne(s) affichée(s) sur '+V.length+'</span>'):'<div class="mini">Aucune ligne pour ce filtre.</div>'),'c12')+'</div>'
     +(bloq?xnote(E+' ligne(s) en erreur et l\'option « Bloquer tout l\'import si une ligne est en erreur » est cochée : corrigez le fichier ou décochez l\'option.','w')
-      :E?xnote('Les lignes en erreur ne seront pas importées. Le rapport d\'erreurs sera téléchargeable à la fin.','i'):'')
+      :E?xnote(t.doc?'Les pièces en erreur ne seront pas importées : une ligne en erreur refuse toute sa pièce. Le rapport d\'erreurs sera téléchargeable à la fin.'
+        :'Les lignes en erreur ne seront pas importées. Le rapport d\'erreurs sera téléchargeable à la fin.','i'):'')
     +'<div class="imp-ft">'+xbtn('← Précédent','impStep(2)','s')
-    +'<button class="b b-p"'+(bloq||!imp||!can('IMPORT_DONNEES')?' disabled':'')+' onclick="impImporter()">Importer '+imp+' ligne(s)</button></div>'; }
+    +'<button class="b b-p"'+(bloq||!imp||!can('IMPORT_DONNEES')?' disabled':'')+' onclick="impImporter()">Importer '+(t.doc?nbP(L,'ok')+' pièce(s)':imp+' ligne(s)')+'</button></div>'; }
 
 function etape4(t){ const r=I.res;
-  return '<div class="grid">'+xkpi('Créées',r.cr,'',esc(t.lb.toLowerCase()))+xkpi('Mises à jour',r.mj,'','fiches existantes')+xkpi('Ignorées',r.ig,'','déjà existantes')+xkpi('Erreurs',r.er,'','lignes non importées')+'</div>'
+  return '<div class="grid">'+(t.doc
+      ?xkpi('Pièces créées',r.cr,'','en brouillon')+xkpi('Lignes importées',r.lg||0,'','lignes d\'articles')+xkpi('Pièces refusées',r.pe,'','non importées')+xkpi('Erreurs',r.er,'','lignes non importées')
+      :xkpi('Créées',r.cr,'',esc(t.lb.toLowerCase()))+xkpi('Mises à jour',r.mj,'','fiches existantes')+xkpi('Ignorées',r.ig,'','déjà existantes')+xkpi('Erreurs',r.er,'','lignes non importées'))
+    +(r.P&&r.P.length?xcard('Pièces créées',xtable(['N° de pièce','Type de pièce','>Lignes',''],r.P.map((p,i)=>[esc(p.n),esc(p.ty),p.lg,xbtn('Ouvrir','impOuvrir('+i+')','s',1)])),'c12'):'')+'</div>'
     +xnote(r.refuse?'Import <b>'+r.num+'</b> refusé : des lignes sont en erreur et l\'option de blocage est active. Aucune donnée n\'a été importée.'
-      :'Import <b>'+r.num+'</b> '+(r.er?'terminé avec erreurs':'terminé')+' : '+r.cr+' création(s), '+r.mj+' mise(s) à jour. Inscrit dans l\'historique des imports.', r.refuse||r.er?'w':'i')
+      :'Import <b>'+r.num+'</b> '+(r.er?'terminé avec erreurs':'terminé')+' : '+(t.doc?r.cr+' pièce(s) créée(s) en brouillon ('+(r.lg||0)+' ligne(s))':r.cr+' création(s), '+r.mj+' mise(s) à jour')+'. Inscrit dans l\'historique des imports.', r.refuse||r.er?'w':'i')
     +'<div class="imp-ft"><span>'+(SCR[t.route]?xbtn('Voir : '+t.lb,"go('"+t.route+"')",'s')+' ':'')+(r.er?xbtn('Télécharger le rapport d\'erreurs','impRapport()','s'):'')+'</span>'+xbtn('Nouvel import','impNouveau()','p')+'</div>'; }
 
 xscr(R, 'Imports Excel', ['Paramétrage','Imports Excel'], 'IMPORT_DONNEES', ()=>{
@@ -316,5 +507,5 @@ xscr(R, 'Imports Excel', ['Paramétrage','Imports Excel'], 'IMPORT_DONNEES', ()=
   const steps='<div class="imp-st">'+lb.map((l,i)=>{ const n=i+1, dispo=n<=I.max&&!(n===4&&!I.res);
     return '<button class="b b-s'+(I.step===n?' on':dispo?' ok':'')+'"'+(dispo?'':' disabled')+' onclick="impStep('+n+')"><span class="imp-n">'+n+'</span>'+l+'</button>'; }).join('')+'</div>';
   return onglets+steps+(I.step===1?etape1(t):I.step===2?etape2(t):I.step===3?etape3(t):etape4(t));
-},{sub:'Import de données depuis Excel ou CSV : clients, fournisseurs, articles, tarifs, stock initial, plan comptable et catégories'});
+},{sub:'Import de données depuis Excel ou CSV : clients, fournisseurs, articles, tarifs, stock initial, plan comptable, catégories et documents d\'achats, de stocks et de ventes'});
 })();

@@ -376,11 +376,13 @@ const docN = n => DB.docs.find(x=>x.n===n);
 const prochainNo = ty => { const m = DB.docs.filter(x=>x.ty===ty && x.n).map(x=>+((String(x.n).match(/(\d+)$/)||[0,0])[1]));
   return ty+'-2026-'+String(Math.max(0,...m)+1).padStart(6,'0'); };
 
-/* ── « Nouveau » : pièce créée en brouillon, écran de saisie ouvert directement ── */
-W.nouveauDocVente = function(ty, client){
-  const n = prochainNo(ty);
-  DB.docs.unshift({n:n, ty:ty, tyl:TYPES[ty].l, sens:(ty==='FRV'||ty==='AV')?-1:1, d:AUJ, ec:'', t:'', tc:'', dep:'DEP-VENTE', ref:'', ht:0, tva:0, ttc:0, rr:0,
+/* ── « Nouveau » : pièce créée en brouillon, écran de saisie ouvert directement ──
+   brouillon : pièce vide du type (non enregistrée), reprise par l'import Excel des documents (ext-imports.js) */
+const brouillon = ty => ({n:prochainNo(ty), ty:ty, tyl:TYPES[ty].l, sens:(ty==='FRV'||ty==='AV')?-1:1, d:AUJ, ec:'', t:'', tc:'', dep:'DEP-VENTE', ref:'', ht:0, tva:0, ttc:0, rr:0,
     e:1, el:'Brouillon', rel:0, cr:'R. Andria', site:'Analakely', saisie:true, lignes:[]});
+W.nouveauDocVente = function(ty, client){
+  const d = brouillon(ty), n = d.n;
+  DB.docs.unshift(d);
   go('/document/'+n);
   if(client) docvClient(n, client);
   else toast(TYPES[ty].l+' en brouillon', n+' · choisissez le client puis ajoutez les lignes','ok');
@@ -605,11 +607,14 @@ function majTotaux(d, i){
   majContreValeur(d,'dv');
 }
 W.docvSet = (n,k,v) => { const d=docN(n); if(d) d[k]=v; };
-W.docvClient = (n,nom) => {
-  const d=docN(n); if(!d) return; const t=CLIENTS().find(c=>c.n===nom);
+/* Client de la pièce : grille tarifaire et catégorie comptable de sa fiche, prix recalculés (repris par l'import Excel) */
+const fixerClient = (d,nom) => { const t=CLIENTS().find(c=>c.n===nom);
   d.t = nom; d.tc = t ? t.c : '';
   d.gr = grDefaut(d); d.catCpt = cptDefaut(d);          /* valeurs par défaut : fiche du client */
-  reprix(d); recalc(d); render();
+  reprix(d); recalc(d); };
+W.docvClient = (n,nom) => {
+  const d=docN(n); if(!d) return;
+  fixerClient(d, nom); render();
   if(nom) toast(nom, 'Grille tarifaire : '+libGr(d.gr)+' · catégorie comptable : '+(d.catCpt||'non renseignée')+' (fiche client)','ok');
 };
 /* Prix des lignes non modifiées à la main : grille choisie dans la pièce, sinon tarif standard */
@@ -718,5 +723,5 @@ W.DV_API = {TYPES:TYPES, calcPrev:calcPrev, recalc:recalc, appliquerRegles:appli
   coursDe:coursDe, symb:symb, FM:FM, rndD:rndD, enDevise:enDevise, champsDevise:champsDevise, contreValeur:contreValeur,
   majContreValeur:majContreValeur, changerDevise:changerDevise, coursALaDate:coursALaDate, champDate:champDate, dateOk:dateOk, coursPropose:coursPropose, BASE:BASE,
   tableLignes:tableLignes, saisieLigne:saisieLigne, majLigneAff:majLigneAff, majPrevAr:majPrevAr, btnChamps:btnChamps, MD:MD, choixTypes:choixTypes,
-  voir:voir, ref2De:ref2De, consoSel:consoSel, consoSvc:consoSvc, consoLigne:consoLigne, RELIQ:RELIQ, QORIG:QORIG, QREF_K:QREF_K, QREF_LIB:QREF_LIB, qRefK:qRefK, qOrig:qOrig, qRef:qRef, qEcart:qEcart};
+  voir:voir, ref2De:ref2De, consoSel:consoSel, consoSvc:consoSvc, consoLigne:consoLigne, brouillon:brouillon, fixerClient:fixerClient, RELIQ:RELIQ, QORIG:QORIG, QREF_K:QREF_K, QREF_LIB:QREF_LIB, qRefK:qRefK, qOrig:qOrig, qRef:qRef, qEcart:qEcart};
 })();
