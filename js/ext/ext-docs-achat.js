@@ -105,11 +105,13 @@ const frnOblig = d => d.ty!=='DA';
 const puOblig = d => d.ty!=='DA';
 
 /* ── « Nouveau » : brouillon, écran de saisie ouvert directement ── */
+/* brouillon : pièce vide du type (non enregistrée), reprise par l'import Excel des documents (ext-imports.js) */
+const brouillon = ty => ({n:prochainNo(ty), ty:ty, tyl:TYPES[ty].l, sens:ty==='BRF'?-1:1, d:AUJ, ec:'', liv:'', t:'', tc:'', dep:'DEP-ACHAT', ref:'', catCpt:'', remG:0,
+    motif:ty==='BRF'?MOTIFS[0]:undefined, ht:0, tva:0, ttc:0, rr:0, e:1, el:'Brouillon', rel:0, cr:'R. Andria', site:'Analakely', saisie:true, lignes:[]});
 W.nouveauDocAchat = function(ty, frn){
   ty = TYPES[ty] ? ty : 'BC';
-  const n = prochainNo(ty);
-  DB.achats.unshift({n:n, ty:ty, tyl:TYPES[ty].l, sens:ty==='BRF'?-1:1, d:AUJ, ec:'', liv:'', t:'', tc:'', dep:'DEP-ACHAT', ref:'', catCpt:'', remG:0,
-    motif:ty==='BRF'?MOTIFS[0]:undefined, ht:0, tva:0, ttc:0, rr:0, e:1, el:'Brouillon', rel:0, cr:'R. Andria', site:'Analakely', saisie:true, lignes:[]});
+  const d = brouillon(ty), n = d.n;
+  DB.achats.unshift(d);
   go('/document/'+n);
   if(frn) achatFrn(n, frn);
   else toast(TYPES[ty].l+' en brouillon', n+(ty==='DA'?' · ajoutez les lignes (fournisseur facultatif)':' · choisissez le fournisseur puis ajoutez les lignes'),'ok');
@@ -425,5 +427,5 @@ W.achatValider = n => {
 };
 W.achatSuppr = n => { const i=DB.achats.findIndex(x=>x.n===n); if(i<0) return; const d=DB.achats.splice(i,1)[0];
   go(TYPES[d.ty] ? TYPES[d.ty].liste : '/achats/documents'); toast('Brouillon supprimé', d.n, 'ok'); };
-W.DA_API = {TYPES:TYPES, calc:calc, prochainNo:prochainNo, FRNS:FRNS, prixLigne:prixLigne};
+W.DA_API = {TYPES:TYPES, calc:calc, prochainNo:prochainNo, FRNS:FRNS, prixLigne:prixLigne, brouillon:brouillon, calcPrev:calcPrev, condsAchat:condsAchat, MOTIFS:MOTIFS};
 })();

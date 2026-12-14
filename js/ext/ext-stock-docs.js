@@ -67,7 +67,11 @@ W_.sdFiltre = (k,f,v) => { const F_=X.sd.f[k]; F_[f]=v; if(f==='site'&&F_.dep!==
 W_.sdNouveau = k => { const S_=sitesOk(), site=S_.indexOf(DB.site)>=0?DB.site:(S_[0]||''), L=depsSite(site);
   if(!L.length) return ko('Aucun dépôt','Aucun dépôt actif sur le site '+site+'.');
   const dep=L.some(x=>x.c===DB.depot)?DB.depot:L.some(x=>x.c==='DEP-VENTE')?'DEP-VENTE':L[0].c;
-  const d={n:numSuivant(k),date:AUJ,site:site,dep:dep,motif:K[k].motifs[0],ref:'',u:user(),st:ST.B,appr:false,notes:'',lignes:[],res:[]}; D(k).unshift(d); X.sd.sel[k]=d.n; render(); toast('Document créé',d.n+' · en brouillon'); };
+  const d=X.sd.creer(k,{site:site,dep:dep}); X.sd.sel[k]=d.n; render(); toast('Document créé',d.n+' · en brouillon'); };
+/* Brouillon enregistré (champs o : en-tête et lignes) puis réservé ; repris par l'import Excel des documents (ext-imports.js) */
+X.sd.creer = (k,o) => { const d=Object.assign({n:numSuivant(k),date:AUJ,site:'',dep:'',motif:K[k].motifs[0],ref:'',u:user(),st:ST.B,appr:false,notes:'',lignes:[],res:[]},o);
+  D(k).unshift(d); reserver(k,d); return d; };
+X.sd.lotsDe = lotsDe; X.sd.dispo = dispo;   /* lots du dépôt et disponible d'une ligne : contrôles de l'import Excel */
 /* Site et dépôt liés : changer de site reprend le premier dépôt du site si le dépôt choisi n'en fait pas partie */
 W_.sdEntete = (k,f,v) => { const d=cur(k); if(!d||d.st!==ST.B) return;
   if(f==='site'){ if(siteDe(d.dep)===v) { d.site=v; return render(); } const L=depsSite(v); if(!L.length) return ko('Aucun dépôt','Aucun dépôt actif sur le site '+v+'.'); d.site=v; f='dep'; v=L[0].c; }
