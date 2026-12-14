@@ -31,13 +31,26 @@ const GAMS = () => typeof CAT_GAMMES!=='undefined' ? CAT_GAMMES : [];
 const gamId = v => { if(!v) return ''; const g=GAMS().find(x=>x.id===v||norm(x.lib)===norm(v)); return g?g.id:''; };
 
 /* ── Tiers : règles du formulaire « Ajouter un tiers » (code, raison sociale, compte collectif, doublon TIE-06) ── */
-const MODES = ['Espèces','Virement bancaire','Chèque','Mobile Money','Carte bancaire (TPE)'];
+/* modes de règlement et grilles : ceux de la fiche tiers (X.txRef, ext-tiers.js) */
+const MODES = () => X.txRef ? X.txRef.modes : ['Espèces','Virement bancaire','Chèque','Mobile Money','Carte bancaire (TPE)'];
+const GRILLES = () => X.txRef ? X.txRef.grilles() : [];
 const collectifsDe = t => ((X.pc&&X.pc.rows)||[]).filter(r=>r.niv===4&&r.actif&&r.code.startsWith(t==='C'?'411':'401')).map(r=>r.code);
 function tiersT(t, lb, route, ex){ const autre=t==='C'?'fournisseur':'client';
   return {lb:lb, route:route, key:'code', ex:ex,
-    cols:[['code','Code',1],['nom','Raison sociale',1],['coll','Compte collectif',1],['forme','Forme juridique'],['commercial','Nom commercial'],['adresse','Adresse'],['region','Région'],['pays','Pays'],
-          ['tel','Téléphone'],['email','E-mail',0,'mail'],['nif','NIF'],['stat','STAT'],['rcs','RCS'],['remise','Remise permanente (%)',0,'num'],['delai','Délai de règlement (jours)',0,'num']]
-          .concat(t==='C'?[['credit','Plafond de crédit',0,'num']]:[],[['mode','Mode de règlement']]),
+    /* format de chaque colonne (matrice, fenêtre « Importer » des listes) ; sinon déduit de la nature de la colonne */
+    fmt:{code:'20 caractères maximum : lettres, chiffres, point, tiret ou barre oblique. Code existant : la fiche est mise à jour.', nom:'200 caractères maximum.',
+      forme:'Ex. SARL, SA, entreprise individuelle.', adresse:'255 caractères maximum.', tel:'30 caractères maximum. Un téléphone déjà utilisé par un autre tiers est signalé comme doublon.',
+      tel2:'30 caractères maximum.', nif:'Un NIF déjà utilisé par un autre tiers est signalé comme doublon.', cnom:'Nom complet du contact principal.', grille:'Vide : prix de base.',
+      cat:'Catégorie de vente.', remise:'Nombre entre 0 et 100.', delai:'Nombre entier entre 0 et 3650.', credit:'Nombre positif ou nul.', coll:'Compte '+(t==='C'?'411':'401')+' du plan comptable.',
+      codeBanque:'20 caractères maximum.', agence:'20 caractères maximum.', numCompte:'40 caractères maximum.', cle:'3 caractères maximum.', swift:'11 caractères maximum.',
+      lang:'FR, MG ou EN (FR par défaut).', actif:'Oui ou Non (Oui par défaut).', commentaire:'1000 caractères maximum.'},
+    cols:[['code','Code',1],['nom','Raison sociale',1],['forme','Forme juridique'],['commercial','Nom commercial'],['adresse','Adresse'],['region','Région'],['pays','Pays'],
+          ['tel','Téléphone'],['tel2','Téléphone 2'],['email','E-mail',0,'mail'],['web','Site web'],['nif','NIF'],['stat','STAT'],['rcs','RCS'],
+          ['cnom','Contact principal – nom'],['cfct','Contact principal – fonction'],['ctel','Contact principal – téléphone'],['cmail','Contact principal – e-mail',0,'mail']]
+          .concat(t==='C'?[['grille','Grille tarifaire'],['cat','Catégorie comptable']]:[],
+          [['remise','Remise permanente (%)',0,'num'],['delai','Délai de règlement (jours)',0,'num'],['credit','Plafond de crédit',0,'num'],['mode','Mode de règlement habituel'],['coll','Compte collectif',1],
+           ['banque','Banque'],['codeBanque','Code banque'],['agence','Code agence'],['numCompte','Numéro de compte'],['cle','Clé'],['swift','SWIFT'],['lang','Langue des documents',0,'maj'],
+           ['actif','Tiers actif'],['commentaire','Commentaire']]),
     chk:v=>{ if(v.code.length>20) return 'Code : 20 caractères maximum';
       if(!/^[A-Z0-9./-]+$/.test(v.code)) return 'Code : lettres, chiffres, point, tiret ou barre oblique uniquement';
       if(v.nom.length>200) return 'Raison sociale : 200 caractères maximum';
@@ -45,7 +58,11 @@ function tiersT(t, lb, route, ex){ const autre=t==='C'?'fournisseur':'client';
       if(v.remise!=null && (v.remise<0||v.remise>100)) return 'Remise permanente : entre 0 et 100 %';
       if(v.delai!=null && (v.delai<0||v.delai>3650||v.delai%1)) return 'Délai de règlement : nombre entier de 0 à 3650 jours';
       if(v.credit!=null && v.credit<0) return 'Plafond de crédit : nombre positif ou nul';
-      if(v.mode && !MODES.some(m=>norm(m)===norm(v.mode))) return 'Mode de règlement inconnu : '+v.mode+' ('+MODES.join(', ')+')';
+      if(v.mode && !MODES().some(m=>norm(m)===norm(v.mode))) return 'Mode de règlement inconnu : '+v.mode+' ('+MODES().join(', ')+')';
+      if(v.grille && !GRILLES().some(g=>norm(g)===norm(v.grille))) return 'Grille tarifaire inconnue : '+v.grille;
+      if(v.cat && !(typeof CAT_COMPTABLES!=='undefined'?CAT_COMPTABLES:[]).some(c=>c.lib===v.cat && c.domaine==='Vente' && c.actif!==false)) return 'Catégorie comptable de vente inconnue : '+v.cat;
+      if(v.lang && ['FR','MG','EN'].indexOf(v.lang)<0) return 'Langue des documents : FR, MG ou EN';
+      if(v.actif && ouiNon(v.actif)==null) return 'Tiers actif : Oui ou Non';
       const o=DB.tiers.find(x=>x.c===v.code); if(o && o.t!==t) return 'Code déjà utilisé par un '+autre;
       const d=DB.tiers.find(x=>x.c!==v.code && (norm(x.n)===norm(v.nom) || (v.nif && ((X.tx||{})[x.c]||{}).nif===v.nif) || (v.tel && x.tel && x.tel.replace(/\s/g,'')===v.tel.replace(/\s/g,''))));
       return d ? 'Doublon possible : '+d.c+' · '+d.n+' porte déjà le même nom, NIF ou téléphone' : ''; },
@@ -57,11 +74,15 @@ function tiersFiche(o,v,nouveau){ const lien=!!(X.cmp&&X.cmp.lien), TX=X.tx=X.tx
   const e=TX[o.c]=TX[o.c]||{type:o.t==='C'?'Client':'Fournisseur',coll:'',adresse:'',region:'',pays:'Madagascar',nif:'',stat:'',rcs:'',banque:'',codeBanque:'',agence:'',numCompte:'',cle:'',swift:'',
     adrBanque:'',paysBanque:'',modalite:'',site:'',actif:true,forme:'',commercial:'',tel2:'',email:'',web:'',grille:'',catCpt:'',remise:0,delai:0,credit:0,mode:'',contacts:[],
     src:lien?'SoftCompta':'Shop',sync:lien?'ok':'attente',used:false,cre:user()};
-  ['coll','forme','commercial','adresse','region','pays','email','nif','stat','rcs'].forEach(k=>{ if(v[k]) e[k]=v[k]; });
+  ['coll','forme','commercial','adresse','region','pays','email','nif','stat','rcs','tel2','web','banque','codeBanque','agence','numCompte','cle','swift','commentaire'].forEach(k=>{ if(v[k]) e[k]=v[k]; });
+  if(v.grille) e.grille=GRILLES().find(g=>norm(g)===norm(v.grille)); if(v.cat) e.catCpt=v.cat; if(v.actif) e.actif=ouiNon(v.actif);
+  if(v.lang) (X.langCl=X.langCl||{})[o.c]=v.lang;
+  if(v.cnom){ const c={nom:v.cnom, fonction:v.cfct, tel:v.ctel, email:v.cmail, principal:true}; e.contacts=[c].concat((e.contacts||[]).filter(x=>!x.principal)); }
   if(v.remise!=null) e.remise=v.remise;
   if(v.delai!=null){ e.delai=v.delai; e.modalite=v.delai?v.delai+' jours':'Comptant'; }
-  if(v.mode) e.mode=MODES.find(m=>norm(m)===norm(v.mode));
-  if(o.t==='C'){ if(v.credit!=null){ e.credit=v.credit; o.pl=v.credit>0?v.credit:null; } if(!o.cat) o.cat='Détail'; }
+  if(v.mode) e.mode=MODES().find(m=>norm(m)===norm(v.mode));
+  if(v.credit!=null){ e.credit=v.credit; if(o.t==='C') o.pl=v.credit>0?v.credit:null; }
+  if(o.t==='C' && !o.cat) o.cat='Détail';
   if(!nouveau) e.maj=user(); }
 
 /* ── Articles : règles de la fiche article (nature, type de prix, code-barres unique) ── */
@@ -77,11 +98,18 @@ function articleFiche(a,v,nouveau){ const t=v.ptype.toUpperCase();
   const g=W.gammeDeCat ? gammeDeCat(v.cat) : null;
   const e=ART_EXT[a.r]=ART_EXT[a.r]||{cb:'',nature:'simple',gamme:'',compteAchat:'',compteVente:'',suivi:true,actif:true,modeStock:'cmup',seuil:0,logistique:[],fournisseurs:[],
     consigneRef:'',consigneValeur:null,consigneAuto:true,composition:[{art:'',qte:1}]};
-  e.nature=natureDe(v.nature); if(v.cb) e.cb=v.cb; if(g!==null) e.gamme=g; if(v.s!=null) e.seuil=v.s; }
+  e.nature=natureDe(v.nature); if(v.cb) e.cb=v.cb; if(v.gam) e.gamme=gamId(v.gam); else if(g!==null) e.gamme=g; if(v.s!=null) e.seuil=v.s;
+  if(v.pa!=null) a.pa=v.pa; if(v.patype) a.paType=v.patype.toUpperCase(); if(v.desc) e.desc=v.desc;
+  if(v.pub) (W.ART_PUB=W.ART_PUB||{})[a.r]=ouiNon(v.pub); if(v.suivi) e.suivi=ouiNon(v.suivi); if(v.actif) e.actif=ouiNon(v.actif); if(v.mode) e.modeStock=MODES_STK[norm(v.mode)]; }
+const MODES_STK = {cmup:'cmup', fifo:'fifo', lifo:'lifo', lotnumerodeserie:'lot', lot:'lot', manuel:'manuel'};   /* modes de la fiche article */
 
 /* ── Plan comptable (X.pc.rows) : niveaux = longueur du code ── */
 const PC_NIV = {1:1, 2:2, 3:3, 6:4};
 const pcRows = () => (X.pc=X.pc||{rows:[]}).rows;
+const PC_ON = ['actif','sa','tiers','imm','let_','a0','a1','a2'];   /* colonnes Oui / Non */
+/* attributs d'un compte détaillé (mêmes règles que l'import de Comptabilité : sans analytique = aucun axe) */
+const pcAttr = (v, niv) => { if(niv!==4) return {an:0,tiers:false,imm:false,let_:false,sa:false,ax:[]}; const sa=!!ouiNon(v.sa);
+  return {an:v.an||0, tiers:!!ouiNon(v.tiers), imm:!!ouiNon(v.imm), let_:!!ouiNon(v.let_), sa:sa, ax:sa?[]:[0,1,2].filter(i=>ouiNon(v['a'+i]))}; };
 const ouiNon = v => { const t=norm(v); return t===''?undefined : ['oui','o','1','vrai','x'].includes(t) ? true : ['non','n','0','faux'].includes(t) ? false : null; };
 
 /* ── Documents d'achats, de stocks et de ventes : une ligne du fichier = une ligne d'article ; les lignes de même N° de pièce
@@ -169,7 +197,7 @@ const chkDoc = dom => v => { const TY=typesDe(dom), S=dom==='s', tr=v.ty==='TR',
   else { if(!condDe(dom, v)) return 'Unité / conditionnement inconnu pour '+v.art+' : '+v.cond;
     if(v.pu!=null && (v.pu<0 || (!(v.pu>0) && v.ty!=='DA'))) return 'P.U. HT : nombre supérieur à 0';
     for(const [k,lb] of [['rem','Remise'],['remG','Remise globale']]) if(v[k]!=null && (v[k]<0 || v[k]>=100)) return lb+' : entre 0 et 100 %';
-    if(v.mode && !MODES.some(m=>norm(m)===norm(v.mode))) return 'Mode de règlement inconnu : '+parmi(MODES, v.mode); }
+    if(v.mode && !MODES().some(m=>norm(m)===norm(v.mode))) return 'Mode de règlement inconnu : '+parmi(MODES(), v.mode); }
   if(v.qref!=null && v.qref<0) return 'Quantité de référence : nombre positif ou nul';
   return ''; };
 /* Contrôle de la pièce : N° définitif libre, stock disponible au dépôt (sortie, transfert) */
@@ -200,7 +228,7 @@ function construire(dom, G){ const v0=G[0], n=numDef(v0);
   d.remG=v0.remG||0;
   G.forEach(v=>{ const l=A.calcPrev(d, {r:v.art, c:condDe(dom, v).id, q:v.q, pu:v.pu, rem:v.rem}).l; if(v.qref!=null) l.qref=v.qref; d.lignes.push(ligneEmp(l, v)); });
   if(dom==='v') DV_API.recalc(d); else DA_API.calc(d);
-  if(v0.mode) d.ech=[{d:d.ec||d.d, m:d.ttcD!=null ? d.ttcD : d.ttc, mode:MODES.find(m=>norm(m)===norm(v0.mode)), pay:0}];
+  if(v0.mode) d.ech=[{d:d.ec||d.d, m:d.ttcD!=null ? d.ttcD : d.ttc, mode:MODES().find(m=>norm(m)===norm(v0.mode)), pay:0}];
   return d; }
 /* Totaux de contrôle du pied : un écart est signalé (la pièce garde les montants calculés) */
 const ecart = dom => G => { const v0=G[0], m=[];
@@ -235,7 +263,13 @@ const T = {
   /* Articles : mêmes champs obligatoires que la fiche article (catalogue.js) */
   articles:{lb:'Articles', route:'/catalogue/articles', key:'ref',
     cols:[['ref','Référence',1],['des','Désignation',1],['cat','Catégorie',1],['u','Unité de vente',1],['nature','Nature',1],['ptype','Type de prix (HT / TTC)',1],['pv','Prix de vente',1,'num'],
-          ['cb','Code-barres'],['cmup','Coût unitaire (CMUP)',0,'num'],['tva','TVA (%)',0,'num'],['s','Seuil d\'alerte',0,'num']],
+          ['cb','Code-barres'],['cmup','Coût unitaire (CMUP)',0,'num'],['tva','TVA (%)',0,'num'],['s','Seuil d\'alerte',0,'num'],
+          ['gam','Gamme'],['desc','Description'],['patype','Type prix d\'achat'],['pa','Prix d\'achat',0,'num'],['suivi','Produit suivi en stock'],['mode','Mode de gestion du stock'],
+          ['actif','Article actif'],['pub','Publier sur le portail client']],
+    fmt:{ref:'30 caractères maximum. Référence existante : la fiche est mise à jour.', cb:'EAN-13 : 13 chiffres. Unique : ni un autre article, ni un conditionnement ne peut l\'utiliser.',
+      desc:'Texte libre, notes internes.', u:'Abréviation de Catalogue › Unités.', nature:'Produit simple ou Consigne (un pack se compose dans la fiche article).', ptype:'HT ou TTC.',
+      pv:'Nombre strictement positif.', patype:'HT ou TTC (HT par défaut).', pa:'Nombre positif ou nul.', cmup:'Nombre positif ou nul.', tva:'Taux entre 0 et 100.',
+      s:'Nombre entier positif ou nul.', suivi:'Oui ou Non (Oui par défaut).', actif:'Oui ou Non (Oui par défaut).', pub:'Oui ou Non (Non par défaut).'},
     chk:v=>{ if(v.ref.length>30) return 'Référence : 30 caractères maximum';
       if(CATS().length && !CATS().some(c=>c.lib===v.cat&&c.actif!==false)) return 'Catégorie inconnue ou inactive : '+v.cat;
       if(!unite(v.u)) return 'Unité de vente inconnue : '+v.u;
@@ -244,6 +278,11 @@ const T = {
       if(!(v.pv>0)) return 'Le prix de vente doit être positif';
       if(v.tva!=null && (v.tva<0||v.tva>100)) return 'TVA : entre 0 et 100 %';
       if(v.cb){ const u=cbUtilise(v.cb, v.ref); if(u) return 'Code-barres déjà utilisé par '+u; }
+      if(v.gam && !gamId(v.gam)) return 'Gamme inconnue : '+v.gam;
+      if(v.pa!=null && v.pa<0) return 'Prix d\'achat : nombre positif ou nul';
+      for(const k of ['suivi','actif','pub']) if(v[k] && ouiNon(v[k])==null) return 'Valeur attendue Oui ou Non : '+v[k];
+      if(v.patype && !/^(ht|ttc)$/i.test(v.patype)) return 'Type prix d\'achat attendu : HT ou TTC';
+      if(v.mode && !MODES_STK[norm(v.mode)]) return 'Mode de gestion du stock : CMUP, FIFO, LIFO, Lot / numéro de série ou Manuel';
       return ''; },
     find:v=>art(v.ref),
     cree:v=>{ const a={r:v.ref,d:v.des,c:v.cat,u:unite(v.u),pv:0,cmup:v.cmup||0,q:0,s:v.s||0,tva:v.tva!=null?v.tva:20}; DB.articles.push(a); articleFiche(a,v,true); },
@@ -268,23 +307,26 @@ const T = {
     cree:v=>stockInit(v), maj:(o,v)=>stockInit(v),
     ex:[['ART-00551','DEP-VENTE','40','4 250'],['ART-02001','DEP-IVATO','60',''],['ART-00412','DEP-VENTE','45',''],['ART-02110','DEP-NORD','100','']]},
   /* Plan comptable : mêmes règles que la saisie d'un compte (ext-compta.js, pcSave) — écrit dans X.pc.rows */
-  plan:{lb:'Plan comptable', route:'/comptabilite/plan-comptable', key:'num',
-    ordre:(a,b)=>a.v.num.length-b.v.num.length || (a.v.num<b.v.num?-1:1),   /* parents créés avant leurs comptes */
-    cols:[['num','N° de compte',1],['lib','Libellé',1],['actif','Actif (Oui / Non)'],['tiers','Compte de tiers (Oui / Non)'],['let_','Lettrable (Oui / Non)']],
+  /* colonnes de la matrice « Plan comptable » (mêmes champs que l'import de Comptabilité, ext-compta.js) */
+  plan:{lb:'Plan comptable', route:'/comptabilite/plan-comptable', key:'code', mat:'pc',
+    ordre:(a,b)=>a.v.code.length-b.v.code.length || (a.v.code<b.v.code?-1:1),   /* parents créés avant leurs comptes */
+    cols:[['code','Code',1],['lib','Libellé',1],['sup','Racine'],['actif','Actif'],['an','Solde AN',0,'num'],['sa','Sans analytique'],['tiers','Tiers'],['imm','Immobilisations'],['let_','Lettrage'],
+          ['a0','Axe 1'],['a1','Axe 2'],['a2','Axe 3']],
     chk:(v,cles)=>{ if(X.cmp&&X.cmp.lien) return 'Plan repris de SoftCompta : les comptes se créent dans SoftCompta';
-      const niv=PC_NIV[v.num.length]; if(!/^\d+$/.test(v.num)||!niv) return 'N° de compte : 1, 2, 3 ou 6 chiffres (classe, compte principal, divisionnaire, détaillé)';
+      const niv=PC_NIV[v.code.length]; if(!/^\d+$/.test(v.code)||!niv) return 'Code du compte : 1, 2, 3 ou 6 chiffres (classe, compte principal, divisionnaire, détaillé)';
       if(v.lib.length>150) return 'Libellé : 150 caractères maximum';
-      for(const k of ['actif','tiers','let_']) if(v[k] && ouiNon(v[k])==null) return 'Valeur attendue Oui ou Non : '+v[k];
-      if(niv<4 && (v.tiers||v.let_) && (ouiNon(v.tiers)||ouiNon(v.let_))) return 'Compte de tiers et lettrable : réservés aux comptes détaillés (6 chiffres)';
-      const p=niv>1 ? v.num.slice(0,[0,0,1,2,3][niv]) : ''; if(p && !pcRows().some(r=>r.code===p) && !cles.has(p)) return 'Compte parent '+p+' absent du plan et du fichier';
+      for(const k of PC_ON) if(v[k] && ouiNon(v[k])==null) return 'Valeur attendue Oui ou Non : '+v[k];
+      if(niv<4 && (v.an || PC_ON.slice(1).some(k=>ouiNon(v[k])))) return 'Solde AN, Sans analytique, Tiers, Immobilisations, Lettrage et axes : réservés aux comptes détaillés (6 chiffres)';
+      if(v.sup && (niv>1 || ['1','2','4','5','6','7'].indexOf(v.sup)<0)) return 'Racine : 1, 2, 4, 5, 6 ou 7, pour une classe uniquement';
+      const p=niv>1 ? v.code.slice(0,[0,0,1,2,3][niv]) : ''; if(p && !pcRows().some(r=>r.code===p) && !cles.has(p)) return 'Compte parent '+p+' absent du plan et du fichier';
       return ''; },
-    find:v=>pcRows().find(r=>r.code===v.num),
-    cree:v=>{ const niv=PC_NIV[v.num.length], d=niv===4, R_=pcRows();
-      R_.push({code:v.num,lib:v.lib,niv:niv,actif:ouiNon(v.actif)!==false,sup:niv===1?v.num:undefined,an:0,mvt:false,tiers:d&&!!ouiNon(v.tiers),imm:false,let_:d&&!!ouiNon(v.let_),sa:false,ax:[],id:Math.max(0,...R_.map(r=>r.id||0))+1});
+    find:v=>pcRows().find(r=>r.code===v.code),
+    cree:v=>{ const niv=PC_NIV[v.code.length], R_=pcRows();
+      R_.push(Object.assign({code:v.code,lib:v.lib,niv:niv,actif:ouiNon(v.actif)!==false,sup:niv===1?v.sup||v.code:undefined,mvt:false,id:Math.max(0,...R_.map(r=>r.id||0))+1},pcAttr(v,niv)));
       R_.sort((a,b)=>a.code<b.code?-1:a.code>b.code?1:0); },
-    maj:(o,v)=>{ o.lib=v.lib; if(v.actif) o.actif=ouiNon(v.actif); if(o.niv===4){ if(v.tiers) o.tiers=ouiNon(v.tiers); if(v.let_) o.let_=ouiNon(v.let_); } },
-    ex:[{num:'708',lib:'Produits des activités annexes',actif:'Oui'},{num:'708100',lib:'Locations diverses',actif:'Oui'},{num:'411100',lib:'Clients grossistes',actif:'Oui',tiers:'Oui',let_:'Oui'},
-        {num:'607100',lib:'Achats de marchandises importées'},{num:'709100',lib:'Rabais accordés'},{num:'70A',lib:'Compte invalide'}]},
+    maj:(o,v)=>{ o.lib=v.lib; if(v.actif) o.actif=ouiNon(v.actif); if(o.niv===1 && v.sup) o.sup=v.sup; if(o.niv===4 && !o.mvt) Object.assign(o, pcAttr(v,4)); },
+    ex:[{code:'708',lib:'Produits des activités annexes',actif:'Oui'},{code:'708100',lib:'Locations diverses',actif:'Oui'},{code:'411100',lib:'Clients grossistes',actif:'Oui',tiers:'Oui',let_:'Oui'},
+        {code:'607100',lib:'Achats de marchandises importées',a0:'Oui'},{code:'709100',lib:'Rabais accordés'},{code:'70A',lib:'Compte invalide'}]},
   categories:{lb:'Catégories d\'articles', route:'/catalogue/categories', key:'id',
     cols:[['id','Identifiant',1],['lib','Libellé',1],['gam','Gamme']],
     chk:v=>v.gam && !gamId(v.gam) ? 'Gamme inconnue : '+v.gam : '',
@@ -309,6 +351,27 @@ const T = {
     .concat([{num:'2',ty:'BCV',d:aujourdhui,tiers:'CLI-000087',dep:'DEP-VENTE',art:'ART-01230',q:'50',pu:'1 500',rem:'2',tht:'73 500'},
       {num:'3',ty:'DV',d:aujourdhui,tiers:'CLI-000999',art:'ART-09999',q:'5'}]))
 };
+
+/* ── Matrices (Paramétrage › Matrice, ext-param.js) : chaque type déclare sa matrice à partir de ses colonnes ; modèle, lecture
+   du fichier, étapes et boutons « Importer » des listes (ext-docs-import.js) suivent l'ordre, les en-têtes et les colonnes incluses.
+   Type → [clé de la matrice, module] ; plan comptable : matrice « pc » déclarée par Paramétrage (mêmes champs que Comptabilité). ── */
+const MAT_IMP = {articles:['articles','Articles'], tarifs:['tarifs','Articles'], categories:['categories','Articles'], stock:['stock','Stock'],
+  docsStocks:['stocks-docs','Stock'], docsAchats:['achats','Achats'], docsVentes:['ventes','Ventes'], clients:['tiers-clients','Tiers'], fournisseurs:['tiers-fournisseurs','Tiers'], plan:['pc']};
+const NAT = {num:'Nombre, sans séparateur de milliers.', mail:'Adresse e-mail valide.', date:'Date au format JJ/MM/AAAA.', maj:'Code, converti en majuscules.'};
+const exVal = (t,o,k) => { const v=Array.isArray(o) ? o[t.cols.findIndex(c=>c[0]===k)] : o[k]; return v==null?'':v; };
+/* exemples : tableau de valeurs dans l'ordre des colonnes du type, ou objet {clé: valeur} ; rangés dans l'ordre des colonnes C */
+const exLignes = (t,C) => t.ex.map(o=>C.map(c=>exVal(t,o,c[0])));
+/* colonnes du fichier : c[1] = en-tête de la matrice, c[5] = libellé du champ */
+const colsDe = t => matAppliquer(t.mat, t.cols, c=>c[0]).map(x=>Object.assign(x.c.slice(), {1:x.h||x.c[1], 5:x.c[1]}));
+const fmtDe = (t,c) => (t.doc?PARTS[c[4]]+' · ':'')+((t.fmt&&t.fmt[c[0]]) || NAT[c[3]] || 'Texte.');
+const ex0 = (t,k) => t.ex[0] ? exVal(t,t.ex[0],k) : '';
+Object.keys(MAT_IMP).forEach(k=>{ const t=T[k], m=MAT_IMP[k]; t.mat=m[0];
+  if(m[1]) matRegistre(t.mat, {module:m[1], lib:t.lb+(t.doc?' (lignes)':''), file:'matrice-'+t.mat, sheet:t.lb.slice(0,31), ligne:t.doc?'ligne d\'article':'ligne',
+      telecharger:()=>modele(k), fichier:f=>impImporterFichier(k,f)},
+    t.cols.map(c=>({k:c[0], d:c[1], req:!!c[2], f:fmtDe(t,c), e:ex0(t,c[0])})));
+  matUsage(t.mat, 'Paramétrage › Imports Excel : '+t.lb); });
+/* Colonnes d'un type pour les boutons « Importer » (ext-docs-import.js, catalogue.js) : k code, l en-tête de la matrice, o obligatoire, f format, e exemple, w largeur */
+W.impColonnes = k => { const t=T[k]; return colsDe(t).map(c=>({k:c[0], l:c[1], o:!!c[2], f:fmtDe(t,c), e:ex0(t,c[0]), w:Math.min(32,Math.max(12,c[1].length+4))})); };
 function stockInit(v){ const a=art(v.ref), sd=DB.stkDep[v.ref]=DB.stkDep[v.ref]||{}, x=sd[v.dep]=sd[v.dep]||{re:0,en:0,so:0,rs:0}, d=v.q-x.re;
   x.re=v.q; if(d) (X.mvt=X.mvt||[]).unshift([aujourdhui.slice(0,5)+' '+hm(),'Stock initial',I.num||'IMP',v.dep,v.ref,d,user()]);
   if(v.cu>0) a.cmup=v.cu; if(v.dep===DB.depot) a.q=v.q; }
@@ -345,7 +408,7 @@ function charger(nom, taille, rows){ rows=rows.filter(r=>r.some(c=>String(c).tri
   if(rows.length-1>MAXL) return toast('Fichier trop volumineux',(rows.length-1)+' lignes : '+MAXL+' lignes maximum','err');
   const heads=rows[0].map(h=>String(h).replace(/\*/g,'').trim()), t=T[I.type];
   I.file={nom:nom, taille:taille, heads:heads, rows:rows.slice(1)}; I.map={};
-  t.cols.forEach(c=>{ const j=heads.findIndex(h=>norm(h)===norm(c[1])||norm(h)===norm(c[0])); if(j>=0) I.map[c[0]]=j; });
+  colsDe(t).forEach(c=>{ const j=heads.findIndex(h=>[c[1],c[5],c[0]].some(x=>norm(h)===norm(x))); if(j>=0) I.map[c[0]]=j; });   /* en-tête de la matrice, libellé ou code du champ */
   I.max=2; I.res=null; I.filtre='tout'; render(); toast('Fichier chargé', nom+' · '+(rows.length-1)+' ligne(s)','ok'); }
 W.impFichier = async f => { if(!f) return; const ext=(f.name.split('.').pop()||'').toLowerCase();
   if(f.size>MAXO) return toast('Fichier trop volumineux','5 Mo maximum','err');
@@ -353,20 +416,23 @@ W.impFichier = async f => { if(!f) return; const ext=(f.name.split('.').pop()||'
     else if(ext==='csv'||ext==='txt') charger(f.name, f.size, lireCsv(await f.text()));
     else toast('Format non pris en charge', ext==='xls'?'Enregistrez le classeur au format .xlsx ou .csv (format Excel 97-2003 non lu)':'Formats acceptés : .xlsx ou .csv','err'); }
   catch(e){ toast('Lecture impossible', e.message,'err'); } };
-/* exemples : tableau de valeurs dans l'ordre des colonnes, ou objet {clé: valeur} */
-const exLignes = t => t.ex.map(o=>Array.isArray(o) ? o : t.cols.map(c=>o[c[0]]==null?'':o[c[0]]));
-W.impExemple = () => { const t=T[I.type]; charger('exemple-'+I.type+'.xlsx', 2048, [t.cols.map(c=>c[1])].concat(exLignes(t))); };
+W.impExemple = () => { const t=T[I.type], C=colsDe(t); charger('exemple-'+I.type+'.xlsx', 2048, [C.map(c=>c[1])].concat(exLignes(t,C))); };
+/* Fichier choisi depuis un bouton « Importer » (liste, document) ou la fenêtre de la matrice : assistant ouvert sur le type, étape Fichier */
+W.impImporterFichier = (k, f) => { Object.assign(I,{tab:'new', type:k, step:2, max:2, file:null, map:{}, res:null}); go(R); impFichier(f); };
+W.impMatrice = k => T[k] && T[k].mat;
 const telecharger = (nom, lignes) => { const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['﻿'+lignes.map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
   a.download=nom; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); };
-W.impModele = () => { const t=T[I.type]; telecharger('modele-import-'+I.type+'.csv', [t.cols.map(c=>c[1]+(c[2]?' *':''))].concat(exLignes(t).slice(0,t.nm||2)));
-  toast('Modèle téléchargé','modele-import-'+I.type+'.csv · s\'ouvre dans Excel','ok'); };
+const modele = k => { const t=T[k], C=colsDe(t); telecharger('modele-import-'+k+'.csv', [C.map(c=>c[1]+(c[2]?' *':''))].concat(exLignes(t,C).slice(0,t.nm||2)));
+  toast('Modèle téléchargé','modele-import-'+k+'.csv · s\'ouvre dans Excel','ok'); };
+W.impModele = () => modele(I.type);
 
 /* ── Contrôle ligne par ligne ── */
 function controle(){ const t=T[I.type], F_=I.file, vus={}; if(!F_) return [];
   const jk=I.map[t.key.split('|')[0]], cles=new Set(jk==null?[]:F_.rows.map(r=>String(r[jk]==null?'':r[jk]).trim().toUpperCase()));   /* clés présentes dans le fichier */
+  const lbl={}; colsDe(t).forEach(c=>{ lbl[c[0]]=c[1]; });   /* messages : en-têtes de la matrice */
   const L = F_.rows.map((r,i)=>{ const v={}, err=[];
-    t.cols.forEach(([k,lb,req,nat])=>{ const j=I.map[k], raw=j==null?'':String(r[j]==null?'':r[j]).trim();
+    t.cols.forEach(([k,lb,req,nat])=>{ lb=lbl[k]||lb; const j=I.map[k], raw=j==null?'':String(r[j]==null?'':r[j]).trim();
       if(!raw){ if(req) err.push(lb+' obligatoire'); v[k]=nat==='num'?null:''; return; }
       if(nat==='num'){ const n=nb(raw); if(n==null) err.push(lb+' : nombre attendu ('+raw+')'); v[k]=n; }
       else if(nat==='mail'){ if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(raw)) err.push(lb+' invalide ('+raw+')'); v[k]=raw; }
@@ -380,7 +446,7 @@ function controle(){ const t=T[I.type], F_=I.file, vus={}; if(!F_) return [];
   return t.doc ? pieces(t, L) : L; }
 /* Documents : lignes regroupées par N° de pièce (l.p ; vide = une pièce par ligne). En-tête et pied identiques sur les lignes
    d'une pièce, contrôle de la pièce (N°, stock), une ligne en erreur refuse toute sa pièce ; écart des totaux de contrôle signalé (l.warn). */
-function pieces(t, L){ const G={}, ent=t.cols.filter(c=>c[4]!=='C'), err=(l,m)=>{ l.st='err'; l.msg=l.msg?l.msg+' · '+m:m; };
+function pieces(t, L){ const G={}, ent=colsDe(t).filter(c=>c[4]!=='C'), err=(l,m)=>{ l.st='err'; l.msg=l.msg?l.msg+' · '+m:m; };
   L.forEach(l=>{ l.p=l.v.num||'#'+l.n; (G[l.p]=G[l.p]||[]).push(l); });
   Object.keys(G).forEach(p=>{ const P=G[p], v0=P[0].v;
     P.slice(1).forEach(l=>{ const c=ent.find(c=>txt(l.v[c[0]])!==txt(v0[c[0]])); if(c) err(l, c[1]+' différent de la ligne '+P[0].n+' (même pièce)'); });
@@ -410,16 +476,16 @@ W.impImporter = () => { if(!can('IMPORT_DONNEES')) return toast('Droit insuffisa
 W.impOuvrir = i => { const p=I.res && I.res.P && I.res.P[i], k=p && STK[p.ty]; if(!p) return;
   if(!k) return go('/document/'+p.n);
   go('/stocks/'+k); if(k==='transferts') trOuvrir(p.n); else sdOuvrir(k, p.n); };
-W.impRapport = () => { const r=I.res, t=T[I.type];
-  telecharger('rapport-erreurs-'+r.num+'.csv', [['Ligne','Erreur'].concat(t.cols.map(c=>c[1]))]
-    .concat(r.L.filter(l=>l.st==='err').map(l=>[l.n,l.msg].concat(t.cols.map(c=>I.map[c[0]]==null?'':l.raw[I.map[c[0]]]))))); };
+W.impRapport = () => { const r=I.res, t=T[I.type], C=colsDe(t);
+  telecharger('rapport-erreurs-'+r.num+'.csv', [['Ligne','Erreur'].concat(C.map(c=>c[1]))]
+    .concat(r.L.filter(l=>l.st==='err').map(l=>[l.n,l.msg].concat(C.map(c=>I.map[c[0]]==null?'':l.raw[I.map[c[0]]]))))); };
 
 W.impSet = (k,v) => { I[k]=v; if(k==='type'){ Object.assign(I,{file:null, map:{}, res:null, max:1, step:1}); } render(); };
 W.impMap = (k,v) => { if(v==='') delete I.map[k]; else I.map[k]=+v; render(); };
 W.impStep = n => { if(n<=I.max && !(n===4&&!I.res)){ I.step=n; render(); } };
 W.impSuivant = () => { if(I.step===1){ I.step=2; I.max=Math.max(I.max,2); }
   else if(I.step===2){ if(!I.file) return toast('Aucun fichier','Choisissez un fichier .xlsx ou .csv','err');
-    const m=T[I.type].cols.filter(c=>c[2]&&I.map[c[0]]==null); if(m.length) return toast('Colonnes obligatoires manquantes', m.map(c=>c[1]).join(', '),'err');
+    const m=colsDe(T[I.type]).filter(c=>c[2]&&I.map[c[0]]==null); if(m.length) return toast('Colonnes obligatoires manquantes', m.map(c=>c[1]).join(', '),'err');
     I.step=3; I.max=3; }
   render(); };
 W.impNouveau = () => { Object.assign(I,{tab:'new', step:1, max:1, file:null, map:{}, res:null}); render(); };
@@ -437,18 +503,19 @@ W.impNouveau = () => { Object.assign(I,{tab:'new', step:1, max:1, file:null, map
 const ST = {ok:['À créer','o'], maj:['Mise à jour','i'], ign:['Existe · ignorée','n'], err:['Erreur','d']};
 
 const chips = L => '<div class="imp-chips">'+L.map(c=>'<span class="imp-chip">'+esc(c[1])+(c[2]?' <i>*</i>':'')+'</span>').join('')+'</div>';
-function etape1(t){ const req=t.cols.filter(c=>c[2]).length;
+function etape1(t){ const C=colsDe(t), req=C.filter(c=>c[2]).length, kc=C.find(c=>c[0]===t.key.split('|')[0])||C[0];
   return '<div class="grid">'+xcard('Que souhaitez-vous importer ?',
       '<div class="f"><label>Type d\'import <span class="req">*</span></label>'+xsel(Object.keys(T).map(k=>[k,T[k].lb]),I.type,'impSet(\'type\',this.value)','260px')+'</div>'
-     +'<div class="f" style="margin-top:12px"><label>'+(t.doc?'Pièces importées':'Si une ligne existe déjà (même '+esc(t.cols[0][1].toLowerCase())+')')+'</label>'
+     +'<div class="f" style="margin-top:12px"><label>'+(t.doc?'Pièces importées':'Si une ligne existe déjà (même '+esc(kc[1].toLowerCase())+')')+'</label>'
      +(t.doc?'<input disabled value="'+(t.doc==='s'?'En brouillon (transferts en préparation)':'Créées en brouillon')+'">'
        :t.toujoursMaj?'<input disabled value="Mettre à jour l\'article existant (un tarif porte toujours sur un article existant)">'
        :xsel([['ignore','Ignorer les lignes qui existent déjà'],['maj','Mettre à jour les lignes existantes']],I.mode,'impSet(\'mode\',this.value)','100%'))+'</div>'
      +'<div style="margin-top:12px">'+xchk(I.bloquer,'impSet(\'bloquer\',this.checked)','Bloquer tout l\'import si une ligne est en erreur')+'</div>','c6')
-    +xcard('Modèle de fichier','<div class="mini">Colonnes attendues (<span style="color:var(--danger)">*</span> obligatoire) · '+t.cols.length+' colonnes dont '+req+' obligatoire(s)</div>'
-     +(t.doc ? Object.keys(PARTS).map(p=>'<div class="mini" style="margin-top:10px"><b>'+PARTS[p]+'</b></div>'+chips(t.cols.filter(c=>c[4]===p))).join('') : chips(t.cols))
-     +xbtn('Télécharger le modèle','impModele()','s')
-     +'<div class="mini" style="margin-top:12px">Champs obligatoires et contrôles identiques à ceux de la création manuelle (écran '+esc(t.lb)+').</div>'
+    +xcard('Modèle de fichier','<div class="mini">Colonnes attendues (<span style="color:var(--danger)">*</span> obligatoire) · '+C.length+' colonnes dont '+req+' obligatoire(s)</div>'
+     +(t.doc ? Object.keys(PARTS).map(p=>'<div class="mini" style="margin-top:10px"><b>'+PARTS[p]+'</b></div>'+chips(C.filter(c=>c[4]===p))).join('') : chips(C))
+     +xbtn('Télécharger le modèle','impModele()','s')+' '+xbtn('Modifier la matrice',"matOuvrir('"+t.mat+"')",'s')
+     +'<div class="mini" style="margin-top:12px">Colonnes, ordre et en-têtes : matrice « '+esc(t.lb)+' » (Paramétrage › Matrice), reprise par le modèle et la lecture du fichier. '
+     +'Champs obligatoires et contrôles identiques à ceux de la création manuelle (écran '+esc(t.lb)+').</div>'
      +(t.doc?'<div class="mini" style="margin-top:4px">Une ligne du fichier = une ligne d\'article ; les lignes de même N° de pièce forment une pièce, avec l\'en-tête et le pied répétés à l\'identique. '
        +'N° vide : une pièce par ligne ; N° au format du type (ex. '+esc(typesDe(t.doc)[0])+'-2026-000150) : conservé (pièce refusée s\'il est déjà utilisé) ; autre N° (1, 2…) : regroupement, numéro attribué à l\'import. '
        +'Types de pièce : '+esc(typesDe(t.doc).join(', '))+(t.doc==='a'?' ; code fournisseur obligatoire sauf sur une demande d\'achat':t.doc==='s'?' (EN entrée, SOR sortie, TR transfert)':'')
@@ -463,7 +530,7 @@ function etape2(t){ const F_=I.file;
     +'<input type="file" accept=".xlsx,.xls,.csv" style="display:none" onchange="impFichier(this.files[0]);this.value=\'\'"></label>'
     +'<div style="margin-top:10px">'+xbtn('Utiliser le fichier d\'exemple','impExemple()','s')+' <span class="mini">données de démonstration, avec quelques lignes volontairement en erreur</span></div>';
   const corr=!F_?'':xcard('Correspondance des colonnes','<div class="mini" style="margin-bottom:8px">'+esc(F_.nom)+' · '+F(Math.max(1,Math.round(F_.taille/1024)))+' Ko · '+F_.rows.length+' ligne(s) de données · '+F_.heads.length+' colonne(s)</div>'
-    +xtable(['Champ SoftShop','Colonne du fichier','Exemple (1re ligne)'],t.cols.map(([k,lb,req])=>{ const j=I.map[k];
+    +xtable(['Champ SoftShop','Colonne du fichier','Exemple (1re ligne)'],colsDe(t).map(([k,lb,req])=>{ const j=I.map[k];
       return ['<b>'+esc(lb)+'</b>'+(req?' <span class="req">*</span>':''),
         '<select onchange="impMap(\''+k+'\',this.value)" style="width:240px'+(req&&j==null?';border-color:var(--danger)':'')+'"><option value="">— Non importée —</option>'
           +F_.heads.map((h,i)=>'<option value="'+i+'"'+(j===i?' selected':'')+'>'+esc(h||'Colonne '+(i+1))+'</option>').join('')+'</select>',
@@ -472,7 +539,7 @@ function etape2(t){ const F_=I.file;
     +'<div class="imp-ft">'+xbtn('← Précédent','impStep(1)','s')+xbtn('Suivant →','impSuivant()','p')+'</div>'; }
 
 function etape3(t){ const L=controle(), c=k=>L.filter(l=>l.st===k).length, E=c('err'), imp=c('ok')+c('maj'), bloq=I.bloquer&&E>0;
-  const V=I.filtre==='tout'?L:L.filter(l=>l.st===I.filtre), cols=t.vue?t.cols.filter(c=>t.vue.indexOf(c[0])>=0):t.cols;   /* documents : colonnes principales */
+  const V=I.filtre==='tout'?L:L.filter(l=>l.st===I.filtre), C=colsDe(t), cols=t.vue?C.filter(c=>t.vue.indexOf(c[0])>=0):C;   /* documents : colonnes principales */
   return '<div class="grid">'+xkpi('Lignes lues',L.length,'',esc(I.file.nom))
       +(t.doc?xkpi('Pièces à créer',nbP(L,'ok'),'',c('ok')+' ligne(s) · en brouillon')+xkpi('Écarts de contrôle',new Set(L.filter(l=>l.warn).map(l=>l.p)).size,'','pièce(s) · totaux du pied')
         +xkpi('Pièces refusées',nbP(L,'err'),'',E+' ligne(s) en erreur')

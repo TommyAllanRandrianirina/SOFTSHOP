@@ -13,8 +13,10 @@
      L'utilisateur complète les lignes sans toucher aux noms de colonnes.
    • Documents : une ligne du fichier = une ligne d'article ; les lignes d'un même N° de pièce forment un document,
      créé en brouillon. Référentiels : une ligne = une fiche ; une fiche existante est mise à jour.
+   • Colonnes, ordre et en-têtes : matrice de Paramétrage › Matrice (une définition par matrice). Documents, clients et
+     fournisseurs : colonnes et import réel de Paramétrage › Imports Excel (ext-imports.js), qui reçoit le fichier choisi.
    Chargé après les écrans concernés (listes de documents, ext-depots.js, ext-param.js, ext-collaborateurs.js,
-   ext-compta.js, ext-tiers.js, ext-flotte.js).
+   ext-compta.js, ext-tiers.js, ext-flotte.js) et après ext-imports.js (colonnes et import des documents et des tiers).
    ══════════════════════════════════════════════════════════════════ */
 (function(){
 const W = window;
@@ -37,41 +39,6 @@ ECRANS['/stocks/transferts'] = {dom:'stock', k:'transferts'};
    fichier (facultatif) : traitement réel du fichier choisi (plan comptable : import de ext-compta.js). ── */
 const OUI = ['Oui','Non'];
 const ouiNon = (lib, def, w) => ({l:lib, o:false, f:'Oui ou Non ('+def+' par défaut).', e:def, v:'oui', w:w||14});
-const tiersCols = cli => (L, liste) => [
-  {l:'Code', o:true, f:'20 caractères maximum : lettres, chiffres, point, tiret ou barre oblique. Code existant : la fiche est mise à jour.', e:cli?'CLI-000400':'FRN-000060', w:16},
-  {l:'Raison sociale', o:true, f:'200 caractères maximum.', e:cli?'SUPERETTE ANALAKELY':'SOCIETE MALTO', w:30},
-  {l:'Forme juridique', o:false, f:'Ex. SARL, SA, entreprise individuelle.', e:'SARL', w:18},
-  {l:'Nom commercial', o:false, f:'Texte.', e:'', w:22},
-  {l:'Adresse', o:false, f:'255 caractères maximum.', e:'', w:30},
-  {l:'Région', o:false, f:'Texte.', e:'Analamanga', w:16},
-  {l:'Pays', o:false, f:'Texte.', e:'Madagascar', w:14},
-  {l:'Téléphone', o:false, f:'30 caractères maximum. Un téléphone déjà utilisé par un autre tiers est signalé comme doublon.', e:'034 00 000 00', w:16},
-  {l:'Téléphone 2', o:false, f:'30 caractères maximum.', e:'', w:16},
-  {l:'E-mail', o:false, f:'Adresse e-mail valide.', e:'', w:24},
-  {l:'Site web', o:false, f:'Texte.', e:'', w:20},
-  {l:'NIF', o:false, f:'Un NIF déjà utilisé par un autre tiers est signalé comme doublon.', e:'', w:16},
-  {l:'STAT', o:false, f:'Texte.', e:'', w:16},
-  {l:'RCS', o:false, f:'Texte.', e:'', w:16},
-  {l:'Contact principal – nom', o:false, f:'Nom complet du contact principal.', e:'', w:24},
-  {l:'Contact principal – fonction', o:false, f:'Texte.', e:'', w:22},
-  {l:'Contact principal – téléphone', o:false, f:'Texte.', e:'', w:20},
-  {l:'Contact principal – e-mail', o:false, f:'Adresse e-mail valide.', e:'', w:24}]
-  .concat(cli ? [{l:'Grille tarifaire', o:false, f:'Vide : prix de base. '+liste('grille'), e:'', v:'grille', w:20},
-    {l:'Catégorie comptable', o:false, f:'Catégorie de vente. '+liste('cpt'), e:'', v:'cpt', w:24}] : [], [
-  {l:'Remise permanente (%)', o:false, f:'Nombre entre 0 et 100.', e:'0', w:14},
-  {l:'Délai de règlement (jours)', o:false, f:'Nombre entier entre 0 et 3650.', e:'30', w:16},
-  {l:'Plafond de crédit', o:false, f:'Nombre positif ou nul.', e:'0', w:16},
-  {l:'Mode de règlement habituel', o:false, f:liste('mode'), e:'', v:'mode', w:24},
-  {l:'Compte collectif', o:true, f:'Compte '+(cli?'411':'401')+' du plan comptable. '+liste('coll'), e:L.coll[0]||'', v:'coll', w:16},
-  {l:'Banque', o:false, f:'Texte.', e:'', w:20},
-  {l:'Code banque', o:false, f:'20 caractères maximum.', e:'', w:12},
-  {l:'Code agence', o:false, f:'20 caractères maximum.', e:'', w:12},
-  {l:'Numéro de compte', o:false, f:'40 caractères maximum.', e:'', w:20},
-  {l:'Clé', o:false, f:'3 caractères maximum.', e:'', w:8},
-  {l:'SWIFT', o:false, f:'11 caractères maximum.', e:'', w:12},
-  {l:'Langue des documents', o:false, f:'FR, MG ou EN (FR par défaut).', e:'FR', v:'lang', w:12},
-  ouiNon('Tiers actif', 'Oui'),
-  {l:'Commentaire', o:false, f:'1000 caractères maximum.', e:'', w:30}]);
 const tiersL = cli => () => ({
   grille: X.txRef ? X.txRef.grilles() : [],
   cpt:    typeof CAT_COMPTABLES!=='undefined' ? CAT_COMPTABLES.filter(c=>c.domaine==='Vente' && c.actif!==false).map(c=>c.lib) : [],
@@ -146,10 +113,10 @@ const REFS = {
       ouiNon('Axe 1', 'Non', 10),
       ouiNon('Axe 2', 'Non', 10),
       ouiNon('Axe 3', 'Non', 10)]},
-  '/tiers/clients': {place:'acts', fiche:'client', cle:'un code existant met à jour la fiche', L:tiersL(true), cols:tiersCols(true),
+  '/tiers/clients': {place:'acts', fiche:'client', cle:'un code existant met à jour la fiche', L:tiersL(true), imp:'clients',
     note:'Contrôles à l\'import (TIE-06) : code unique ; un tiers portant déjà le même nom, NIF ou téléphone est signalé comme doublon et la ligne est refusée ; e-mails vérifiés ; compte collectif 411 obligatoire. '
       +'Shop lié à SoftCompta : les clients sont envoyés à SoftCompta.'},
-  '/tiers/fournisseurs': {place:'acts', fiche:'fournisseur', cle:'un code existant met à jour la fiche', L:tiersL(false), cols:tiersCols(false),
+  '/tiers/fournisseurs': {place:'acts', fiche:'fournisseur', cle:'un code existant met à jour la fiche', L:tiersL(false), imp:'fournisseurs',
     note:'Contrôles à l\'import (TIE-06) : code unique ; un tiers portant déjà le même nom, NIF ou téléphone est signalé comme doublon et la ligne est refusée ; e-mails vérifiés ; compte collectif 401 obligatoire. '
       +'Shop lié à SoftCompta : les fournisseurs sont envoyés à SoftCompta.'},
   '/logistique/vehicules': {place:'acts', fiche:'véhicule', cle:'une immatriculation existante met à jour le véhicule',
@@ -196,7 +163,7 @@ function listes(e){
   const cats = typeof CAT_COMPTABLES!=='undefined' ? CAT_COMPTABLES.filter(c=>c.domaine===(V?'Vente':'Achat') && c.actif!==false).map(c=>c.lib) : [];
   const devs = typeof devisesSaisie==='function' ? devisesSaisie().map(x=>x.code) : (X.dev ? Object.keys(X.dev) : []);
   return {
-    type:  Object.keys(T).map(ty=>T[ty].l),
+    type:  e.dom==='stock' ? Object.keys(TY_STK).map(x=>TY_STK[x]) : Object.keys(T),   /* codes des types de pièce */
     tiers: DB.tiers.filter(t=>t.t===(V?'C':'F')).map(t=>t.c),
     site:  uniq(DB.depots.map(d=>d.site)),
     dep:   DB.depots.filter(d=>d.actif!==false).map(d=>d.c),
@@ -215,50 +182,22 @@ const TITRES = {type:'Types de document', tiers:'Codes tiers', site:'Sites', dep
   vtype:'Types de véhicule', ener:'Énergies', serv:'Services', vst:'Statuts', depn:'Dépôts', cond:'Conducteurs'};
 /* listes absentes de TITRES (Oui/Non, langues, racines) : liste déroulante en ligne dans le modèle */
 
-/* ── Colonnes du modèle (l = nom de colonne, ne pas modifier dans le fichier ; v = liste de valeurs) ── */
+/* ── Colonnes du modèle (l = nom de colonne, ne pas modifier dans le fichier ; v = liste de valeurs) ──
+   Une seule définition par matrice (Paramétrage › Matrice) : documents, clients et fournisseurs = colonnes du type de Paramétrage › Imports Excel
+   (impColonnes, ext-imports.js), le fichier choisi y est importé ; autres référentiels = colonnes ci-dessus, rangées et renommées par leur matrice. */
+const IMP = {vente:'docsVentes', achat:'docsAchats', stock:'docsStocks'};   /* type de l'assistant d'import */
+const TY_STK = {entrees:'EN', sorties:'SOR', transferts:'TR'};             /* type de pièce proposé en exemple */
+const impDe = e => e.dom==='ref' ? REFS[e.k].imp : IMP[e.dom];
+/* colonne de l'assistant → liste de valeurs du modèle (feuille « Listes » ou liste déroulante) */
+const VL = {ty:'type', tiers:'tiers', site:'site', dep:'dep', vers:'dep', cat:'cpt', dev:'dev', art:'art', motif:'motif', collab:'conso',
+  grille:'grille', mode:'mode', coll:'coll', lang:'lang', actif:'oui'};
+const listeDe = L => k => !L[k].length ? '' : L[k].length>8 ? 'Liste déroulante du modèle (feuille « Listes »).' : 'Une valeur parmi : '+L[k].join(' ; ')+'.';
 function colonnes(e){
-  const L = listes(e), V = e.dom==='vente';
-  const liste = k => !L[k].length ? '' : L[k].length>8 ? 'Liste déroulante du modèle (feuille « Listes »).' : 'Une valeur parmi : '+L[k].join(' ; ')+'.';
-  if(e.dom==='ref') return REFS[e.k].cols(L, liste);
-  const grp = (lib, nom) => ({l:lib, o:false, f:'Regroupe les lignes : celles qui portent le même numéro forment un seul '+(nom||'document')+'. Vide : un '+(nom||'document')+' par ligne. Le numéro définitif est attribué à l\'import.', e:'1', w:14});
-  const lignes = (cu) => [
-    {l:'Réf. article', o:true,  f:'Référence de Catalogue › Articles. '+liste('art'), e:L.art[0]||'', v:'art', w:16}
-  ].concat(e.dom==='stock' ? [{l:'Lot', o:false, f:'N° d\'un lot existant dans le dépôt. Vide : article sans lot.', e:'', w:16}]
-                          : [{l:'Désignation', o:false, f:'Vide : désignation de la fiche article.', e:'', w:30}],
-    [{l:'Quantité', o:true, f:'Nombre strictement positif, dans l\'unité de vente de l\'article.', e:'10', w:12}], cu,
-    [{l:'Notes', o:false, f:'Texte libre.', e:'', w:30}]);
-  if(e.k==='transferts') return [grp('N° de transfert', 'transfert'),
-      {l:'Date', o:true, f:'Date au format JJ/MM/AAAA.', e:aujourdhui, w:14},
-      {l:'Dépôt d\'origine', o:true, f:'Code de Paramétrage › Dépôts ; le stock y est réservé dès la préparation. '+liste('dep'), e:'DEP-RESERVE', v:'dep', w:18},
-      {l:'Dépôt de destination', o:true, f:'Différent du dépôt d\'origine ; un dépôt d\'un autre site fait un transfert inter-sites. '+liste('dep'), e:'DEP-VENTE', v:'dep', w:20},
-      {l:'Motif', o:false, f:'Vide : '+(L.motif[0]||'')+' (Transfert inter-sites entre deux sites). '+liste('motif'), e:L.motif[0]||'', v:'motif', w:30},
-      {l:'Référence', o:false, f:'Bon de préparation, commande…', e:'', w:20},
-      {l:'Véhicule', o:false, f:'Immatriculation.', e:'', w:16}]
-    .concat(lignes([]));
-  if(e.dom==='stock'){
-    const sortie = e.k==='sorties';
-    return [grp('N° de document'),
-      {l:'Date', o:true, f:'Date au format JJ/MM/AAAA, sans date future.', e:aujourdhui, w:14},
-      {l:'Dépôt', o:true, f:'Code de Paramétrage › Dépôts ; le site est celui du dépôt. '+liste('dep'), e:'DEP-VENTE', v:'dep', w:16},
-      {l:'Motif', o:true, f:liste('motif'), e:L.motif[0]||'', v:'motif', w:28},
-      {l:'Référence', o:!!X.refObl, f:'Bon, constat, ordre de fabrication…'+(X.refObl?' Obligatoire (paramétrage des mouvements).':''), e:'', w:20}]
-      .concat(sortie ? [{l:'Consommateur', o:true, f:'Nom de Paramétrage › Consommateurs ; son type et son service sont repris de sa fiche. '+liste('conso'), e:L.conso[0]||'', v:'conso', w:26}] : [],
-        lignes(sortie ? [] : [{l:'Coût unitaire', o:false, f:'Nombre positif ou nul. Vide : CMUP de l\'article.', e:'', w:14}]));
-  }
-  const T = V ? TV : TA;
-  return [grp('N° de pièce')]
-    .concat(e.ty ? [] : [{l:'Type de document', o:true, f:liste('type'), e:L.type[0]||'', v:'type', w:22}],
-    [{l:'Date du document', o:true, f:'Date au format JJ/MM/AAAA.', e:aujourdhui, w:16},
-     V ? {l:'Code client', o:true, f:'Code de la fiche client ; sa grille tarifaire et sa catégorie comptable sont reprises. '+liste('tiers'), e:L.tiers[0]||'', v:'tiers', w:18}
-       : {l:'Code fournisseur', o:!!e.ty && e.ty!=='DA', f:'Code de la fiche fournisseur'+(e.ty&&e.ty!=='DA'?'.':' (facultatif pour une '+T.DA.l.toLowerCase()+').')+' '+liste('tiers'), e:L.tiers[0]||'', v:'tiers', w:18},
-     {l:'Référence externe', o:false, f:V?'Référence du client (bon de commande…).':'Référence du fournisseur (facture, bon de livraison…).', e:'', w:18},
-     {l:'Date de livraison', o:false, f:'Date au format JJ/MM/AAAA.', e:'', w:16},
-     {l:'Site', o:false, f:'Vide : site actif. '+liste('site'), e:'', v:'site', w:18},
-     {l:'Dépôt', o:false, f:'Code de Paramétrage › Dépôts ; vide : dépôt par défaut. '+liste('dep'), e:V?'DEP-VENTE':'DEP-ACHAT', v:'dep', w:16},
-     {l:'Catégorie comptable', o:false, f:'Vide : catégorie de la fiche tiers. '+liste('cpt'), e:'', v:'cpt', w:24},
-     {l:'Devise', o:false, f:'Vide : devise de tenue. '+liste('dev'), e:'', v:'dev', w:12}],
-    lignes([{l:'Prix unitaire HT', o:false, f:V?'Vide : prix des règles de Catalogue › Tarifs.':'Vide : prix du fournisseur, sinon prix d\'achat de la fiche article.', e:'', w:16},
-            {l:'Remise (%)', o:false, f:V?'Nombre entre 0 et 100. Vide : remise des règles de Catalogue › Tarifs.':'Nombre entre 0 et 100.', e:'', w:12}]));
+  const L = listes(e), liste = listeDe(L), ik = impDe(e);
+  if(ik) return impColonnes(ik).map(c=>{ const v = L[VL[c.k]] ? VL[c.k] : undefined;
+    return {k:c.k, l:c.l, o:c.o, f:c.f+(v && liste(v) ? ' '+liste(v) : ''), e:c.k==='ty' && (e.ty||TY_STK[e.k]) || c.e, v:v, w:c.w}; });
+  const r = REFS[e.k];
+  return matAppliquer(r.mat, r.cols(L, liste), c=>c.l).map(x=>Object.assign({}, x.c, {l:x.h||x.c.l}));
 }
 const retenues = k => colonnes(ECRANS[k]).filter(c=>c.o || (DI.choix[k]||{})[c.l]!==false);
 const titre = k => (SCR[k] && SCR[k].t) || 'Documents';
@@ -279,6 +218,7 @@ W.docImportFichier = inp => { const f = inp.files && inp.files[0]; if(!f) return
   if(!/\.(xlsx|xls|csv)$/i.test(f.name)){ toast('Erreur','Format non pris en charge : utilisez un fichier .xlsx ou .csv'); inp.value=''; return; }
   const k = DI.k, t = titre(k), ref = REFS[k]; DI.open = false; render();
   if(ref && ref.fichier) return ref.fichier(f);
+  const ik = impDe(ECRANS[k]); if(ik) return impImporterFichier(ik, f);   /* import réel : assistant Imports Excel, étape Fichier */
   toast('Import — '+t,'Fichier « '+f.name+' » reçu : contrôle des colonnes et des '+(ref?'doublons':'lignes')+' en cours ; '
     +(ref?'une ligne = une fiche '+ref.fiche+', '+ref.cle+'.':k==='/stocks/transferts'?'les transferts sont créés en préparation.':'les documents sont créés en brouillon.'),'ok'); };
 
@@ -287,7 +227,7 @@ function fenetre(k){
   return importModalHtml({pre:'doc', titre:'Importer — '+titre(k), cols:colonnes(e), choix:DI.choix[k], choisir:'docImportChoix',
     intro:'Le fichier (Excel .xlsx ou CSV) doit comporter une première ligne d\'en-têtes avec les colonnes ci-dessous. Cochez les colonnes à reprendre puis téléchargez le modèle : '
       +'il ne contient que les colonnes cochées (les obligatoires sont toujours incluses), il ne reste qu\'à compléter les lignes sans modifier les noms de colonnes. '
-      +(ref ? 'Une ligne du fichier = une fiche '+ref.fiche+' ; '+ref.cle+'.' : 'Une ligne du fichier = une ligne d\'article ; les lignes qui portent le même '+(e.k==='transferts'?'N° de transfert':e.dom==='stock'?'N° de document':'N° de pièce')+' forment un seul '+(e.k==='transferts'?'transfert.':'document.')),
+      +(ref ? 'Une ligne du fichier = une fiche '+ref.fiche+' ; '+ref.cle+'.' : 'Une ligne du fichier = une ligne d\'article ; les lignes qui portent le même '+'« '+(colonnes(e).find(c=>c.k==='num')||{l:'N° de pièce'}).l+' »'+' forment un seul '+(e.k==='transferts'?'transfert.':'document.')),
     note:ref ? noteDe(k) : e.k==='transferts'
       ? 'Contrôles à l\'import : les transferts sont créés en préparation (stock réservé au dépôt d\'origine, entrée attendue à destination) ; soumission, validation du Manager, expédition et réception se font ensuite transfert par transfert. '
         +'Un article, un dépôt ou un lot inconnu refuse la ligne, tout comme une quantité supérieure au disponible du dépôt d\'origine ; les lignes d\'un même transfert doivent avoir la même date et les mêmes dépôts.'
@@ -298,6 +238,19 @@ function fenetre(k){
         +'les lignes d\'une même pièce doivent avoir le même en-tête (date, tiers, dépôt, devise).',
     fermer:'docImportClose()', modele:'docImportModele()', fichier:'docImportFichier(this)'});
 }
+
+/* ── Matrices (Paramétrage › Matrice) : référentiels propres à ces boutons déclarés ici (une matrice par écran) ;
+   « Utilisée par » : écrans dont le bouton lit la matrice (documents, clients, fournisseurs : matrice du type de l'assistant) ── */
+const MAT_REF = {'/parametrage/depots':['depots','Paramétrage'], '/parametrage/sites':['sites','Paramétrage','Sites'], '/parametrage/collaborateurs':['consommateurs','Paramétrage'],
+  '/parametrage/services':['services','Paramétrage'], '/logistique/vehicules':['vehicules','Logistique'], '/logistique/conducteurs':['conducteurs','Logistique'],
+  '/comptabilite/plan-comptable':['pc']};
+Object.keys(MAT_REF).forEach(k=>{ const r=REFS[k], m=MAT_REF[k]; r.mat=m[0]; if(!m[1] || !SCR[k]) return;
+  let C; try{ const L=r.L(); C=r.cols(L, listeDe(L)); }catch(err){ return; }   /* listes indisponibles : matrice non déclarée */
+  matRegistre(m[0], {module:m[1], lib:m[2]||titre(k), file:'matrice-'+m[0], sheet:titre(k).slice(0,31), ligne:r.fiche,
+    telecharger:()=>{ DI.k=k; DI.choix[k]=DI.choix[k]||{}; docImportModele(); }}, C.map(c=>({k:c.l, d:c.l, req:c.o, f:c.f, e:c.e}))); });
+const UT = {};
+Object.keys(ECRANS).forEach(k=>{ const e=ECRANS[k], ik=impDe(e), mk=ik ? impMatrice(ik) : REFS[k] && REFS[k].mat; if(mk && SCR[k]) (UT[mk]=UT[mk]||[]).push(titre(k)); });
+Object.keys(UT).forEach(mk=>matUsage(mk, 'Bouton Importer des écrans : '+UT[mk].join(', ')));
 
 /* ── Branchement : bouton « Importer » avant « Exporter » (barre d'actions ou page), ou après le bouton de création ;
    fenêtre en tête de l'écran ── */
