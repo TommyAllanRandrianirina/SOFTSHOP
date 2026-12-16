@@ -127,7 +127,7 @@ const CM = X.cmp = {lien:false, sync:'14/08/2026 08:00', store:{}};
 const ro = () => CM.lien;
 W.cmpLien=v=>{ CM.store[CM.lien?'sc':'loc']={pc:PC.rows,j:J.rows}; CM.lien=v; const t=CM.store[v?'sc':'loc']; PC.rows=t.pc; J.rows=t.j; PC.sel=null; PC.f=blank(); PC.mode='create'; render();
   ok(v?'Shop lié à SoftCompta':'Mode autonome',v?PC.rows.length+' comptes et '+J.rows.length+' journaux repris de SoftCompta.':'Journaux et plan comptable gérés dans le Shop.'); };
-W.cmpSync=()=>{ CM.sync='14/08/2026 '+new Date().toTimeString().slice(0,5); render(); ok('Synchronisation terminée',PC.rows.length+' comptes · '+J.rows.length+' journaux · SoftCompta'); };
+W.cmpSync=()=>{ CM.sync=DATE_SYS.fr+' '+new Date().toTimeString().slice(0,5); render(); ok('Synchronisation terminée',PC.rows.length+' comptes · '+J.rows.length+' journaux · SoftCompta'); };
 const lienBar = () => '<div class="card c12" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-left:4px solid '+(CM.lien?'var(--accent)':'var(--warn,#BC9C22)')+'">'
   +'<div style="flex:1;min-width:260px"><b>Liaison avec SoftCompta</b><div class="mini" style="margin-top:2px">'+(CM.lien
     ?'Le plan comptable et les codes journaux sont <b>repris automatiquement de SoftCompta</b> (lecture seule). Dernière synchronisation : '+CM.sync+'.'
@@ -199,7 +199,7 @@ const norm = s => String(s==null?'':s).trim().toLowerCase().normalize('NFD').rep
 const gv = v => String(v==null?'':v).trim();
 const yn = (v,d) => { const s=norm(v); return s===''?d:['oui','o','1','true','vrai','x','yes','y','actif'].includes(s); };
 const num = v => { const n=typeof v==='number'?v:+xnum(gv(v)); return isFinite(n)?n:0; };
-const stamp = () => new Date().toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+const stamp = () => DATE_SYS.fr+' '+new Date().toTimeString().slice(0,5);
 const KIND_LIB = {pc:'Plan comptable',cj:'Codes journaux'};
 
 /* Bibliothèque SheetJS : utilisée si déjà présente, sinon chargée à la demande */

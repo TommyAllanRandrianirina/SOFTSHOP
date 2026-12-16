@@ -214,7 +214,7 @@ xscr('/tresorerie/fermeture', 'Fermeture de caisse', ['Trésorerie', 'Fermeture 
 });
 W.fermerSession = ()=>{
   const s = DB.sessions.find(x=>x.n===DB.session.num);
-  if(s){ s.e=3; s.el='Fermée'; s.f='14/08 '+new Date().toTimeString().slice(0,5); }
+  if(s){ s.e=3; s.el='Fermée'; s.f=DATE_SYS.jjmm+' '+new Date().toTimeString().slice(0,5); }
   ok('Session fermée', DB.session.num+' — état : Fermée · En attente de contrôle');
   go('/tresorerie/sessions');
 };

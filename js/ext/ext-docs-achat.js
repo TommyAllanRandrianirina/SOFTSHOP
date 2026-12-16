@@ -19,7 +19,7 @@ const TYPES = {
   BRF:{l:'Bon de retour',     liste:'/achats/retours',        t:'Bons de retour'},
   FA: {l:'Facture d\'achat',  liste:'/achats/factures',       t:'Factures d\'achat', f:1}
 };
-const AUJ = '14/08/2026';
+const AUJ = DATE_SYS.fr;
 const MOTIFS = ['Produit endommagé','Erreur de livraison','Non conforme à la commande','Date limite dépassée','Surplus de livraison'];
 const DEPOTS = ['DEP-ACHAT','DEP-RESERVE','DEP-VENTE'];
 LISTE_TYPE.BRF = ['Achats','Bons de retour'];

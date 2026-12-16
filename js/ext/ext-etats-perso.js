@@ -18,7 +18,7 @@ const H = (fn,...a) => esc(fn+'('+a.map(x=>x&&x.__js?x.__js:JSON.stringify(x)).j
 const pad2 = n => String(n).padStart(2,'0');
 const ymd = (y,m,d) => y+'-'+pad2(m)+'-'+pad2(d);
 const iso = d => { const s=String(d||''); if(/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0,10); const m=/^(\d{2})\/(\d{2})\/(\d{4})/.exec(s); return m?m[3]+'-'+m[2]+'-'+m[1]:''; };
-const AUJ = () => iso(typeof aujourdhui!=='undefined'?aujourdhui:'14/08/2026');
+const AUJ = () => iso(aujourdhui);
 const moi = () => S.role;
 const nomU = r => (ROLES[r]||{}).u||r;
 const MOISL = ['Janv.','Févr.','Mars','Avr.','Mai','Juin','Juil.','Août','Sept.','Oct.','Nov.','Déc.'];
@@ -261,8 +261,8 @@ function svgChart(st,extra,ctx){ const G=st.gr||{}, kind=G.kind||'bar', pal=G.pa
 
 /* ══ 6. Enregistrement, droits ══ */
 const GROUPES = {direction:['Direction',['GERANT','ADMIN']],ventes:['Ventes et caisse',['VENDEUR','CAISSIER','RESP_CAISSE']],achats:['Achats',['ACHETEUR']],stock:['Stock',['GEST_STOCK']],finance:['Finance',['COMPTABLE']]};
-const charger = () => { try { const L=JSON.parse(localStorage.getItem(LS)||'null'); return Array.isArray(L)?L:null; } catch(e){ return null; } };
-const sauver = () => { try { localStorage.setItem(LS, JSON.stringify(X.epL)); return true; } catch(e){ toast('Enregistrement impossible','Le stockage local du navigateur est indisponible ou plein.','err'); return false; } };
+const charger = () => { try { const L=JSON.parse(STOCKAGE.getItem(LS)||'null'); return Array.isArray(L)?L:null; } catch(e){ return null; } };
+const sauver = () => { try { STOCKAGE.setItem(LS, JSON.stringify(X.epL)); return true; } catch(e){ toast('Enregistrement impossible','Le stockage local du navigateur est indisponible ou plein.','err'); return false; } };
 const voit = e => { const p=e.partage||{}, r=moi(); if(r==='ADMIN'||e.createur===r||p.mode==='tous') return true;
   if(p.mode==='users') return (p.users||[]).indexOf(r)>=0; if(p.mode==='groupe') return (p.groupes||[]).some(g=>(GROUPES[g]||[0,[]])[1].indexOf(r)>=0); return false; };
 const sourcesDe = e => e.type==='dash' ? ((e.db||{}).items||[]).map(it=>it.ref?((X.epL.find(x=>x.id===it.ref)||{}).src):(it.cfg||{}).src).filter(Boolean) : [e.src];

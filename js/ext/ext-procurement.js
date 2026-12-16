@@ -11,7 +11,7 @@
    ═══════════════════════════════════════════════════════════════════ */
 (function(){
 const W = window, A = W.DV_API; if(!A || typeof SCR==='undefined') return;
-const AUJ = typeof aujourdhui!=='undefined' ? aujourdhui : '14/08/2026';
+const AUJ = aujourdhui;
 
 /* ── Données de démonstration : marchés attribués du PPM 2026 ── */
 X.proc = X.proc || {ty:'BC', q:'', sel:''};

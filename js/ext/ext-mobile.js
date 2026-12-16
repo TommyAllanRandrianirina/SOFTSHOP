@@ -279,7 +279,7 @@ W.mobEnregistrer = () => {
   if(md==='liv') d.lignes.forEach(l=>{ const x=t.arts.find(y=>y.r===l.a); if(x) x.vd+=l.q; });   /* stock du véhicule décompté sur l'appareil */
   let s=arretDe(t, d.t); if(t && !s){ s={cl:d.t, st:'À visiter'}; t.stops.push(s); }   /* livraison sur circuit : le client servi devient un arrêt */
   if(s) s.st = md==='liv' ? 'Livré' : 'Commande prise';
-  const o={id:'CM-MOB-00'+(12+M.queue.length+M.synchro.length), kind:md, tour:t?t.id:'', doc:clone(d), h:(typeof heureNow==='function'?heureNow().slice(0,11):'14/08'), gps:gpsDe(d.t), vendeur:M.vendeur};
+  const o={id:'CM-MOB-00'+(12+M.queue.length+M.synchro.length), kind:md, tour:t?t.id:'', doc:clone(d), h:(typeof heureNow==='function'?heureNow().slice(0,11):DATE_SYS.jjmm), gps:gpsDe(d.t), vendeur:M.vendeur};
   M.queue.push(o); M.d=brouillon(); M.sel={}; M.ecran='client';
   if(M.online) mobSync(); else { render(); toast(md==='liv'?'Livraison enregistrée sur l\'appareil':'Bon de commande enregistré sur l\'appareil',
     o.id+' · '+F(o.doc.ttc)+' Ar TTC · transmis à la prochaine synchronisation','ok'); }
@@ -289,7 +289,7 @@ W.mobSync = () => {
   if(!M.online) return toast('Pas de réseau','Activez « Réseau disponible » pour synchroniser','err');
   const crees=[];
   M.queue.forEach(o=>{
-    const base={d:'14/08/2026', ec:'', dep:'DEP-VENTE', ref:o.id, rel:0, cr:o.vendeur, site:'Analakely', saisie:true, origine:'Mobile '+o.id+(o.tour?' · tournée '+o.tour:'')+' · GPS '+o.gps};
+    const base={d:DATE_SYS.fr, ec:'', dep:'DEP-VENTE', ref:o.id, rel:0, cr:o.vendeur, site:'Analakely', saisie:true, origine:'Mobile '+o.id+(o.tour?' · tournée '+o.tour:'')+' · GPS '+o.gps};
     const cree = (ty, tyl, etat) => { const n=A.prochainNo(ty);
       DB.docs.unshift(Object.assign(clone(o.doc), base, {n:n, ty:ty, tyl:tyl, e:etat[0], el:etat[1], rr: ty==='FV'?o.doc.ttc:0}));
       const r={id:o.id, n:n, ty:ty, tyl:tyl, t:o.doc.t, ttc:o.doc.ttc}; crees.push(r);

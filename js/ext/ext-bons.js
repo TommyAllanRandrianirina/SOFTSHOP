@@ -7,7 +7,7 @@
 (function(){
 const W = window, FID = () => W.FID_API;
 const jour = s => { const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(s||'').trim()); return m ? Date.UTC(+m[3],+m[2]-1,+m[1]) : NaN; };
-const AUJ = '14/08/2026';
+const AUJ = DATE_SYS.fr;
 const B = X.bons = [
   {n:'BA-2026-0001', m:50000, cl:'', emis:'01/08/2026', valid:'31/12/2026', st:'Émis', usage:''},
   {n:'BA-2026-0002', m:20000, cl:'BOUTIQUE TANA CENTRE', emis:'05/08/2026', valid:'30/09/2026', st:'Émis', usage:''},

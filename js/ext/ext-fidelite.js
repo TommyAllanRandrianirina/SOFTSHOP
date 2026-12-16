@@ -117,7 +117,7 @@ function formRegle(){
 }
 
 /* ── Écran ── */
-X.fidSim = X.fidSim || {cl:'BOUTIQUE TANA CENTRE', date:'14/08/2026', l:[{r:'ART-00412',q:3},{r:'ART-01455',q:24}]};
+X.fidSim = X.fidSim || {cl:'BOUTIQUE TANA CENTRE', date:DATE_SYS.fr, l:[{r:'ART-00412',q:3},{r:'ART-01455',q:24}]};
 xscr('/ventes/fidelite','Fidélité client',['Ventes','Fidélité'],'TIERS_CONSULTATION',()=>{
   const t=xt('fid2');
   const listeClientsFid=clientsVisibles().map(c=>'<label style="display:flex;gap:9px;align-items:center;min-width:0;padding:8px 6px;border-bottom:1px solid var(--line);cursor:pointer"><input type="checkbox" style="box-sizing:border-box;width:16px;height:16px;min-width:16px;padding:0;margin:0;flex:0 0 16px;border:0;border-radius:3px"'+(P.clients.codes.includes(c.c)?' checked':'')+' onchange="fidClientToggle(\''+c.c+'\',this.checked)"><span style="flex:1;min-width:0;line-height:1.35"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(c.n)+'</b><span class="mini" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(c.c)+(c.tel?' · '+esc(c.tel):'')+'</span></span></label>').join('')||'<div class="mini">Aucun client trouvé.</div>';

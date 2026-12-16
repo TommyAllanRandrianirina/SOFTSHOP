@@ -46,7 +46,7 @@ function xmodal(k,fn){ MODALS[k]=fn; }
 const xpied = (ok,fn,lib) => '<button class="b b-s" onclick="closeModal()">Annuler</button><div class="sp"><button class="b b-p" onclick="'+fn+'">'+(lib||'Valider')+'</button></div>';
 const xnum = (v) => { const n=NUM(v); return isNaN(n)?0:n; };
 const xfin = (m) => { closeModal(); render(); if(m) toast(m[0],m[1]||'',m[2]||'ok'); };
-const aujourdhui = '14/08/2026';
+const aujourdhui = DATE_SYS.fr;   /* simulée ou réelle : js/date-systeme.js */
 
 /* ── Menus ajoutés ─────────────────────────────────────────────────── */
 IC.prod = '<path d="M3 21V9l6 4V9l6 4V5h6v16z"/><path d="M7 17h2M12 17h2M17 17h2"/>';
@@ -86,7 +86,7 @@ const PARAM_GROUPES = [
   ['Règles de gestion', ['/parametrage/modes-paiement','/parametrage/mobile-money','/parametrage/numerotation','/parametrage/validite','/parametrage/langues'], 'regles'],
   ['Étiquettes et impression', ['/parametrage/codes-barres','/parametrage/qr-codes','/parametrage/modeles'], 'etiq'],
   ['Système et données', ['/parametrage/imports','/parametrage/audit','/parametrage/licence','/parametrage/modules',
-                          '/parametrage/notifications'], 'systeme']
+                          '/parametrage/notifications','/parametrage/base-donnees'], 'systeme']
 ];
 
 /* Alertes ajoutées (§7). */

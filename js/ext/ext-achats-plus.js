@@ -112,7 +112,7 @@ W.brSave=()=>{
   if(BR_FORM.mode==='new'){
     const max=(DB.retoursFrn||[]).reduce((m,r)=>{ const p=parseInt(r.n.split('-')[2]||0); return p>m?p:m; },0);
     f.n='BRF-2026-'+String(max+1).padStart(4,'0');
-    f.d=new Date().toLocaleDateString('fr-FR');
+    f.d=DATE_SYS.fr;
     DB.retoursFrn.push({...f});
     toast('Bon de retour '+f.n+' créé.','ok');
   } else {
@@ -259,7 +259,7 @@ W.rfSave=()=>{
   if(RF_FORM.mode==='new'){
     const max=(DB.reglFrn||[]).reduce((m,r)=>{ const p=parseInt(r.n.split('-')[2]||0); return p>m?p:m; },0);
     f.n='RF-2026-'+String(max+1).padStart(4,'0');
-    f.d=new Date().toLocaleDateString('fr-FR');
+    f.d=DATE_SYS.fr;
     DB.reglFrn.push({...f,factures:facs,m:+f.m});
     toast('Règlement '+f.n+' enregistré.','ok');
   } else {

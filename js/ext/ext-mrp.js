@@ -12,7 +12,7 @@ const q1  = s => String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
 
 /* ── Données : stock et paramètres par produit, commandes, commandes d'achat ── */
 const MR = X.mrp = {
-  today:'14/08',
+  today:DATE_SYS.jjmm,
   par:{h:30, min:true, of:true, arr:true},
   ov:{}, off:{},
   /* produits finis : stock, stock minimal, lot de fabrication, délai de fabrication (jours) */

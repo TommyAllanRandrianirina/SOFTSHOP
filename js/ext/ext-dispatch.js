@@ -299,7 +299,7 @@ window.dsPartager = function(){ const rs=routesJ().filter(r=>r.statut==='Brouill
   if(!rs.length){ toast('Aucun itinéraire à partager','Planifiez d\'abord les itinéraires','warn'); return; }
   const late=rs.reduce((a,r)=>a+r.stops.filter(id=>id!=='DEPOT'&&cmd(id).late>0).length,0);
   rs.forEach(r=>{ r.statut='Partagé'; r.stops.forEach(id=>{ if(id==='DEPOT') return; const c=cmd(id);
-      X.ds.notif.unshift({h:'14/08 '+heure(),cl:c.cl,msg:'SMS · livraison prévue le '+c.date+' vers '+HM(c.deb)+' ('+r.ch+')'}); });
+      X.ds.notif.unshift({h:DATE_SYS.jjmm+' '+heure(),cl:c.cl,msg:'SMS · livraison prévue le '+c.date+' vers '+HM(c.deb)+' ('+r.ch+')'}); });
     r.stops.forEach(id=>{ if(id==='DEPOT') return; const c=cmd(id); if(c.cmdCli&&!c.liv&&window.cmdVersBl){ const l=cmdVersBl(c.cmdCli,1); if(l) c.liv=l.n; } });
     const reels=lier(r);
     if(reels.length){ const tid=tourId(); X.tour.push({id:tid,date:r.jour,zone:(pt(reels[0].cl)||{}).zone||'—',veh:r.veh,st:0,ld:[],sc:[]}); reels.forEach(c=>{ const l=livDe(c.liv); if(l) l.tour=tid; }); r.tour=tid; } });
@@ -332,7 +332,7 @@ window.dsRetard = function(){ const m=mb(), r=route(m.querySelector('[data-k=dr]
   if(!r){ toast('Aucun itinéraire partagé','Partagez d\'abord les itinéraires','err'); return; }
   if(!(d>0&&d<=240)){ toast('Retard invalide','Entre 1 et 240 minutes','err'); return; }
   r.decal=(r.decal||0)+d; recalc(r); let n=0;
-  r.stops.forEach(id=>{ if(id==='DEPOT') return; const c=cmd(id); if(c.etat!=='Livré'){ n++; X.ds.notif.unshift({h:'14/08 '+heure(),cl:c.cl,msg:'SMS · nouvelle heure d\'arrivée vers '+HM(c.deb)+' (retard de '+d+' min)'}); } });
+  r.stops.forEach(id=>{ if(id==='DEPOT') return; const c=cmd(id); if(c.etat!=='Livré'){ n++; X.ds.notif.unshift({h:DATE_SYS.jjmm+' '+heure(),cl:c.cl,msg:'SMS · nouvelle heure d\'arrivée vers '+HM(c.deb)+' (retard de '+d+' min)'}); } });
   xfin(['Retard enregistré',r.ch+' : '+n+' client(s) prévenu(s) par SMS','warn']); };
 xmodal('ds-import',()=>({s:'m',t:'Importer des commandes',b:'<div class="f"><label>Source</label><select data-k="src"><option>Fichier CSV de commandes</option><option>Ventes en ligne (portail)</option><option>Commandes mobiles</option></select></div>'
   +xnote(X.ds.pool.length?'<b>'+X.ds.pool.length+'</b> commande(s) prêtes à être importées (clients localisés par GPS).':'Aucune nouvelle commande à importer.','i'),f:xpied(1,'dsImporter()','Importer')}));

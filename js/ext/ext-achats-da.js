@@ -88,7 +88,7 @@ window.daValider=function(num){
   if(S&&S.route==='/achats/demandes-achat')render();
 };
 window.daNouveau=function(){
-  DA.cur=null;var t=new Date();
+  DA.cur=null;var t=DATE_SYS.date();
   var dd=String(t.getDate()).padStart(2,'0'),mm=String(t.getMonth()+1).padStart(2,'0'),yyyy=t.getFullYear();
   var sd=(window.S&&S.site)||'Antananarivo';
   var cr=(window.S&&S.user&&S.user.nm)||'';

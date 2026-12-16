@@ -131,7 +131,7 @@
       f:'<button class="b b-s" onclick="closeModal()">Continuer la saisie</button><div class="sp"><button class="b b-s" onclick="habAnnuler()">Abandonner les modifications</button></div>'}; });
   const fin = () => { H.pending=null; H.sess=null; H.prixEdit=false; closeModal(); render(); };
   function trace(p, etat, par, com){ const d={id:'VAL-'+String(++H.seq).padStart(4,'0'), dom:p.dom, lib:p.lib, perm:p.perm, par:ROLES[S.role].u, role:ROLES[S.role].n,
-      date:'14/08/2026 '+new Date().toTimeString().slice(0,5), resume:p.resume, etat:etat, valideur:par||'', com:com||'', motif:'', nouveau:p.nouveau, avant:p.avant, appliquer:p.appliquer, verif:p.verif};
+      date:DATE_SYS.fr+' '+new Date().toTimeString().slice(0,5), resume:p.resume, etat:etat, valideur:par||'', com:com||'', motif:'', nouveau:p.nouveau, avant:p.avant, appliquer:p.appliquer, verif:p.verif};
     H.demandes.unshift(d); return d; }
   W.habConfirmer = () => { const p=H.pending, id=String((document.getElementById('hab-id')||{}).value||'').trim().toLowerCase(), mdp=(document.getElementById('hab-mdp')||{}).value||'';
     const c=comptes(p.perm).find(x=>x.id===id);

@@ -31,7 +31,7 @@ function filtrerTranche(i){
 }
 SCR['/tiers/encours'] = {
   t:'Encours et impayés', perm:'TIERS_CONSULTATION', bc:['Tiers','Encours et impayés'],
-  sub:()=>'Balance âgée · 4 clients · arrêtée au 14/08/2026',
+  sub:()=>'Balance âgée · 4 clients · arrêtée au '+DATE_SYS.fr,
   acts:()=>'<button class="b b-p" onclick="modal(\'relance\')">Éditer les relances</button>'
     +'<button class="b b-s" onclick="modal(\'export\')">Exporter</button>',
   r(){

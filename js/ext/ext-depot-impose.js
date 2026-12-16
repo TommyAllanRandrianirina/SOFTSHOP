@@ -20,9 +20,9 @@ const DI = X.depImp = {actif:false, aff:{}, emp:{}};
 /* reprise des anciens réglages (un dépôt par site) : une ligne par site, sans perte de la date ni de l'état */
 const migrer = s => { const A={}; Object.keys(s.art||{}).forEach(r=>{ A[r]=Object.keys(s.art[r]).map(site=>({site:site, dep:s.art[r][site],
   dt:((s.dt||{})[r]||{})[site]||'', on:!((s.inact||{})[r]||{})[site]})); }); return A; };
-try { const s=JSON.parse(localStorage.getItem(KEY)||'null'); if(s){ DI.actif=!!s.actif; DI.aff=s.aff||migrer(s); DI.emp=s.emp||{}; } } catch(e){ /* réglages illisibles : fonction désactivée */ }
+try { const s=JSON.parse(STOCKAGE.getItem(KEY)||'null'); if(s){ DI.actif=!!s.actif; DI.aff=s.aff||migrer(s); DI.emp=s.emp||{}; } } catch(e){ /* réglages illisibles : fonction désactivée */ }
 const sauver = () => { Object.keys(DI.aff).forEach(r=>{ if(!DI.aff[r].length) delete DI.aff[r]; });
-  try { localStorage.setItem(KEY, JSON.stringify({actif:DI.actif, aff:DI.aff, emp:DI.emp})); } catch(e){ /* stockage indisponible : réglages de la session */ } };
+  try { STOCKAGE.setItem(KEY, JSON.stringify({actif:DI.actif, aff:DI.aff, emp:DI.emp})); } catch(e){ /* stockage indisponible : réglages de la session */ } };
 /* date du jour de la maquette (aujourdhui, ext-core.js) au format du champ date */
 const jourIso = () => String(aujourdhui).split('/').reverse().join('-');
 const frDate = v => v ? v.split('-').reverse().join('/') : '';

@@ -23,7 +23,7 @@ SCR['/pilotage'] = {
     +'<button class="b b-s" onclick="toast(\'Impression\',\'En-tête de société incluse (PIL-09)\')">Imprimer</button>',
   r(){
     if(S.state==='loading') return '<div class="grid">'+Array(6).fill('<div class="card c4"><div class="skel" style="height:14px;width:50%;margin-bottom:10px"></div><div class="skel" style="height:30px;width:70%"></div></div>').join('')+'</div>';
-    if(S.state==='empty') return emptyState('Aucune activité sur la période sélectionnée','Aucun document validé entre le 01/08/2026 et le 14/08/2026.','<button class="b b-p" onclick="toast(\'Période élargie\')">Élargir à cet exercice</button>');
+    if(S.state==='empty') return emptyState('Aucune activité sur la période sélectionnée','Aucun document validé entre le 01/'+DATE_SYS.fr.slice(3)+' et le '+DATE_SYS.fr+'.','<button class="b b-p" onclick="toast(\'Période élargie\')">Élargir à cet exercice</button>');
     const kpi=(l,v,u,c1,c2)=>'<div class="card c3 kpi"><div class="l">'+l+'</div><div class="v">'+v+' <span class="u">'+u+'</span></div>'
       +'<div class="cmp"><span class="'+(c1[0]==='+'?'up':'dn')+'">'+c1+'</span><span style="color:var(--ink-3)">'+c2+'</span></div></div>';
     return barreFiltres('/pilotage','Réinitialiser')

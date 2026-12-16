@@ -13,16 +13,16 @@ const ZONES = ['Réception','Réserve','Picking','Expédition','Quarantaine'];
 const ZC = {Réception:'#455D9C',Réserve:'#575D8F',Picking:'#047857',Expédition:'#AA9E39',Quarantaine:'#BE123C'};
 const OPS = ['Lova Andry','Solo Rabary','Jean Rakoto','Hanta Rasolo'];
 const TYPES = ['Rangement','Picking','Réappro','Comptage'];
-const TODAY = new Date(2026,7,14);
+const TODAY = DATE_SYS.date();
 const jd = d => Math.round((d-TODAY)/864e5);
 const fd = d => d?String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear():'—';
 const pd = s => { const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(s).trim()); if(!m) return null; const d=new Date(+m[3],+m[2]-1,+m[1]); return d.getMonth()===+m[2]-1?d:null; };
-const addJ = n => new Date(TODAY.getTime()+n*864e5);
+const addJ = n => new Date(2026,7,14+n);   /* péremptions de démonstration : fixes, quel que soit le mode de date */
 const hsh = s => [...s].reduce((a,c)=>a+c.charCodeAt(0),0);
 const q1 = s => String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;');
 const nid = (p,w) => p+'-'+String((W.n[p]=(W.n[p]||0)+1)+(w||0)).padStart(4,'0');
 const alerte = (l,t,m,r) => DB.alertes.unshift({l:l,t:t,m:m,a:'à l\'instant',r:r,u:1});
-const hh = () => '14/08 '+heure();
+const hh = () => DATE_SYS.jjmm+' '+heure();
 
 /* ── Données : emplacements ── */
 /* Emplacement WMS = emplacement du dépôt (Paramétrage › Dépôts, ext-depots.js) : dépôt, allée (code), travée (rack), niveau, position */
@@ -239,7 +239,7 @@ window.wRecOk = id => { const r=W.rec.find(x=>x.id===id), m=mb(), g=k=>m.querySe
     let d=null; if(perissable(x.a)&&q>0){ d=pd(dd); if(!d){ toast('DLC obligatoire',art(x.a).d+' : format jj/mm/aaaa','err'); return; } if(jd(d)<0){ toast('Produit périmé',art(x.a).d+' : DLC dépassée','err'); return; } }
     lines.push({a:x.a,q:q,lot:lot,d:d,ok:ok}); }
   const quai=g('qu').value; let rang=0, quar=0;
-  lines.forEach(L=>{ if(!L.q) return; W.lot[L.lot]=W.lot[L.lot]||{art:L.a,dlc:L.d,statut:L.ok?'Libre':'Quarantaine',recu:'14/08/2026',fourn:r.fourn};
+  lines.forEach(L=>{ if(!L.q) return; W.lot[L.lot]=W.lot[L.lot]||{art:L.a,dlc:L.d,statut:L.ok?'Libre':'Quarantaine',recu:DATE_SYS.fr,fourn:r.fourn};
     if(L.ok){ addRow(quai,L.a,L.lot,L.q); const s=suggere(L.a,L.q); newTask({type:'Rangement',ref:r.id,art:L.a,lot:L.lot,qte:L.q,de:quai,vers:s.loc||'—',why:s.why,prio:'Normale'}); rang++; }
     else { addRow(zl('Quarantaine',2)||zl('Réception',1),L.a,L.lot,L.q); quar++; } erp(L.a,L.q); mvt('Réception',r.bc,'DEP-RESERVE',L.a,L.q,'WMS'); });
   const bcd=DB.achats.find(a=>a.n===r.bc); if(bcd){ const tot=r.l.every(x=>{ const L=lines.find(y=>y.a===x.a); return L&&L.q>=x.q; }); bcd.el=tot?'Réceptionné':'Partiel'; bcd.e=tot?2:3; }
@@ -384,7 +384,7 @@ xscr('/logistique/retours','Retours clients',['Logistique','Retours clients'],'S
 xmodal('w-rma',n=>{ const bl=n&&livOk(n), cn=CLIENTS().map(c=>c.n); if(bl&&cn.indexOf(bl.cl)<0) cn.push(bl.cl); return {s:'m',t:'Enregistrer un retour client'+(bl?' · '+n:''),b:(bl?xnote('Retour lié au bon de livraison <b>'+n+'</b> (anomalie constatée à la réception).','i'):'')+'<input type="hidden" data-k="lv" value="'+(bl?n:'')+'"><div class="frow fr2"><div class="f"><label>Client</label><select data-k="cl">'+cn.map(c=>'<option'+(bl&&c===bl.cl?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></div><div class="f"><label>Article</label><select data-k="a">'+ARTS().filter(a=>a.q!=null).map(a=>'<option value="'+esc(a.r)+'"'+(bl&&bl.l[0]&&bl.l[0][0]===a.r?' selected':'')+'>'+esc(a.d)+'</option>').join('')+'</select></div></div><div class="frow fr2">'+fld('Quantité',1,{req:1,num:1,k:'q'})+'<div class="f"><label>Motif</label><select data-k="m"><option'+(bl?'':' selected')+'>Produit abîmé</option><option>Erreur de livraison</option><option'+(bl?' selected':'')+'>Non conforme</option><option>DLC courte</option><option>Autre</option></select></div></div>',f:xpied(1,'wRmaOk()','Enregistrer')}; });
 window.wRmaDepuis = n => modal('w-rma',n);
 window.wRmaOk = () => { const m=mb(), g=k=>m.querySelector('[data-k='+k+']').value, q=Math.round(xnum(g('q'))); if(!(q>0)){ toast('Quantité invalide','Indiquez une quantité supérieure à 0','err'); return; }
-  const r={id:nid('RMA'),cl:g('cl'),art:g('a'),qte:q,motif:g('m'),dec:null,liv:g('lv')}; r.lot='RET-'+r.id.slice(-4); r.quai=zl('Réception',3); if(!r.quai) return zlKo('Réception'); W.lot[r.lot]={art:r.art,dlc:null,statut:'Libre',recu:'14/08/2026',fourn:'Retour '+r.cl}; addRow(r.quai,r.art,r.lot,q); W.rma.unshift(r); xfin(['Retour enregistré',r.id+' · '+q+' × '+art(r.art).d+' au quai '+r.quai+'']); };
+  const r={id:nid('RMA'),cl:g('cl'),art:g('a'),qte:q,motif:g('m'),dec:null,liv:g('lv')}; r.lot='RET-'+r.id.slice(-4); r.quai=zl('Réception',3); if(!r.quai) return zlKo('Réception'); W.lot[r.lot]={art:r.art,dlc:null,statut:'Libre',recu:DATE_SYS.fr,fourn:'Retour '+r.cl}; addRow(r.quai,r.art,r.lot,q); W.rma.unshift(r); xfin(['Retour enregistré',r.id+' · '+q+' × '+art(r.art).d+' au quai '+r.quai+'']); };
 xmodal('w-rma-dec',id=>{ const r=W.rma.find(x=>x.id===id); return {s:'s',t:'Décision · '+id,b:xnote(esc(r.qte+' × '+art(r.art).d)+' · '+esc(r.motif),'i')+'<div class="f"><label>Décision <span class="req">*</span></label><select data-k="d"><option>Remis en stock</option><option>Quarantaine</option><option>Rebut</option><option>Retour fournisseur</option></select></div>',f:xpied(1,'wRmaDec(\''+id+'\')','Appliquer')}; });
 window.wRmaDec = id => { const r=W.rma.find(x=>x.id===id), d=mb().querySelector('[data-k=d]').value;
   if(d==='Remis en stock'){ const s=suggere(r.art,r.qte); if(!s.loc){ toast('Aucun emplacement libre','Libérez de la place ou choisissez la quarantaine','err'); return; } if(takeRow(r.quai,r.art,r.lot,r.qte)) addRow(s.loc,r.art,r.lot,r.qte); erp(r.art,r.qte,'DEP-VENTE'); mvt('Réception','RETOUR '+r.id,'DEP-VENTE',r.art,r.qte,'WMS'); }
