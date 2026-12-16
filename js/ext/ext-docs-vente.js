@@ -66,25 +66,32 @@ const symb = d => d && d.dev ? (typeof signeDevise==='function' ? signeDevise(d.
 const decD = d => d && d.dev ? (typeof decDevise==='function' ? decDevise(d.dev) : 2) : 0;
 const rndD = (d,v) => { const p=Math.pow(10,decD(d)); return Math.round(v*p)/p; };
 const FM = (d,v) => d && d.dev ? new Intl.NumberFormat('fr-FR',{minimumFractionDigits:decD(d),maximumFractionDigits:decD(d)}).format(v||0) : F(v||0);
-/* Cours proposé : celui saisi à la date du document pour la devise ; à défaut le dernier cours antérieur */
+/* Cours proposé : celui saisi à la date du document pour la devise ; à défaut le cours antérieur le plus proche ;
+   0 si aucun : la pièce reste en brouillon (validation refusée) tant qu'un cours n'est pas enregistré ou saisi */
 const coursInfo = (code, date) => typeof coursDevise==='function' ? coursDevise(code, date) : null;
-const coursPropose = (code, date) => { const c=coursInfo(code, date); return c ? c.cours : 1; };
-const enDevise = (d,ar) => d && d.dev ? rndD(d, ar/coursDe(d)) : ar;   /* prix du tarif (tenue) → devise */
+const coursPropose = (code, date) => { const c=coursInfo(code, date); return c ? c.cours : 0; };
+const sansCours = d => !!(d && d.dev && !(+d.cours>0));
+const msgSansCours = d => 'Aucun cours '+d.dev+' au '+d.d+' ni avant cette date : enregistrez-le dans Comptabilité › Devises et cours, ou saisissez le cours dans l\'en-tête';
+const enDevise = (d,ar) => !(d && d.dev) ? ar : sansCours(d) ? 0 : rndD(d, ar/coursDe(d));   /* prix du tarif (tenue) → devise */
+/* Devises proposées : devise de tenue et devises actives ; celle de la pièce reste affichée si elle a été désactivée */
+const optsDevise = d => { const P=PRINC(), lib=c=>c+' ('+(typeof signeDevise==='function'?signeDevise(c):c)+')', L=DEVISES();
+  return [['', P.code+' ('+BASE()+') — devise de tenue']].concat(L.map(c=>[c, lib(c)]), d.dev && L.indexOf(d.dev)<0 ? [[d.dev, lib(d.dev)+' — inactive']] : []); };
+const coursTxt = d => !d.dev ? '1' : sansCours(d) ? '' : FQ(coursDe(d));
+/* Origine du cours, affichée à côté du champ ; pièce validée : date du cours figé (d.coursDate) */
+const hintCours = (d, modif) => { if(!d.dev) return 'Devise de tenue';
+  if(!modif) return d.coursManuel ? 'Cours saisi manuellement' : d.coursDate ? 'Cours du '+esc(d.coursDate) : '';
+  const ci = coursInfo(d.dev, d.d);
+  return d.coursManuel ? '<span style="color:var(--warn);font-weight:600">Cours modifié pour cette pièce</span> · '+(ci ? 'cours du '+esc(ci.date)+' : '+FQ(ci.cours) : 'aucun cours enregistré à cette date ni avant')
+    : !ci ? '<span style="color:var(--danger);font-weight:600">Aucun cours '+esc(d.dev)+' au '+esc(d.d)+' ni avant</span> · Comptabilité › Devises et cours'
+    : 'Cours du '+esc(ci.date)+(ci.exact ? '' : ' (aucun cours au '+esc(d.d)+')'); };
 /* Champs « Devise » et « Cours » de l'en-tête ; fnDev / fnCours : gestionnaires globaux (vente ou achat) */
 const champsDevise = (d, modif, fnDev, fnCours) => {
-  const P = PRINC(), opts = [['', P.code+' ('+BASE()+') — devise de tenue']].concat(DEVISES().map(c=>[c, c+' ('+(typeof signeDevise==='function'?signeDevise(c):c)+')']));
-  if(d.dev && !opts.some(o=>o[0]===d.dev)) opts.push([d.dev, d.dev]);
-  const ci = d.dev ? coursInfo(d.dev, d.d) : null, prop = ci ? ci.cours : 1;
-  const hint = !ci ? '<span style="color:var(--warn);font-weight:600">Aucun cours saisi pour '+esc(d.dev)+'</span> · Comptabilité › Devises'
-    : +d.cours!==prop || d.coursManuel ? '<span style="color:var(--warn);font-weight:600">Cours modifié pour cette pièce</span> · cours '+(ci.exact?'du '+esc(ci.date):'connu')+' : '+FQ(prop)
-    : ci.exact ? 'Cours du '+esc(ci.date)+' (Comptabilité › Devises)'
-    : '<span style="color:var(--warn)">Pas de cours au '+esc(d.d)+'</span> · '+(ci.posterieur?'premier':'dernier')+' cours connu, du '+esc(ci.date);
   return '<div class="frow fr2"><div class="f"><label>Devise de saisie</label>'
-    +(modif ? xsel(opts, d.dev||'', fnDev+'(\''+d.n+'\',this.value)') : '<input value="'+esc(d.dev||P.code+' ('+BASE()+')')+'" readonly>')
+    +(modif ? xsel(optsDevise(d), d.dev||'', fnDev+'(\''+d.n+'\',this.value)') : '<input value="'+esc(d.dev||PRINC().code+' ('+BASE()+')')+'" readonly>')
     +'<span class="hint">Prix, montants, totaux et échéances saisis dans cette devise</span></div>'
     +'<div class="f"><label>Cours'+(d.dev?' (1 '+esc(d.dev)+' = … '+esc(BASE())+')':'')+'</label>'
-    +(d.dev ? '<input class="num" value="'+FQ(coursDe(d))+'"'+(modif?' onchange="'+fnCours+'(\''+d.n+'\',this.value)"':' readonly')+'>'
-      +'<span class="hint">'+hint+'</span>'
+    +(d.dev ? '<input class="num" value="'+coursTxt(d)+'" placeholder="Cours à saisir"'+(modif?' onchange="'+fnCours+'(\''+d.n+'\',this.value)"':' readonly')+'>'
+      +'<span class="mini">'+hintCours(d, modif)+'</span>'   /* toujours visible (les .hint sont masqués par components.css) */
       : '<input value="1 (devise de tenue)" readonly>')+'</div></div>'; };
 /* ── Champ date de l'en-tête : même principe que les dates d'échéance ──
    calendrier ou saisie directe (champ date du navigateur) ; pendant la frappe la valeur est enregistrée sans
@@ -108,13 +115,35 @@ document.addEventListener('focusin', e => { const p=datePend; if(!p || e.target=
   if(e.target && e.target.tagName==='BUTTON') return;    /* un clic sur un bouton ne doit pas être perdu par un rendu */
   datePend=null; if(typeof W[p.f]==='function') W[p.f](p.n); });
 const dateOk = s => /^\d{2}\/\d{2}\/\d{4}$/.test(String(s||''));
-/* Date du document modifiée : le cours repasse à celui de la nouvelle date (sauf cours saisi à la main) */
-const coursALaDate = (d, reprix) => { if(!d.dev || d.coursManuel) return false; const c=coursPropose(d.dev, d.d);
-  if(c===+d.cours) return false; d.cours=c; reprix(d); return true; };
+/* Cours appliqué à la pièce : lignes du tarif reconverties ; un prix saisi reste en devise, sauf prix en attente de conversion
+   (l.puTenue, en devise de tenue : changement de devise, conservé tant que la pièce n'a pas de cours) */
+function appliquerCours(d, c, reprix){ const ci = d.dev ? coursInfo(d.dev, d.d) : null;
+  d.cours = c; d.coursPour = d.d; d.coursDate = ci ? ci.date : '';   /* coursPour : date de la pièce ; coursDate : date du cours proposé */
+  d.lignes.forEach(l=>{ if(l.puTenue==null) return; if(c>0){ l.pu = rndD(d, l.puTenue/c); delete l.puTenue; } else l.pu = 0; });
+  reprix(d); }
+/* Cours saisi (en-tête, Informations générales, import Excel) : manuel s'il diffère du cours de la date */
+const fixerCours = (d, c, reprix) => { d.coursManuel = c!==coursPropose(d.dev, d.d); appliquerCours(d, c, reprix); };
+/* Brouillon : cours de la date du document. Une saisie manuelle est conservée tant que la date et la devise ne changent pas */
+const coursALaDate = (d, reprix) => { if(!d.dev || (d.coursManuel && d.coursPour===d.d)) return false;
+  const ci=coursInfo(d.dev, d.d), c=ci?ci.cours:0;
+  if(!d.coursManuel && c===+d.cours && d.coursPour===d.d && d.coursDate===(ci?ci.date:'')) return false;
+  d.coursManuel = false; appliquerCours(d, c, reprix); return true; };
+/* Cours ou devise modifiés au paramétrage : pièces en brouillon de la liste L recalculées (N° rendus) ; pièces validées : cours figé */
+const majBrouillons = (L, code, tout, reprix, calc) => L.filter(d=>d.e===1 && d.dev===code && Array.isArray(d.lignes)).filter(d=>{
+  const ch=coursALaDate(d, reprix); if(!ch && !tout) return false; if(!ch) reprix(d); calc(d); return true; }).map(d=>d.n);
+/* Messages communs aux ventes et aux achats */
+const toastDevise = d => sansCours(d) ? toast('Cours manquant', msgSansCours(d),'warn')
+  : toast('Devise de saisie', d.dev ? d.dev+' · cours '+FQ(coursDe(d))+' Ar'+(d.coursDate?' du '+d.coursDate:'')+' · prix des lignes convertis' : PRINC().lib+' (devise de tenue)','ok');
+const toastDateCours = d => sansCours(d) ? toast('Cours manquant', msgSansCours(d),'warn')
+  : toast('Cours à la date du document', '1 '+d.dev+' = '+FQ(d.cours)+' '+BASE()+' · cours du '+d.coursDate,'ok');
+/* Cours saisi dans l'en-tête : contrôlé, tracé s'il est modifié */
+const saisirCours = (d, v, reprix) => { const c=xnum(v);
+  if(!(c>0)){ toast('Cours invalide','Saisissez un cours supérieur à 0','err'); render(); return false; }
+  fixerCours(d, c, reprix); if(d.coursManuel && W.devTracer) devTracer(d.dev, coursPropose(d.dev, d.d), c, 'Modification manuelle sur '+d.n); return true; };
 /* Bloc « Contre-valeur en Ar » du pied (pièce en devise) */
 const contreValeur = (d, pre) => !d.dev ? '' :
   '<div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)">'
-  +'<div class="tr mini"><span>Contre-valeur en '+BASE()+' · cours '+FQ(coursDe(d))+'</span><b></b></div>'
+  +'<div class="tr mini"><span>Contre-valeur en '+BASE()+' · '+(sansCours(d)?'cours manquant':'cours '+FQ(coursDe(d)))+'</span><b></b></div>'
   +'<div class="tr"><span>Total HT</span><b id="'+pre+'-ar-ht">'+F(d.ht)+' '+BASE()+'</b></div>'
   +'<div class="tr"><span>Taxes</span><b id="'+pre+'-ar-tva">'+F(d.tva)+' '+BASE()+'</b></div>'
   +'<div class="tr"><span>Total TTC</span><b id="'+pre+'-ar-ttc">'+F(d.ttc)+' '+BASE()+'</b></div></div>';
@@ -122,9 +151,10 @@ const majContreValeur = (d, pre) => { const put=(id,v)=>{ const e=document.getEl
   put(pre+'-ar-ht', F(d.ht)+' '+BASE()); put(pre+'-ar-tva', F(d.tva)+' '+BASE()); put(pre+'-ar-ttc', F(d.ttc)+' '+BASE()); };
 /* Changement de devise : lignes du tarif repassées au nouveau cours, prix saisis convertis ; échéancier remis à zéro */
 function changerDevise(d, code, reprix){
-  const k0 = coursDe(d), d0 = {dev:d.dev}; d.dev = code||''; d.cours = d.dev ? coursPropose(d.dev, d.d) : 1; d.coursManuel = false; const k1 = coursDe(d);
-  d.lignes.forEach(l=>{ if(l.manuel) l.pu = rndD(d, l.pu*k0/k1); });
-  reprix(d); d.ech = null; if(X.echDoc && X.echDoc.n===d.n) X.echDoc.n='';
+  const k0 = sansCours(d) ? 0 : coursDe(d);
+  d.lignes.forEach(l=>{ if(!l.manuel || l.puTenue!=null) return; if(k0) l.puTenue = l.pu*k0; else l.manuel = false; });   /* prix saisi sans cours : non convertible, prix proposé repris */
+  d.dev = code||''; d.coursManuel = false; appliquerCours(d, d.dev ? coursPropose(d.dev, d.d) : 1, reprix);
+  d.ech = null; if(X.echDoc && X.echDoc.n===d.n) X.echDoc.n='';
 }
 
 /* ── Champs affichés en saisie : paramètre par domaine (vente / achat / stock), mémorisé dans le navigateur ──
@@ -157,7 +187,7 @@ const champsDe = dom => CHAMPS.filter(c=>!c.doms || c.doms.indexOf(dom)>=0);
 const DOM_LIB = {vente:'documents de vente', achat:'documents d\'achat', stock:'documents de stock'};
 const CH_CLE = 'softshop.champsSaisie';
 X.champsSaisie = X.champsSaisie || (()=>{ try { return JSON.parse(localStorage.getItem(CH_CLE)||'{}')||{}; } catch(e){ return {}; } })();
-const voir = (dom,k,d) => { const c=CHAMPS.find(x=>x.k===k); if(c && c.dev && !(d && d.dev)) return false;
+const voir = (dom,k,d) => { const c=CHAMPS.find(x=>x.k===k); if(c && c.dev && (!(d && d.dev) || d.cours===0)) return false;   /* colonnes en Ar : pièce en devise avec un cours */
   const p=X.champsSaisie[dom]; return !p || p[k]==null ? !c || (Array.isArray(c.def) ? c.def.indexOf(dom)>=0 : c.def!==0) : p[k]!==false; };
 const sauverChamps = () => { try { localStorage.setItem(CH_CLE, JSON.stringify(X.champsSaisie)); } catch(e){} };
 MODALS['champs-saisie'] = dom => ({s:'s', t:'Champs affichés en saisie · '+DOM_LIB[dom], b:
@@ -344,7 +374,7 @@ function recalc(d){
     const g=G[k]||(G[k]={tx:t.tx,base:0,m:0}); g.base+=t.base; g.m+=t.m; });
   d.taxes = Object.values(G).map(g=>Object.assign({},g,{base:g.base*sens,m:g.m*sens})); d.tvaD = rndD(d, d.taxes.reduce((s,g)=>s+g.m,0));
   d.ttcD = rndD(d, d.htD + d.tvaD);
-  const k = coursDe(d);                                   /* contre-valeur en Ar (devise de tenue) */
+  const k = sansCours(d) ? 0 : coursDe(d);                /* contre-valeur en Ar (devise de tenue) ; nulle sans cours */
   d.ht = Math.round(d.htD*k); d.tva = Math.round(d.tvaD*k);
   d.ttc = d.ht + d.tva; d.rr = d.ty==='FV' ? d.ttc : 0;
   /* échéancier (ext-param) : tant qu'il n'est pas enregistré, il repart du nouveau total TTC */
@@ -579,7 +609,7 @@ function lignesLectureSeule(h, d){
 }
 base.r = function(){
   let h = rOrig.apply(this, arguments); const d = docCourant();
-  if(!d.saisie) h = lignesLectureSeule(h, d);
+  if(!d.saisie) h = lignesLectureSeule(h, d).replace(ANCRE, ()=>champsDevise(d, false)+ANCRE);   /* devise et cours dans l'en-tête de toutes les pièces */
   if(estAchat(d) || !TYPES[d.ty]) return h;
   h = echeancesApresLignes(h);   /* échéances de paiement (échéancier en plusieurs fois) : après le pied, comme sur les achats */
   if(d.saisie || h.indexOf(ANCRE)<0) return h;
@@ -622,13 +652,11 @@ const reprix = d => d.lignes.forEach(l=>appliquerRegles(d,l));
 W.docvGrille = (n,code) => { const d=docN(n); if(!d) return; d.gr=code; reprix(d); recalc(d); render();
   toast('Grille tarifaire', libGr(code)+' · prix des lignes recalculés','ok'); };
 /* Devise de saisie et cours de la pièce */
-W.docvDevise = (n,code) => { const d=docN(n); if(!d) return; changerDevise(d, code, reprix); recalc(d); render();
-  toast('Devise de saisie', d.dev ? d.dev+' · cours '+FQ(coursDe(d))+' Ar · prix des lignes convertis' : 'Ariary (devise de tenue)','ok'); };
-W.docvCours = (n,v) => { const d=docN(n); if(!d || !d.dev) return; const c=xnum(v);
-  if(!(c>0)){ toast('Cours invalide','Saisissez un cours supérieur à 0','err'); render(); return; }
-  d.coursManuel = c!==coursPropose(d.dev, d.d);   /* cours différent de celui de la date : n'est plus recalculé si la date change */
-  d.cours=c; reprix(d); recalc(d); if(X.echDoc && X.echDoc.n===d.n && !d.ech) X.echDoc.n=''; render();
-  toast('Cours de la pièce', '1 '+d.dev+' = '+FQ(c)+' Ar · lignes du tarif reconverties, prix saisis conservés en '+d.dev,'ok'); };
+W.docvDevise = (n,code) => { const d=docN(n); if(!d) return; changerDevise(d, code, reprix); recalc(d); render(); toastDevise(d); };
+W.docvCours = (n,v) => { const d=docN(n); if(!d || !d.dev || !saisirCours(d, v, reprix)) return;
+  recalc(d); if(X.echDoc && X.echDoc.n===d.n && !d.ech) X.echDoc.n=''; render();
+  toast('Cours de la pièce', '1 '+d.dev+' = '+FQ(d.cours)+' Ar · lignes du tarif reconverties, prix saisis conservés en '+d.dev,'ok'); };
+W.docvMajCours = (code, tout) => majBrouillons(DB.docs, code, tout, reprix, recalc);
 W.docvCatCpt = (n,lib) => { const d=docN(n); if(!d) return; d.catCpt=lib; recalc(d); render();
   const T=taxeClient(d); toast('Catégorie comptable', (lib||'Non renseignée')+' · taxe : '+(T&&T.tx?T.tx.id+' '+tauxLib(T.tx):'taux des articles'),'ok'); };
 /* Ligne de saisie : quantité, prix (règles de Tarifs sauf saisie), remise, montants HT et TTC de la ligne */
@@ -693,20 +721,20 @@ function majRegleLigne(d,i){ const l=d.lignes[i]; appliquerRegles(d,l);
   if(sc) sc.innerHTML=srcLib(l); }
 /* Qté saisie dans le tableau (unité de vente) : prix et remise des paliers recalculés ; nombre de conditionnements déduit */
 W.docvQ  = (n,i,v) => { const d=docN(n), l=d.lignes[i]; l.q = xnum(v)||0; l.nb = l.q/(l.cond?l.cond.qte:1); majRegleLigne(d,i); majTotaux(d,i); };
-W.docvPU = (n,i,v) => { const d=docN(n), l=d.lignes[i]; l.pu = xnum(v)||0; l.manuel=true;
+W.docvPU = (n,i,v) => { const d=docN(n), l=d.lignes[i]; l.pu = xnum(v)||0; l.manuel=true; delete l.puTenue;
   const e=document.getElementById('dv-src-'+i); if(e) e.innerHTML=srcLib(l); majTotaux(d,i); };
 /* P.U. saisi en devise de tenue : P.U. en devise = prix tenue / cours */
 W.docvPUAr = (n,i,v) => { const d=docN(n), l=d.lignes[i]; l.pu = rndD(d, (xnum(v)||0)/coursDe(d)); l.manuel=true; majTotaux(d,i); };
 /* Date du document : cours de la devise à la nouvelle date */
-W.docvDateDoc = n => { const d=docN(n); if(!d || !coursALaDate(d, reprix)) return; recalc(d); render();
-  toast('Cours à la date du document', '1 '+d.dev+' = '+FQ(d.cours)+' '+BASE()+' · '+d.d,'ok'); };
+W.docvDateDoc = n => { const d=docN(n); if(!d || !coursALaDate(d, reprix)) return; recalc(d); render(); toastDateCours(d); };
 W.docvDel = (n,i) => { const d=docN(n); if(!d || d.e!==1) return; X.dvEdit=null; const l=d.lignes.splice(i,1)[0]; recalc(d); render();
   toast('Ligne retirée', artDe(l.a).d, 'ok', ()=>{ d.lignes.splice(i,0,l); recalc(d); render(); }); };
 W.docvValider = n => {
   const d=docN(n); if(!d) return;
   if(!d.t) return toast('Client requis','Choisissez le client','err');
   if(!dateOk(d.d)) return toast('Date du document requise','Saisissez la date ou choisissez-la dans le calendrier','err');
-  datePend = null; coursALaDate(d, reprix);   /* cours de la devise à la date du document */
+  datePend = null; if(coursALaDate(d, reprix)) recalc(d);   /* cours de la devise à la date du document */
+  if(sansCours(d)){ render(); return toast('Cours obligatoire', msgSansCours(d), 'err'); }
   if(!d.lignes.length || d.lignes.some(l=>!(l.q>0))) return toast('Lignes incomplètes','Au moins une ligne, chaque quantité supérieure à 0','err');
   if(d.lignes.some(l=>!(l.pu>0))) return toast('Prix manquant','Chaque ligne doit avoir un prix unitaire','err');
   /* Site, dépôt et emplacements (BL, facture) */
@@ -720,6 +748,8 @@ W.docvSuppr = n => { const i=DB.docs.findIndex(x=>x.n===n); if(i<0) return; cons
 W.DV_API = {TYPES:TYPES, calcPrev:calcPrev, recalc:recalc, appliquerRegles:appliquerRegles, condsArt:condsArt, uniteArt:uniteArt,
   grDefaut:grDefaut, cptDefaut:cptDefaut, libGr:libGr, libCpt:libCpt, taxeClient:taxeClient, txArt:txArt, tauxLib:tauxLib, txLib:txLib,
   htL:htL, ttcL:ttcL, prochainNo:prochainNo, court:court, CATS:CATS,
+  sansCours:sansCours, msgSansCours:msgSansCours, optsDevise:optsDevise, coursTxt:coursTxt, hintCours:hintCours, fixerCours:fixerCours, saisirCours:saisirCours,
+  majBrouillons:majBrouillons, toastDevise:toastDevise, toastDateCours:toastDateCours,
   coursDe:coursDe, symb:symb, FM:FM, rndD:rndD, enDevise:enDevise, champsDevise:champsDevise, contreValeur:contreValeur,
   majContreValeur:majContreValeur, changerDevise:changerDevise, coursALaDate:coursALaDate, champDate:champDate, dateOk:dateOk, coursPropose:coursPropose, BASE:BASE,
   tableLignes:tableLignes, saisieLigne:saisieLigne, majLigneAff:majLigneAff, majPrevAr:majPrevAr, btnChamps:btnChamps, MD:MD, choixTypes:choixTypes,

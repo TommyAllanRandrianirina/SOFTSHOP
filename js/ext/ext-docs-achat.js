@@ -341,13 +341,11 @@ W.acSet = (n,k,v) => { const d=docA(n); if(d && d.e===1) d[k]=v; };
 W.achatFrn = (n,c) => { const d=docA(n); if(!d) return; const f=frnDe(c); d.tc=c; d.t=f?f.n:''; render();
   if(f) toast(f.n, 'Fournisseur de la pièce '+n,'ok'); };
 /* Devise de saisie et cours de la pièce */
-W.achatDevise = (n,code) => { const d=docA(n); if(!d) return; A.changerDevise(d, code, reprix); calc(d); render();
-  toast('Devise de saisie', d.dev ? d.dev+' · cours '+FQ(k(d))+' Ar · prix des lignes convertis' : 'Ariary (devise de tenue)','ok'); };
-W.achatCours = (n,v) => { const d=docA(n); if(!d || !d.dev) return; const c=xnum(v);
-  if(!(c>0)){ toast('Cours invalide','Saisissez un cours supérieur à 0','err'); render(); return; }
-  d.coursManuel = c!==A.coursPropose(d.dev, d.d);   /* cours différent de celui de la date : n'est plus recalculé si la date change */
-  d.cours=c; reprix(d); calc(d); if(X.echDoc && X.echDoc.n===d.n && !d.ech) X.echDoc.n=''; render();
-  toast('Cours de la pièce', '1 '+d.dev+' = '+FQ(c)+' Ar · prix proposés reconvertis, prix saisis conservés en '+d.dev,'ok'); };
+W.achatDevise = (n,code) => { const d=docA(n); if(!d) return; A.changerDevise(d, code, reprix); calc(d); render(); A.toastDevise(d); };
+W.achatCours = (n,v) => { const d=docA(n); if(!d || !d.dev || !A.saisirCours(d, v, reprix)) return;
+  calc(d); if(X.echDoc && X.echDoc.n===d.n && !d.ech) X.echDoc.n=''; render();
+  toast('Cours de la pièce', '1 '+d.dev+' = '+FQ(d.cours)+' Ar · prix proposés reconvertis, prix saisis conservés en '+d.dev,'ok'); };
+W.achatMajCours = (code, tout) => A.majBrouillons(DB.achats, code, tout, reprix, calc);
 W.achatCatCpt = (n,lib) => { const d=docA(n); if(!d) return; d.catCpt=lib; calc(d); render();
   const T=A.taxeClient(d); toast('Catégorie comptable', (lib||'Non renseignée')+' · taxe : '+(T&&T.tx?T.tx.id+' '+A.tauxLib(T.tx):'taux des articles'),'ok'); };
 function lireSaisie(){
@@ -386,12 +384,11 @@ W.acDel = (n,i) => { const d=docA(n); if(!d || d.e!==1) return; X.acEdit=null; c
   toast('Ligne retirée', artDe(l.a).d, 'ok', ()=>{ d.lignes.splice(i,0,l); calc(d); render(); }); };
 /* Qté saisie dans le tableau (unité de vente) : nombre d'unités d'achat déduit (montant au P.U. d'achat) */
 W.acQ   = (n,i,v) => { const d=docA(n), l=d.lignes[i]; l.q = xnum(v)||0; l.nb = l.q/(l.cond?l.cond.qte:1); majTotaux(d,i); };
-W.acPU  = (n,i,v) => { const d=docA(n), l=d.lignes[i]; l.pu = xnum(v)||0; l.manuel=true; majTotaux(d,i); };
+W.acPU  = (n,i,v) => { const d=docA(n), l=d.lignes[i]; l.pu = xnum(v)||0; l.manuel=true; delete l.puTenue; majTotaux(d,i); };
 /* P.U. saisi en devise de tenue : P.U. en devise = prix tenue / cours */
 W.acPUAr = (n,i,v) => { const d=docA(n), l=d.lignes[i]; l.pu = A.rndD(d, (xnum(v)||0)/k(d)); l.manuel=true; majTotaux(d,i); };
 /* Date du document : cours de la devise à la nouvelle date */
-W.achatDateDoc = n => { const d=docA(n); if(!d || !A.coursALaDate(d, reprix)) return; calc(d); render();
-  toast('Cours à la date du document', '1 '+d.dev+' = '+FQ(d.cours)+' '+A.BASE()+' · '+d.d,'ok'); };
+W.achatDateDoc = n => { const d=docA(n); if(!d || !A.coursALaDate(d, reprix)) return; calc(d); render(); A.toastDateCours(d); };
 W.acRem = (n,i,v) => { const d=docA(n), l=d.lignes[i]; l.rem = Math.min(99.99, Math.max(0, xnum(v)||0)); l.remManuel=true; majTotaux(d,i); };
 W.acRemG = (n,v) => { const d=docA(n); d.remG = Math.min(99.99, Math.max(0, xnum(v)||0)); majTotaux(d); };
 function enregistrerHistoriquePrixAchat(d){
@@ -416,7 +413,8 @@ W.achatValider = n => {
   const d=docA(n); if(!d) return;
   if(!d.tc && frnOblig(d)) return toast('Fournisseur requis','Choisissez le fournisseur','err');
   if(!A.dateOk(d.d)) return toast('Date du document requise','Saisissez la date ou choisissez-la dans le calendrier','err');
-  A.coursALaDate(d, reprix);   /* cours de la devise à la date du document */
+  if(A.coursALaDate(d, reprix)) calc(d);   /* cours de la devise à la date du document */
+  if(A.sansCours(d)){ render(); return toast('Cours obligatoire', A.msgSansCours(d), 'err'); }
   if(!d.lignes.length || d.lignes.some(l=>!(l.q>0))) return toast('Lignes incomplètes','Au moins une ligne, chaque quantité supérieure à 0','err');
   if(puOblig(d) && d.lignes.some(l=>!(l.pu>0))) return toast('Prix manquant','Chaque ligne doit avoir un prix unitaire','err');
   /* Site, dépôt et emplacements (réception) */

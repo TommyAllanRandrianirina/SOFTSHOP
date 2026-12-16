@@ -75,7 +75,7 @@
     {c:'Rija Andriamihaja',p:'Livreur',doc:'BLV-2026-000311',em:880000,enc:530000});
 
   /* ── Devises : cours plus fréquents ── */
-  X.dev.EUR.push(['05/08/2026',4905],['10/08/2026',4938],['13/08/2026',4955]); trier(X.dev.EUR);
+  X.dev.EUR.push(['05/08/2026',4905],['10/08/2026',4938],['13/08/2026',4955],['12/12/2026',4956],['14/12/2026',5100]); trier(X.dev.EUR);
   X.dev.USD.push(['05/08/2026',4520],['11/08/2026',4541],['13/08/2026',4544]); trier(X.dev.USD);
 
   /* ── Production : deux nomenclatures de plus, davantage d'ordres et de bons ── */

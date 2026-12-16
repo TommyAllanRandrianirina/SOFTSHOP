@@ -301,7 +301,10 @@
         +G.map((g,i)=>sel('Site'+g.lb,'igsite'+i,optsSite(g.site, g.tous),'igSite('+i+','+(g.tous?1:0)+',this.value)')
           +sel('Dépôt'+g.lb,'igdep'+i,optsDepDoc(g.site, g.dep, g.tous),'igDep('+i+','+(g.tous?1:0)+',this.value)')
           +sel('Emplacement'+g.lb,'igemp'+i,optsEmpDoc(g.dep, g.emp, g.tous))).join('')
-        +inp('N° d\'ordre','igordre',I.ordre)+'</div>'
+        +inp('N° d\'ordre','igordre',I.ordre)
+        /* devise et cours : mêmes données et mêmes règles que l'en-tête de la pièce (DV_API, ext-docs-vente.js) */
+        +(stk(k) ? '' : sel('Devise','igdev',opts(DV_API.optsDevise(d), d.dev||''),'igDev(\''+q1(arg)+'\',this.value)')
+          +inp('Cours','igcours',DV_API.coursTxt(d),!d.dev)+'<span class="mini" data-k="igcoursh" style="grid-column:4">'+DV_API.hintCours(d, ed)+'</span>')+'</div>'
       +(O ? '<div class="igt">Documents d\'origine</div><div class="igs">'
         +(O.length ? O.map(o=>inp(o[0],'',o[1]||'—',1)).join('') : '<span class="mini" style="grid-column:1/-1">Premier niveau de la chaîne : aucune pièce d\'origine</span>')
         +(RATTACH[k] ? piecesDe(k,d).map(x=>sel(x.lb,'igpc'+x.ty,opts((x.n && x.L.indexOf(x.n)<0 ? [x.n] : []).concat(x.L).map(n=>[n,n]), x.n, '—'))).join('') : '')+'</div>' : '')
@@ -319,6 +322,10 @@
   W.docInfos = (k,n) => modal('doc-infos', k+'|'+n);
   W.igSite = (i,tous,v) => { const s=ig('igdep'+i); s.innerHTML=optsDepDoc(v, tous?'*':'', tous); if(!tous) s.selectedIndex=0; W.igDep(i, tous, s.value); };
   W.igDep = (i,tous,v) => { ig('igemp'+i).innerHTML=optsEmpDoc(v, tous?'*':'', tous); };
+  /* devise choisie dans la fenêtre : cours proposé à la date de la pièce */
+  W.igDev = (arg,v) => { const p=String(arg).split('|'), d=pieceDe(p[0],p[1]), c=ig('igcours'),
+      x=v===(d.dev||'') ? d : {dev:v, d:d.d, cours:v ? DV_API.coursPropose(v, d.d) : 1};
+    c.value=DV_API.coursTxt(x); c.readOnly=!v; ig('igcoursh').innerHTML=DV_API.hintCours(x, 1); };
   W.igCat = (k,v) => { const c=catDe(k,v); if(c){ ig('igcg').value=c.cptGen||''; ig('igctx').value=c.codeTaxe||''; } W.igAux(); };
   const auxNorm = v => String(v||'').toUpperCase().replace(/\s/g,'');   /* même format que la fiche tiers */
   /* Plan / section analytiques : lecture des lignes, changement de plan (sections filtrées), ajout et retrait d'un plan */
@@ -333,6 +340,8 @@
   W.igOk = arg => { const p=String(arg).split('|'), k=p[0], d=pieceDe(k,p[1]); if(!d || !modifiable(k,d)) return closeModal();
     const A=lieux(k,d), G=A.map((g,i)=>({site:ig('igsite'+i).value, dep:ig('igdep'+i).value, emp:ig('igemp'+i).value})), cat=ig('igcat').value;
     const vide=G.find(g=>!g.dep); if(vide) return toast('Dépôt obligatoire','Aucun dépôt actif sur le site '+vide.site,'err');
+    const dev=stk(k) ? '' : ig('igdev').value, cours=dev ? ig('igcours').value.trim() : '';
+    if(cours && !(xnum(cours)>0)) return toast('Cours invalide','Saisissez un cours supérieur à 0','err');
     const ana=[], vus=[];
     for(const r of anaLignes()){ if(!r.sec) continue;
       const s=sectDe(r.sec), pl=plansAna().find(p=>p.code===r.plan);
@@ -359,6 +368,9 @@
     if(R.pieces && W.sdMajQc) sdMajQc(k,d);
     /* catégorie comptable : recalcul des taxes de la pièce (fonction de l'en-tête) */
     if(cat!==(d.catCpt!=null ? d.catCpt : catDefaut(k,d))){ if(k==='v' && W.docvCatCpt) docvCatCpt(d.n, cat); else if(k==='a' && W.achatCatCpt) achatCatCpt(d.n, cat); else d.catCpt=cat; }
+    /* devise et cours : fonctions de l'en-tête (conversion des lignes, cours manuel tracé) */
+    if(!stk(k)){ if(dev!==(d.dev||'')) (k==='v' ? docvDevise : achatDevise)(d.n, dev);
+      if(cours && xnum(cours)!==xnum(DV_API.coursTxt(d))) (k==='v' ? docvCours : achatCours)(d.n, cours); }
     render(); toast('Informations générales enregistrées', d.n, 'ok'); };
   /* Bouton en tête des actions de la pièce de vente ou d'achat (après les autres extensions) */
   document.addEventListener('DOMContentLoaded', () => { const S_=SCR['/document']; if(!S_ || typeof S_.acts!=='function') return; const o=S_.acts;

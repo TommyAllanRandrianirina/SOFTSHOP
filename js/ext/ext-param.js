@@ -325,7 +325,7 @@ base.r = function(){
   const rows=L.map((l,i)=>{ const e2=ed&&!l.acompte; return '<tr'+(l.acompte?' style="background:var(--neutral-50)" title="Échéance créée par l\'acompte '+esc(l.acompte)+' : non modifiable"':'')+'><td class="mini">'+(i+1)+'</td>'
     +'<td>'+(e2?'<input type="date" value="'+versIso(l.d)+'" min="2000-01-01" max="9999-12-31" style="width:150px" title="Saisissez la date ou choisissez-la dans le calendrier" onchange="echDate('+i+',this.value)" onblur="echDate('+i+',this.value,1)">':esc(l.d))+'</td>'
     +'<td class="n">'+(e2?'<input value="'+FD(d,l.m)+'" style="width:120px;text-align:right" onchange="echSet('+i+',\'m\',this.value)">':'<b>'+FD(d,l.m)+'</b>')+'</td>'
-    +(d.dev?'<td class="n mini">'+F((+l.m||0)*kD(d))+'</td>':'')+''
+    +(d.dev?'<td class="n mini">'+F(d.cours===0?0:(+l.m||0)*kD(d))+'</td>':'')+''
     +'<td>'+(e2?'<select onchange="echSet('+i+',\'mode\',this.value)">'+mo.map(x=>'<option'+(x===l.mode?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select>':esc(l.mode))+'</td>'
     +'<td class="n">'+(e2?'<input value="'+pctLib(pct(l,T))+'" style="width:70px;text-align:right" title="Part du montant à payer ; le montant est recalculé" onchange="echSet('+i+',\'p\',this.value)"> %'
       :'<span class="mini">'+pctLib(pct(l,T))+' %</span>')+'</td>'
@@ -335,7 +335,7 @@ base.r = function(){
     +(ed?'<button class="more" onclick="echAjout()">+ Ajouter une échéance</button>':'')+'</div>'
     +(ed?'<div style="display:flex;gap:6px;flex-wrap:wrap;padding:0 16px 10px"><span class="mini" style="align-self:center">Modèles :</span>'+bt('Comptant','cpt')+bt('30 jours','30')+bt('30 / 60 / 90 jours','3x')+bt('Acompte 50 % + solde à 30 jours','50')+'</div>':'')
     +'<div style="overflow:auto"><table><thead><tr><th style="width:34px">#</th><th>Date d\'échéance</th><th class="r">Montant ('+symD(d)+')</th>'+(d.dev?'<th class="r">Contre-valeur ('+symD({})+')</th>':'')+'<th>Mode de règlement</th><th class="r">Part (%)</th><th>Statut</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>'
-    +'<div style="display:flex;gap:16px;align-items:center;padding:10px 16px;border-top:1px solid var(--line);flex-wrap:wrap"><span>Total échéances <b>'+FD(d,s)+' '+symD(d)+'</b>'+(d.dev?' <span class="mini">('+F(s*kD(d))+' '+symD({})+')</span>':'')+'</span><span>Total TTC <b>'+FD(d,T)+' '+symD(d)+'</b>'+(d.dev?' <span class="mini">('+F(T*kD(d))+' '+symD({})+' · cours '+FQ(kD(d))+')</span>':'')+'</span><span>Total des parts <b>'+pctLib(L.reduce((a,l)=>a+pct(l,T),0))+' %</b></span>'
+    +'<div style="display:flex;gap:16px;align-items:center;padding:10px 16px;border-top:1px solid var(--line);flex-wrap:wrap"><span>Total échéances <b>'+FD(d,s)+' '+symD(d)+'</b>'+(d.dev?' <span class="mini">('+F(d.cours===0?0:s*kD(d))+' '+symD({})+')</span>':'')+'</span><span>Total TTC <b>'+FD(d,T)+' '+symD(d)+'</b>'+(d.dev?' <span class="mini">('+F(T*kD(d))+' '+symD({})+' · cours '+FQ(kD(d))+')</span>':'')+'</span><span>Total des parts <b>'+pctLib(L.reduce((a,l)=>a+pct(l,T),0))+' %</b></span>'
     +(egal(ecart,0)?xb('Équilibré','o'):xb('Écart '+FD(d,ecart)+' '+symD(d),'d'))+(ed?'<span style="margin-left:auto"><button class="b b-p" onclick="echOk()">Enregistrer l\'échéancier</button></span>':'')+'</div></div>';
   const k='<div class="card c12 pad0"><div class="ch" style="padding:14px 16px 0;margin-bottom:8px"><h3>Lignes</h3>', i=h.indexOf(k);
   return i<0?h+card:h.slice(0,i)+card+h.slice(i); };

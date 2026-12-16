@@ -175,8 +175,10 @@ const chkDoc = dom => v => { const TY=typesDe(dom), S=dom==='s', tr=v.ty==='TR',
   else if(S && (v.vers||v.empv||v.veh)) return 'Dépôt et emplacement de destination, véhicule : réservés aux transferts';
   if(!empOk(dep, v.emp)) return 'Emplacement inconnu dans le dépôt '+dep+' : '+v.emp;
   if(!empOk(dep, v.lemp)) return 'Emplacement de la ligne inconnu dans le dépôt '+dep+' : '+v.lemp;
-  if(v.dev){ const L=devisesSaisie().map(x=>x.code); if(L.indexOf(v.dev)<0) return 'Devise inconnue : '+parmi(L, v.dev); }
-  if(v.cours!=null){ if(!v.dev) return 'Cours renseigné sans devise'; if(!(v.cours>0)) return 'Cours de la devise : nombre supérieur à 0'; }
+  if(v.dev){ const L=[devPrincipale().code].concat(devisesSaisie().map(x=>x.code)); if(L.indexOf(v.dev)<0) return 'Devise inconnue ou inactive : '+parmi(L, v.dev); }
+  if(v.cours!=null){ if(!v.dev) return 'Cours renseigné sans devise'; if(!(v.cours>0)) return 'Cours de la devise : nombre supérieur à 0';
+    if(v.dev===devPrincipale().code && v.cours!==1) return 'Cours de la devise : 1 pour la devise de tenue '+v.dev; }
+  else if(v.dev && v.dev!==devPrincipale().code && !coursDevise(v.dev, v.d)) return 'Aucun cours '+v.dev+' au '+v.d+' ni avant cette date : enregistrez-le dans Comptabilité › Devises et cours, ou renseignez le cours dans le fichier';
   if(v.gr){ const L=(X.grillesDef||[]).map(g=>g.code); if(L.indexOf(v.gr)<0) return 'Grille tarifaire inconnue : '+parmi(L, v.gr); }
   if(v.coll && !colDe(v.coll)) return (dom==='v'?'Vendeur':'Acheteur')+' inconnu : '+v.coll;
   if(v.collab && !colDe(v.collab)) return 'Consommateur / responsable inconnu : '+v.collab;
@@ -221,7 +223,7 @@ function construire(dom, G){ const v0=G[0], n=numDef(v0);
   d.d=v0.d; ['liv','ec','ref'].forEach(k=>{ if(v0[k]) d[k]=v0[k]; });
   if(v0.dep){ d.dep=v0.dep; d.site=siteDe(v0.dep); } else if(v0.site) d.site=v0.site;
   if(v0.emp) d.empDoc=v0.emp;
-  if(v0.dev){ d.dev=v0.dev; d.cours=v0.cours||DV_API.coursPropose(v0.dev, d.d); d.coursManuel=v0.cours!=null; }
+  if(v0.dev && v0.dev!==devPrincipale().code){ d.dev=v0.dev; if(v0.cours!=null) DV_API.fixerCours(d, v0.cours, ()=>{}); else DV_API.coursALaDate(d, ()=>{}); }   /* cours vide : celui de la date de la pièce */
   if(dom==='v'){ DV_API.fixerClient(d, CLIENTS().find(c=>c.c===v0.tiers).n); if(v0.gr) d.gr=v0.gr; if(v0.coll) d.vendeur=colDe(v0.coll); }
   else { if(v0.tiers){ d.tc=v0.tiers; d.t=DA_API.FRNS().find(f=>f.c===v0.tiers).n; } if(v0.coll) d.acheteur=colDe(v0.coll); if(v0.motif) d.motif=motif(dom, v0); }
   comptes(d, v0); if(v0.orig){ d.source=v0.orig; d.origine='Importé · origine '+v0.orig; }
@@ -246,6 +248,8 @@ const creerDoc = dom => G => { const v0=G[0], d=construire(dom, G);
 const rep = (h, L) => L.map(l=>Object.assign({}, h, l));   /* exemples : en-tête et pied répétés sur chaque ligne de la pièce */
 function docT(dom, lb, route, ex){ return {lb:lb, route:route, key:'num', doc:dom, nm:3, cols:colsDoc(dom), ex:ex,
   vue:['ty','d', dom==='s'?'dep':'tiers', 'art', 'q', dom==='s'?'cu':'pu'],
+  fmt:dom==='s' ? null : {dev:'Devise active de Comptabilité › Devises et cours. Vide : devise de tenue.',
+    cours:'Nombre supérieur à 0. Vide : cours à la date de la pièce, sinon le cours antérieur le plus proche ; aucun cours : ligne refusée.'},
   chk:chkDoc(dom), chkP:chkPiece(dom), ecart:ecart(dom), cree:creerDoc(dom)}; }
 
 /* ── Types d'import : colonnes [clé, libellé, obligatoire, nature (txt|num|mail|date|maj)], contrôle, existant, création, mise à jour ── */

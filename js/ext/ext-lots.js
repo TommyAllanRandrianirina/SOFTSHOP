@@ -488,7 +488,7 @@ if(typeof W.invValider==='function'){ const iv0=W.invValider;
    (même fenêtre que la réception) ; à la validation, les lots sont créés et le stock entre au dépôt choisi. */
 function pseudoRbc(R){ const bc=docDe(R.bc)||{}, n='REC-'+R.bc;
   const lignes=R.lignes.filter(l=>gere(l.r)&&l.reel>0).map(l=>{ const lb=(bc.lignes||[]).find(x=>x.a===l.r)||{}; return {a:l.r, q:l.reel, pu:lb.pu||artDe(l.r).cmup||0, emps:l.emp?[{c:l.emp,q:l.reel}]:[]}; });
-  let p=L.docs[n]; if(!p) p=L.docs[n]={n:n, ty:'BRC', tyl:'Réception sur commande', _rbc:true, e:1, d:AUJFR, t:bc.t||'', tc:bc.tc||'', source:R.bc, cours:bc.cours||1, lignes:[], lotsR:{}};
+  let p=L.docs[n]; if(!p) p=L.docs[n]={n:n, ty:'BRC', tyl:'Réception sur commande', _rbc:true, e:1, d:AUJFR, t:bc.t||'', tc:bc.tc||'', source:R.bc, cours:bc.dev ? DV_API.coursPropose(bc.dev, AUJFR)||bc.cours : 1, /* cours à la date de la réception */ lignes:[], lotsR:{}};
   const sig=JSON.stringify(lignes.map(l=>[l.a,l.q])); if(p._sig!==sig){ p.lignes=lignes; p.lotsR={}; p.lotsRok=false; p._sig=sig; }
   p.dep=R.dep||bc.dep||'DEP-RESERVE'; p.lignes.forEach((l,i)=>{ l.emps=lignes[i].emps; }); return p; }
 if(typeof W.validerReceptionBC==='function'){ const vr0=W.validerReceptionBC;
