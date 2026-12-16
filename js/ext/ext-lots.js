@@ -25,7 +25,7 @@
 const W = window;
 if(!X.w || !X.w.lot || !X.w.stk) return;
 const M = X.w;
-const AUJ = '2026-08-14', AUJFR = '14/08/2026';
+const AUJ = DATE_SYS.iso, AUJFR = DATE_SYS.fr;
 const L = X.lots = X.lots || {q:{}, sw:{}, mv:[], res:[], seq:0, page:0, f:{art:'*', cat:'*', dep:'*', frn:'*', q:'', st:'*', per:'*', rec:'', gere:true}, trace:'', tb:{dep:'*'}};
 const CFG = X.lotCfg = X.lotCfg || {prefixe:'LOT-2026-', seq:0, orange:30, jaune:60, sansDlc:'apres', expireBloque:true, retour:'Quarantaine', quar:'DEP-QUAR'};
 L.docs = L.docs || {};          /* pièces virtuelles (réception sur commande) */

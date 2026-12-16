@@ -47,7 +47,7 @@ const transformable = d => !!vente(d) && (CIBLES[d.ty]||[]).length>0 && (d.e===2
 /* Création de la pièce cible (brouillon) à partir de lignes [{a,q,pu,rem}] */
 function creer(src, ty, lignes, date){
   const achat=estAchat(src), n=prochainNo(ty, achat);
-  const doc={n:n, ty:ty, tyl:LIB[ty], sens:(ty==='FRV'||ty==='AV'||ty==='BRF')?-1:1, d:date||'14/08/2026', ec:'', t:src.t, tc:src.tc, dep:src.dep||(achat?'DEP-ACHAT':'DEP-VENTE'), ref:src.ref||'', site:src.site||'Analakely',
+  const doc={n:n, ty:ty, tyl:LIB[ty], sens:(ty==='FRV'||ty==='AV'||ty==='BRF')?-1:1, d:date||DATE_SYS.fr, ec:'', t:src.t, tc:src.tc, dep:src.dep||(achat?'DEP-ACHAT':'DEP-VENTE'), ref:src.ref||'', site:src.site||'Analakely',
     cr:'R. Andria', e:1, el:'Brouillon', rel:0, rr:0, saisie:true, dev:src.dev||'', cours:1, gr:src.gr,   /* devise reprise de l'origine */ catCpt:src.catCpt, remG:src.remG||0, source:src.n, origine:'Transformé de '+src.n,
     lignes:lignes.map(l=>({a:l.a, q:l.q, nb:l.cond ? l.q/l.cond.qte : l.q, cond:l.cond||null, puUA:!!l.puUA, pu:l.pu, rem:l.rem, manuel:true, remManuel:true, srcTxt:'Repris de '+src.n,
       qref:(A.QREF_K||{})[src.ty] && src.ty!==ty ? l.qref : undefined}))};   /* quantité (origine) de la ligne de la pièce antérieure : commandée, livrée ou facturée */
@@ -88,7 +88,7 @@ MODALS['transformer'] = n => {
     f:'<div class="sp"><button class="b b-s" onclick="closeModal()">Fermer</button></div>'};
   return {s:'l', t:'Transformer '+d.n+(d.t?' · '+esc(d.t):''), b:
     '<div class="frow fr2">'+fld('Type de document cible','',{sel:cibles.map(c=>LIB[c]+' ('+c+')'),req:1,k:'trc'})
-    +fld('Date du document cible','14/08/2026',{req:1,k:'trd'})+'</div>'
+    +fld('Date du document cible',DATE_SYS.fr,{req:1,k:'trd'})+'</div>'
     +(sansFrn(d) ? champFrn() : '')
     +(W.LIEUX ? LIEUX.champsModal(d) : '')   /* site, dépôt (uniques) et emplacements de la pièce créée */
     +'<div class="ch" style="margin-top:6px"><h3>Lignes à transformer</h3><span class="mini">décochez ou réduisez une quantité pour une transformation partielle (DOC-10) : le reste devient le reliquat</span></div>'

@@ -135,7 +135,7 @@ LISTES['/comptabilite/balance'] = {
 };
 SCR['/comptabilite/balance'] = {
   t:'Balance générale', perm:'COMPTA_CONSULTATION', bc:['Comptabilité','Balance'],
-  sub:()=>'Exercice 2026 · du 01/01/2026 au 14/08/2026',
+  sub:()=>'Exercice '+DATE_SYS.annee+' · du 01/01/'+DATE_SYS.annee+' au '+DATE_SYS.fr,
   acts:()=>'<button class="b b-s" onclick="modal(\'export\')">Exporter</button>'
     +'<button class="b b-s" onclick="toast(\'Impression\',\'En-tête de société, critères rappelés, pagination (RPT-08)\')">Imprimer</button>',
   r(){

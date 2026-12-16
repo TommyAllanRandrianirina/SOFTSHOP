@@ -18,7 +18,7 @@ const TYPES = {
   FRV:{l:'Facture de retour',liste:'/ventes/retours'},
   AV: {l:'Facture d\'avoir', liste:'/ventes/avoirs'}
 };
-const AUJ = '14/08/2026';
+const AUJ = DATE_SYS.fr;
 LISTE_TYPE.BCV = ['Ventes','Commandes clients'];
 
 /* ── Commandes de démonstration (ext-ventes-plus) reprises au format des pièces ── */
@@ -186,10 +186,10 @@ const CHAMPS = [
 const champsDe = dom => CHAMPS.filter(c=>!c.doms || c.doms.indexOf(dom)>=0);
 const DOM_LIB = {vente:'documents de vente', achat:'documents d\'achat', stock:'documents de stock'};
 const CH_CLE = 'softshop.champsSaisie';
-X.champsSaisie = X.champsSaisie || (()=>{ try { return JSON.parse(localStorage.getItem(CH_CLE)||'{}')||{}; } catch(e){ return {}; } })();
+X.champsSaisie = X.champsSaisie || (()=>{ try { return JSON.parse(STOCKAGE.getItem(CH_CLE)||'{}')||{}; } catch(e){ return {}; } })();
 const voir = (dom,k,d) => { const c=CHAMPS.find(x=>x.k===k); if(c && c.dev && (!(d && d.dev) || d.cours===0)) return false;   /* colonnes en Ar : pièce en devise avec un cours */
   const p=X.champsSaisie[dom]; return !p || p[k]==null ? !c || (Array.isArray(c.def) ? c.def.indexOf(dom)>=0 : c.def!==0) : p[k]!==false; };
-const sauverChamps = () => { try { localStorage.setItem(CH_CLE, JSON.stringify(X.champsSaisie)); } catch(e){} };
+const sauverChamps = () => { try { STOCKAGE.setItem(CH_CLE, JSON.stringify(X.champsSaisie)); } catch(e){} };
 MODALS['champs-saisie'] = dom => ({s:'s', t:'Champs affichés en saisie · '+DOM_LIB[dom], b:
   '<div class="mini" style="margin-bottom:10px">'+(dom==='stock'?'Article, Quantité et Coût unitaire restent toujours affichés.'
     :'Article, Qté et P.U. HT restent toujours affichés. Les colonnes en Ar n\'apparaissent que sur une pièce saisie en devise.')+'</div>'

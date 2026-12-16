@@ -9,7 +9,7 @@
    ══════════════════════════════════════════════════════════════════ */
 (function(){
 const W_ = window;
-const AUJ = '14/08/2026';
+const AUJ = DATE_SYS.fr;
 const ko = (t,d) => { toast(t,d||'','err'); };
 const jdn = d => { const p=d.split('/').map(Number); return Math.round(Date.UTC(p[2],p[1]-1,p[0])/864e5); };
 const user = () => (ROLES[S.role]||{}).u||'Utilisateur';
@@ -31,7 +31,7 @@ const dd = j => { const d=new Date(j*864e5); return ('0'+d.getUTCDate()).slice(-
 /* Les lots existants reçoivent un coût (CMUP de l'article) et une quantité initiale. */
 lots().forEach(l=>{ const a=artDe(l.ref); if(l.c==null) l.c=a?a.cmup:0; if(l.ini==null) l.ini=Math.max(l.q,Math.round(l.q*1.5)); });
 
-X.va2 = {r:'ART-00412',from:'2026-03-01',to:'2026-08-14',dep:'*'};
+X.va2 = {r:'ART-00412',from:'2026-03-01',to:DATE_SYS.iso,dep:'*'};
 
 /* ── Journal de valorisation d'un article : mouvements de démonstration avant les mouvements réels, rejoués au CMUP ── */
 function journal(ref){ const a=artDe(ref), c0=a.cmup||0, q0=a.q||0, h=hash(ref);

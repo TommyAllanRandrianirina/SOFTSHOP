@@ -21,7 +21,7 @@ const heure = () => new Date().toTimeString().slice(0,5);
 /* ══ 3b. INTEROPÉRABILITÉ SOFTFLEET ══
    FLEET reste maître du véhicule, du conducteur, du GPS et de l’atelier ; SOFTSHOP reste maître du stock,
    de la vente, de l’achat et des tiers. Les fonctions communes s’échangent comme suit. */
-const fl = X.fl, FT_JOUR = '2026-10-19';
+const fl = X.fl, FT_JOUR = DATE_SYS.reel ? DATE_SYS.iso : '2026-10-19';   /* date propre à la démonstration de la flotte */
 const jours = d => Math.round((new Date(d)-new Date(FT_JOUR))/864e5);
 const ft = X.ft = {log:[],da:[],
  veh:[['4521 TBA','Disponible',84210,'2026-10-22','2027-03-02'],['2210 TAE','En mission',112400,'2027-03-31','2026-10-13'],['3345 TBC','En mission',203150,'2027-01-10','2026-11-08'],

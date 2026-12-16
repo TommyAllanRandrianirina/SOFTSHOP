@@ -206,7 +206,7 @@ xscr('/stocks/inventaire-date','Inventaire à date',['Stocks','Inventaire à dat
   const apres=r=>X.mvt.filter(m=>m[4]===r&&(m[0].slice(3,5)+m[0].slice(0,2))>cle).reduce((a,m)=>a+m[5],0);
   const rows=ARTS().filter(a=>a.q!==null).map(a=>{const th=a.q-apres(a.r), cp=X.invd.comptes[a.r]; return {a:a,th:th,cp:cp,ec:cp==null?null:cp-th}; });
   const val=rows.reduce((s,x)=>s+x.th*x.a.cmup,0), ec=rows.filter(x=>x.ec);
-  return '<div class="filters"><div class="f" style="flex-direction:row;align-items:center;gap:8px"><label>Situation au</label><input type="date" value="'+dt+'" max="2026-08-14" onchange="X.invd.date=this.value||X.invd.date;render()" style="width:160px"></div></div>'
+  return '<div class="filters"><div class="f" style="flex-direction:row;align-items:center;gap:8px"><label>Situation au</label><input type="date" value="'+dt+'" max="'+DATE_SYS.iso+'" onchange="X.invd.date=this.value||X.invd.date;render()" style="width:160px"></div></div>'
    +xgrid(xkpi('Valeur du stock au '+lim,F(val),'Ar','valorisation CMUP')+xkpi('Écarts de comptage',ec.length,'','sur '+Object.keys(X.invd.comptes).length+' articles comptés')
      +xkpi('Valeur des écarts',F(ec.reduce((s,x)=>s+x.ec*x.a.cmup,0)),'Ar',''))+'<div style="height:16px"></div>'
    +xtable(['Référence','Désignation','>Stock reconstitué','>CMUP','>Valeur','>Comptage physique','>Écart','Justificatif',''],rows.map(x=>['<span class="mini">'+x.a.r+'</span>','<b>'+esc(x.a.d)+'</b>',FQ(x.th),F(x.a.cmup),F(x.th*x.a.cmup),

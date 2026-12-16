@@ -12,7 +12,7 @@
    ══════════════════════════════════════════════════════════════════ */
 (function(){
 const W = window;
-const AUJ = typeof aujourdhui!=='undefined' ? aujourdhui : '14/08/2026';
+const AUJ = aujourdhui;
 const jd = d => { const p=String(d||'').split('/').map(Number); return p.length===3&&p[2] ? Math.round(Date.UTC(p[2],p[1]-1,p[0])/864e5) : 0; };
 const dateOk = s => /^\d{2}\/\d{2}\/\d{4}$/.test(String(s||'').trim()) && jd(s)>0;
 const MT = v => F(Math.round(+v||0));

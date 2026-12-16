@@ -63,7 +63,7 @@ function grilleDyn(){ return (X.grillesDef||[]).filter(function(g){ return g.eta
 const GRILLES_STATIC = ['Détail','Demi-gros','Gros'];
 const GRILLES = new Proxy({},{get:function(o,k){ var d=grilleDyn(); return k==='length'?d.length:typeof k==='string'&&!isNaN(k)?d[+k]:d[k]; },has:function(o,k){ return k in grilleDyn(); }});
 const MODES_REG = ['Espèces','Virement bancaire','Chèque','Mobile Money','Carte bancaire (TPE)'];
-const AUJ = '14/08/2026';
+const AUJ = DATE_SYS.fr;
 const jdn = d => { const p=String(d).split('/').map(Number); return Math.round(Date.UTC(p[2],p[1]-1,p[0])/864e5); };
 const user = () => (ROLES[S.role]||{}).u||'Utilisateur';
 const delaiDe = e => e.delai!=null?e.delai:(parseInt(String(e.modalite||'').replace(/\D/g,''),10)||0);
@@ -214,7 +214,7 @@ xscr('/tiers/fournisseurs','Fournisseurs',['Tiers','Fournisseurs'],'TIERS_CONSUL
 },{sub:'Fournisseurs du Shop, repris de SoftCompta lorsque le Shop est lié',acts:()=>xbtn('Nouveau fournisseur',"txOpen('Fournisseur')",'p')});
 
 /* ── Aperçu (fiche 360°) d'un tiers ── */
-const TO = X.txo = {c:'',from:'2026-01-01',to:'2026-08-14',typ:'Tous'};
+const TO = X.txo = {c:'',from:'2026-01-01',to:DATE_SYS.iso,typ:'Tous'};
 const iso = d => d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'';
 W.txApercu=code=>{ TO.c=code; TO.typ='Tous'; X.tab=X.tab||{}; X.tab.txo=0; go('/tiers/apercu'); };
 W.txoSet=(k,v)=>{ TO[k]=v; render(); };
@@ -230,7 +230,7 @@ xscr('/tiers/apercu','Aperçu du tiers',['Tiers','Aperçu'],'TIERS_CONSULTATION'
   const prod={}; Fp.forEach(d=>lignesDemo(d).forEach(l=>{ const p=prod[l.a]||(prod[l.a]={a:l.a,d:l.d,q:0,ht:0,n:0,last:d.d}); p.q+=l.q; p.ht+=l.ht; p.n++; if(jdn(d.d)>jdn(p.last)) p.last=d.d; }));
   const PR=Object.values(prod).sort((a,b)=>b.ht-a.ht);
   let h0=0; for(const c of t.c) h0=(h0*31+c.charCodeAt(0))%9973;
-  const tickets=cli?[0,1,2,3].map(i=>({n:'TK-2026-'+(1000+(h0+i*37)%900),d:fd(jdn(AUJ)-i*6-h0%4),caisse:'Caisse '+(1+(h0+i)%2),mode:['Espèces','Carte','Mobile Money'][(h0+i)%3],m:(20+(h0+i*13)%80)*1000,rendu:i%2?0:(h0%5)*100})).filter(x=>jdn(x.d)>=lo&&jdn(x.d)<=hi):[];
+  const tickets=cli?[0,1,2,3].map(i=>({n:'TK-2026-'+(1000+(h0+i*37)%900),d:fd(jdn(DATE_SYS.simFr)-i*6-h0%4),caisse:'Caisse '+(1+(h0+i)%2),mode:['Espèces','Carte','Mobile Money'][(h0+i)%3],m:(20+(h0+i*13)%80)*1000,rendu:i%2?0:(h0%5)*100})).filter(x=>jdn(x.d)>=lo&&jdn(x.d)<=hi):[];
   const labels=cli?['Documents ('+docs.length+')','Règlements ('+regl.length+')','Produits achetés ('+PR.length+')','Tickets ('+tickets.length+')']:['Documents ('+docs.length+')','Règlements ('+regl.length+')','Produits achetés ('+PR.length+')'];
   const tab=Math.min(xt('txo'),labels.length-1);
   const mois={}; Fp.forEach(d=>{ const k=d.d.slice(6,10)+'-'+d.d.slice(3,5); mois[k]=(mois[k]||0)+d.ht; }); const MK=Object.keys(mois).sort(), mx=Math.max.apply(null,MK.map(k=>mois[k]).concat([1]));

@@ -12,7 +12,7 @@
    ══════════════════════════════════════════════════════════════════ */
 (function(){
 const W_ = window;
-const AUJ = '14/08/2026';
+const AUJ = DATE_SYS.fr;
 const ko = (t,d) => { toast(t,d||'','err'); };
 const nf = v => String(Math.round(v*100)/100).replace('.',',');
 const jdn = d => { const p=d.split('/').map(Number); return Math.round(Date.UTC(p[2],p[1]-1,p[0])/864e5); };

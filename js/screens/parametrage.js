@@ -10,8 +10,8 @@
 const LS_PROFILS = 'softshop.profils.v1';
 function profilsSauver(){ try{ const o={roles:{},perms:{},acces:{}};
   Object.keys(ROLES).filter(k=>k!=='ADMIN').forEach(k=>{ o.roles[k]=ROLES[k]; o.perms[k]=PERMS[k]; o.acces[k]=ACCES[k]||{}; });
-  localStorage.setItem(LS_PROFILS,JSON.stringify(o)); }catch(e){} }
-(function(){ try{ const o=JSON.parse(localStorage.getItem(LS_PROFILS)||'null'); if(!o) return;
+  STOCKAGE.setItem(LS_PROFILS,JSON.stringify(o)); }catch(e){} }
+(function(){ try{ const o=JSON.parse(STOCKAGE.getItem(LS_PROFILS)||'null'); if(!o) return;
   Object.keys(o.roles||{}).forEach(k=>{ ROLES[k]=o.roles[k]; PERMS[k]=Array.isArray(o.perms[k])?o.perms[k]:[]; ACCES[k]=(o.acces&&o.acces[k])||{}; }); }catch(e){} })();
 /* Liste « Profil » du bandeau « Maquette » reconstruite à chaque changement du registre */
 function majBandeauProfils(){ const sel=document.getElementById('roleSel'); if(!sel) return;

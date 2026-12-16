@@ -1578,7 +1578,7 @@ window.artCatComptaDel = function(i){
    Réduite à 480 px (JPEG) puis conservée dans le navigateur (localStorage, clé ART_IMG_CLE) à l'enregistrement
    de la fiche. Publiée vers le portail client avec les articles (ext-portail.js : champ img). */
 var ART_IMG_CLE = 'softshop.articles.img.v1';
-window.ART_IMG = (function(){ try{ return JSON.parse(localStorage.getItem(ART_IMG_CLE)||'{}')||{}; }catch(e){ return {}; } })();
+window.ART_IMG = (function(){ try{ return JSON.parse(STOCKAGE.getItem(ART_IMG_CLE)||'{}')||{}; }catch(e){ return {}; } })();
 window.artImage = function(r){ return (window.ART_IMG||{})[r] || ''; };
 window.ART_IMG_CUR = null;   /* brouillon de la fiche ouverte : {r, src} ; src '' = photo retirée */
 function artImgFiche(r){ var c=window.ART_IMG_CUR; if(c && c.r!==r){ window.ART_IMG_CUR=null; c=null; } return c ? c.src : artImage(r); }
@@ -1609,7 +1609,7 @@ window.artImgRetirer = function(){ var P=window.ART_PV_CUR; if(!P) return; windo
    Indicateur conservé dans le navigateur (clé ART_PUB_CLE) : {réf: true|false}. Article sans indicateur = publié
    (articles existants de la démonstration). Lu par ext-portail.js (champ pub de l'instantané). */
 var ART_PUB_CLE = 'softshop.articles.portail.v1';
-window.ART_PUB = (function(){ try{ return JSON.parse(localStorage.getItem(ART_PUB_CLE)||'{}')||{}; }catch(e){ return {}; } })();
+window.ART_PUB = (function(){ try{ return JSON.parse(STOCKAGE.getItem(ART_PUB_CLE)||'{}')||{}; }catch(e){ return {}; } })();
 window.artPublie = function(r){ return (window.ART_PUB||{})[r] !== false; };
 window.ART_PUB_CUR = null;   /* brouillon de la fiche ouverte : {r, v} */
 function artPubFiche(r){ var c=window.ART_PUB_CUR; if(c && c.r!==r){ window.ART_PUB_CUR=null; c=null; } return c ? c.v : artPublie(r); }
@@ -1618,7 +1618,7 @@ window.artPubSet = function(v){ var P=window.ART_PV_CUR; if(!P) return; window.A
 function artPubEnregistrer(r){
   var c=window.ART_PUB_CUR; if(!c || c.r!==r) return '';
   window.ART_PUB[r]=c.v; window.ART_PUB_CUR=null;
-  try{ localStorage.setItem(ART_PUB_CLE, JSON.stringify(window.ART_PUB)); }catch(e){}
+  try{ STOCKAGE.setItem(ART_PUB_CLE, JSON.stringify(window.ART_PUB)); }catch(e){}
   return c.v ? ' · publié sur le portail client' : ' · retiré du portail client';
 }
 /* Applique le brouillon de photo à l'article ; renvoie un complément pour le message d'enregistrement */
@@ -1626,7 +1626,7 @@ function artImgEnregistrer(r){
   var c=window.ART_IMG_CUR; if(!c || c.r!==r) return '';
   if(c.src) window.ART_IMG[r]=c.src; else delete window.ART_IMG[r];
   window.ART_IMG_CUR=null;
-  try{ localStorage.setItem(ART_IMG_CLE, JSON.stringify(window.ART_IMG)); }
+  try{ STOCKAGE.setItem(ART_IMG_CLE, JSON.stringify(window.ART_IMG)); }
   catch(e){ toast('Photo non conservée','Espace du navigateur insuffisant : la photo sera perdue au rechargement','err'); }
   return c.src ? ' · photo enregistrée' : ' · photo retirée';
 }

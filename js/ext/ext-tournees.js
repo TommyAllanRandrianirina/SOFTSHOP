@@ -137,7 +137,7 @@ W.trnArtDel = i => { X.trnF.d.arts.splice(i,1); render(); };
 W.trnArtAdd = () => { const r=(document.getElementById('trn-art')||{}).value, q=xnum((document.getElementById('trn-q')||{}).value);
   if(!r) return; if(!(q>0)) return toast('Quantité invalide','Saisissez une quantité supérieure à 0','err');
   X.trnF.d.arts.push({r:r,ch:q,vd:0}); render(); };
-W.trnNouvelle = () => { X.trnF={idx:-1, d:nouvelle({id:prochainId(), site:DB.site})}; render(); window.scrollTo(0,0); };
+W.trnNouvelle = () => { X.trnF={idx:-1, d:nouvelle({id:prochainId(), date:DATE_SYS.fr, site:DB.site})}; render(); window.scrollTo(0,0); };
 W.trnModifier = i => { const t=T[i]; if(t.st==='Clôturée') return toast('Tournée terminée','Elle n\'est plus modifiable','err');
   if(t.wf==='annulee') return toast('Tournée annulée','Elle n\'est plus modifiable','err');
   if(t.wf==='soumise' && t.st==='Préparée') return toast('Tournée en attente de validation','Attendez la décision du Manager ou retirez la soumission','err');

@@ -9,7 +9,7 @@
    ══════════════════════════════════════════════════════════════════ */
 (function(){
 const W_ = window;
-const AUJ = '2026-08-14', SEUIL = 500000;
+const AUJ = DATE_SYS.iso, SEUIL = 500000;
 const ko = (t,d) => { toast(t,d||'','err'); };
 const nf = v => String(Math.round(v*1000)/1000).replace('.',',');
 const fr = d => d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'—';
@@ -49,7 +49,7 @@ const numSuivant = k => NUMEROT.brouillon(K[k].pre, D(k).map(d=>d.n));
    une entrée en brouillon est comptée en ENTRÉE ATTENDUE (…en). Aucun mouvement de stock n'est fait :
    à la validation, la réservation est libérée et l'entrée ou la sortie réelle est passée (…re, historique). */
 const sdep = (r,dep) => { DB.stkDep[r]=DB.stkDep[r]||{}; return DB.stkDep[r][dep]=DB.stkDep[r][dep]||{re:0,en:0,so:0,rs:0}; };
-const heure = () => (typeof aujourdhui!=='undefined'?aujourdhui:'14/08/2026')+' '+new Date().toTimeString().slice(0,5);
+const heure = () => aujourdhui+' '+new Date().toTimeString().slice(0,5);
 function liberer(d){ (d.res||[]).forEach(x=>{ const m=sdep(x.r,x.dep); m[x.ch]=Math.max(0,m[x.ch]-x.q); }); d.res=[];
   X.rsv=(X.rsv||[]).filter(x=>x.cle!=='SD:'+d.n); }
 function reserver(k,d){ liberer(d); if(d.st!==ST.B) return; const ch=SORT(k)?'rs':'en', ag={};

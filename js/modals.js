@@ -34,7 +34,7 @@ function initReglement(arg){
   const disponible = docs.reduce((s,d)=>s+d.rr,0);
   const montant = facture ? Math.min(1000000,disponible) : 1000000;
   S.rg={source:facture?'facture':'client',facture:facture&&facture.n,tc:tc,tiers:tiers?tiers.n:(facture&&facture.t)||'—',
-    ref:nouveauReglementRef(),date:'14/08/2026',imputer:!!facture,
+    ref:nouveauReglementRef(),date:DATE_SYS.fr,imputer:!!facture,
     modes:[{m:'Espèces',v:montant,ref:''}],docs:docs};
   imputerReglement();
 }
@@ -351,7 +351,7 @@ const MODALS = {
 
  'transformer':(n)=>({s:'l',t:'Transformer '+(n||'le document'),b:
    '<div class="frow fr2">'+fld('Type de document cible','',{sel:['Facture (FV)','Bon de livraison (BLV)','Facture de retour (FRV)'],req:1})
-   +fld('Date du document cible','14/08/2026',{req:1})+'</div>'
+   +fld('Date du document cible',DATE_SYS.fr,{req:1})+'</div>'
    +'<div class="ch" style="margin-top:6px"><h3>Lignes à transformer</h3>'
    +'<span class="mini">décochez ou réduisez une quantité pour une transformation partielle (DOC-10)</span></div>'
    +'<div class="tw"><table><thead><tr><th style="width:34px"><input type="checkbox" checked aria-label="Toutes les lignes" onchange="toutCocher(this)"></th><th>Article</th>'
@@ -568,7 +568,7 @@ const MODALS = {
    fld('Type de document','',{sel:['Devis (DV)','Commande client (BCV)','Bon de livraison (BLV)','Facture (FV)','Facture de retour (FRV)'],req:1})
    +'<div style="margin-top:12px">'+fld('Client','',{req:1,ph:'Rechercher un client…',on:'lxNdMaj(this.value)'})+'</div>'
    +'<div class="f" style="margin-top:12px"><label>Lieu de livraison</label><select data-k="lieu" id="nd-lieu"><option value="">Lieu par défaut du client (automatique)</option></select><span class="hint" id="nd-lieu-h">Choisissez un client : son lieu de livraison par défaut est repris automatiquement.</span></div>'
-   +'<div class="frow fr2" style="margin-top:12px">'+fld('Date','14/08/2026',{req:1})+fld('Dépôt','DEP-VENTE',{sel:['DEP-VENTE','DEP-RESERVE']})+'</div>'
+   +'<div class="frow fr2" style="margin-top:12px">'+fld('Date',DATE_SYS.fr,{req:1})+fld('Dépôt','DEP-VENTE',{sel:['DEP-VENTE','DEP-RESERVE']})+'</div>'
    +'<div class="note note-i" style="margin-top:6px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>'
    +'<div>Le numéro de pièce est généré à l\'enregistrement, sans rupture de séquence (VEN-05).</div></div>',
    f:'<button class="b b-s" onclick="closeModal()">Annuler</button><div class="sp">'
@@ -666,7 +666,7 @@ const MODALS = {
  'extourne':()=>({s:'s',t:'Extourner la pièce',b:
    '<p style="margin-top:0">La pièce <b class="mono">CA-2026-08-0388</b> est clôturée : elle ne peut être ni modifiée ni supprimée.</p>'
    +'<p style="color:var(--ink-2);font-size:13px">Une <b>pièce d\'extourne</b> inverse sera générée et liée à l\'originale.</p>'
-   +'<div class="frow fr2">'+fld('Date d\'extourne','14/08/2026',{req:1})+fld('Journal','OD',{sel:['OD','CA'],req:1})+'</div>'
+   +'<div class="frow fr2">'+fld('Date d\'extourne',DATE_SYS.fr,{req:1})+fld('Journal','OD',{sel:['OD','CA'],req:1})+'</div>'
    +fld('Motif','',{ta:1,req:1}),
    f:'<button class="b b-s" onclick="closeModal()">Annuler</button><div class="sp">'
      +'<button class="b b-p" onclick="if(!valider(\'extourne\'))return;closeModal();toast(\'Extourne générée\',\'OD-2026-08-0013 · liée à CA-2026-08-0388\',\'ok\')">Extourner</button></div>'}),

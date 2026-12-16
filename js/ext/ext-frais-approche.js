@@ -28,7 +28,7 @@ const iso = d => d ? String(d).split('/').reverse().join('-') : '';
 const fr = s => s ? String(s).split('-').reverse().join('/') : '';
 const qs = s => "'"+String(s).replace(/'/g,"\\'")+"'";
 const usr = () => (W.ROLES && W.S && ROLES[S.role]) ? ROLES[S.role].u : 'R. Andria';
-const maintenant = () => (typeof aujourdhui!=='undefined'?aujourdhui:'14/08/2026')+' '+new Date().toTimeString().slice(0,5);
+const maintenant = () => aujourdhui+' '+new Date().toTimeString().slice(0,5);
 
 /* Poids (kg) et volume (m³) unitaires estimés depuis la désignation (« 25 kg », « 1,5 L »…), modifiables par ligne */
 const poidsU = a => { const m=/(\d+(?:[.,]\d+)?)\s*(kg|g|l|cl|ml)\b/i.exec((a&&a.d)||''); if(!m) return 1; const v=parseFloat(m[1].replace(',','.')), u=m[2].toLowerCase();
@@ -126,7 +126,7 @@ W.fapOpen = n => { X.fapEd=n; X.tab.fap=0; render(); window.scrollTo(0,0); };
 W.fapClose = () => { X.fapEd=null; render(); };
 W.fapNew = type => { const n='DFA-2026-'+String(Math.max(0,...X.fap.map(d=>+d.n.slice(-4)))+1).padStart(4,'0');
   const D={n:n, type:type, st:0, four:'', pays:type==='Local'?'Madagascar':'', dev:type==='Local'?'MGA':'EUR', taux:type==='Local'?1:DEV.EUR, dCmd:'', dExp:'', dArr:'', refFac:'', refDou:'', dep:'DEP-RESERVE',
-    cree:(typeof aujourdhui!=='undefined'?aujourdhui:'14/08/2026'), obs:'', recs:[], lignes:[], meth:{}, frais:[], hist:[], ecr:null, compta:false};
+    cree:aujourdhui, obs:'', recs:[], lignes:[], meth:{}, frais:[], hist:[], ecr:null, compta:false};
   hist(D, 'Dossier '+(type==='Local'?'d\'achat local':'d\'importation')+' créé'); X.fap.unshift(D); X.fapEd=n; X.tab.fap=0; render(); toast('Dossier créé', n+' · '+(type==='Local'?'achat local':'importation')); };
 W.fapSet = (k, v) => { const D=cur(); if(!modif(D)) return;
   if(k==='taux') v=xnum(v); if(/^d[A-Z]/.test(k) && /^\d{4}-/.test(v)) v=fr(v);

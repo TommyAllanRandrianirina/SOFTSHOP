@@ -11,7 +11,7 @@
    ══════════════════════════════════════════════════════════════════ */
 (function(){
 const W_ = window;
-const AUJ = '2026-08-14';                                    // date du jour de la maquette (ISO)
+const AUJ = DATE_SYS.iso;                                     // date du jour de la maquette (ISO)
 const ko = (t,d) => { toast(t,d||'','err'); };
 const nf = v => String(Math.round(v*1000)/1000).replace('.',',');
 const iso2fr = d => d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'—';
@@ -33,7 +33,7 @@ X.inv = {sel:null,qte:1,lot:'',last:null,cond:{},
   f:{q:'',st:'*',dep:'*',from:'',to:''}, lf:{q:'',cat:'*',ls:'*',lot:'*'},
   list:[
     mk('INV-2026-005','Inventaire Réserve centrale · fin de mois','DEP-RESERVE','D',{deb:'2026-08-17',fin:'2026-08-18',dateInv:'2026-08-17',saisieLe:'2026-08-14',st:ST.P}),
-    mk('INV-2026-004','Inventaire tournant Épicerie · DEP-VENTE','DEP-VENTE','C',{cat:'Épicerie',deb:'2026-08-12',fin:'2026-08-16',st:ST.C,cmpt:{'ART-00412':41,'ART-00087':58}}),
+    mk('INV-2026-004','Inventaire tournant Épicerie · DEP-VENTE','DEP-VENTE','C',{cat:'Épicerie',deb:'2026-08-12',fin:'2026-08-16',dateInv:'2026-08-14',saisieLe:'2026-08-14',st:ST.C,cmpt:{'ART-00412':41,'ART-00087':58}}),
     mk('INV-2026-003','Inventaire complet DEP-VENTE','DEP-VENTE','D',{deb:'2026-08-12',fin:'2026-08-12',dateInv:'2026-08-12',saisieLe:'2026-08-12',st:ST.V,valLe:'2026-08-12',valPar:'L. Andry',sigC:'T. Randria',sigR:'L. Andry',fige:{ec:1,val:-118000,nb:19}}),
     mk('INV-2026-002','Inventaire boissons et épicerie sèche · Ivato','DEP-IVATO','A',{arts:['ART-00412','ART-00087','ART-01230'],deb:'2026-08-20',fin:'2026-08-21',dateInv:'2026-08-14',saisieLe:'2026-08-14'}),
     mk('INV-2026-001','Inventaire annulé (doublon)','DEP-RESERVE','D',{deb:'2026-08-05',fin:'2026-08-05',dateInv:'2026-08-05',saisieLe:'2026-08-04',st:ST.A})

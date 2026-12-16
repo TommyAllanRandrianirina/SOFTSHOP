@@ -13,7 +13,7 @@
    Réglages conservés dans localStorage['softshop.numerotation.v1'].
    ══════════════════════════════════════════════════════════════════ */
 (function(){
-const W = window, KEY = 'softshop.numerotation.v1', AN = '2026';
+const W = window, KEY = 'softshop.numerotation.v1', AN = DATE_SYS.annee;
 /* val : groupe validé avec brouillon (numéro provisoire / saisie manuelle possibles) */
 const GR = [
   {id:'ventes', lb:'Ventes', val:1, types:[['DV','Devis',6],['BCV','Commande client',6],['BLV','Bon de livraison',6],['FV','Facture',6],['FRV','Facture de retour',6],['AV','Facture d\'avoir',6]]},
@@ -29,10 +29,10 @@ const TY = {}; GR.forEach(g=>g.types.forEach(t=>{ TY[t[0]] = {g:g, lb:t[1], lg:t
 const gDefaut = () => ({ventes:{auto:true}, achats:{auto:true}, stock:{auto:true, bonAuto:false, be:'BE000001', bs:'BS000001'}});
 const C = {g:gDefaut(), t:{}};
 Object.keys(TY).forEach(c=>{ C.t[c] = {pre:c, prov:'', lg:TY[c].lg}; });
-try { const s = JSON.parse(localStorage.getItem(KEY)||'null');
+try { const s = JSON.parse(STOCKAGE.getItem(KEY)||'null');
   if(s){ Object.keys(s.g||{}).forEach(k=>{ if(C.g[k]) Object.assign(C.g[k], s.g[k]); });
          Object.keys(s.t||{}).forEach(k=>{ if(C.t[k]) Object.assign(C.t[k], s.t[k]); }); } } catch(e){ /* réglages illisibles : valeurs par défaut */ }
-const sauver = () => { try { localStorage.setItem(KEY, JSON.stringify(C)); } catch(e){ /* stockage indisponible : réglages de la session seulement */ } };
+const sauver = () => { try { STOCKAGE.setItem(KEY, JSON.stringify(C)); } catch(e){ /* stockage indisponible : réglages de la session seulement */ } };
 
 /* ── Calcul des numéros ── */
 const reEsc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -145,7 +145,7 @@ st.textContent = '.nsw{position:relative;display:inline-block;width:34px;height:
   +'.nsw input:checked+i{background:var(--accent,#2f6fed)}.nsw input:checked+i:before{transform:translateX(16px)}.nsw input:focus-visible+i{outline:2px solid var(--accent,#2f6fed);outline-offset:2px}'
   +'.numf{display:grid;grid-template-columns:230px 200px;gap:8px 16px;align-items:center;margin-bottom:12px}.numf label{font-size:12.5px;color:var(--ink-2)}.numf input{width:100%}';
 document.head.appendChild(st);
-const sw = (on, fn, lb) => '<label class="nsw" title="'+esc(lb)+'"><input type="checkbox" aria-label="'+esc(lb)+'"'+(on?' checked':'')+' onchange="'+fn+'"><i></i></label>';
+const sw = W.xsw = (on, fn, lb) => '<label class="nsw" title="'+esc(lb)+'"><input type="checkbox" aria-label="'+esc(lb)+'"'+(on?' checked':'')+' onchange="'+fn+'"><i></i></label>';
 const PREF = /^[A-Z][A-Z0-9]{0,7}$/;
 W.numSetG = (g,f,v) => { C.g[g][f]=v; sauver(); render(); toast('Numérotation enregistrée', GR.find(x=>x.id===g).lb, 'ok'); };
 W.numSetT = (c,f,v) => { const t=C.t[c]; v=String(v).trim();

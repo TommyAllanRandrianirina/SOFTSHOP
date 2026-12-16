@@ -595,7 +595,7 @@ X.dev = {EUR:[['01/08/2026',4890],['08/08/2026',4925],['12/08/2026',4950],['14/0
 X.dd = {dev:'EUR',date:'12/08/2026',mt:1000,manuel:null,log:[['10/08/2026 09:12','R. Andria','EUR','4 925 → 4 930','Négociation fournisseur']]};
 const coursA = (d,date) => { const l=X.dev[d].filter(c=>jjmmaa(c[0])<=jjmmaa(date)).sort((a,b)=>jjmmaa(b[0])-jjmmaa(a[0]))[0]; return l?l[1]:X.dev[d][0][1]; };
 xscr('/ventes/devises','Devises et cours',['Comptabilité','Devises et cours'],'REGLEMENT_GESTION',()=>{
-  const D=X.dd, prop=coursA(D.dev,D.date), cours=D.manuel||prop, reglt=coursA(D.dev,'14/08/2026'), ecart=D.mt*(reglt-cours);
+  const D=X.dd, prop=coursA(D.dev,D.date), cours=D.manuel||prop, reglt=coursA(D.dev,aujourdhui), ecart=D.mt*(reglt-cours);
   return xgrid(
    xcard('Historique des cours',xtable(['Devise','Date','>Cours (Ar)'],Object.keys(X.dev).flatMap(d=>X.dev[d].slice().reverse().map(c=>[d,c[0],F(c[1])])),'<span>Un cours par devise et par date, conservé dans un historique</span>'),'c6','<button class="more" onclick="modal(\'cours-new\')">+ Saisir un cours</button>')
    +xcard('Cours proposé sur un document',
@@ -605,7 +605,7 @@ xscr('/ventes/devises','Devises et cours',['Comptabilité','Devises et cours'],'
      +'<div class="frow fr2"><div class="f"><label>Cours proposé à la date</label><input class="num" value="'+F(prop)+'" readonly></div>'
      +'<div class="f"><label>Cours retenu (modifiable, tracé)</label><input class="num" value="'+F(cours)+'" onchange="modifierCours(this.value)"></div></div>'
      +'<div class="tot" style="border:1px solid var(--line);border-radius:var(--r-lg)"><div class="tr"><span>Contre-valeur du document</span><b>'+F(D.mt*cours)+' Ar</b></div>'
-     +'<div class="tr"><span>Cours au règlement (14/08/2026)</span><b>'+F(reglt)+'</b></div><div class="tr big"><span>Écart de change au règlement</span><b style="color:'+(ecart<0?'var(--danger)':'var(--ok)')+'">'+(ecart>0?'+':'')+F(ecart)+' Ar</b></div></div>','c6')
+     +'<div class="tr"><span>Cours au règlement ('+aujourdhui+')</span><b>'+F(reglt)+'</b></div><div class="tr big"><span>Écart de change au règlement</span><b style="color:'+(ecart<0?'var(--danger)':'var(--ok)')+'">'+(ecart>0?'+':'')+F(ecart)+' Ar</b></div></div>','c6')
    +xcard('Modifications de cours tracées',xtable(['Date','Utilisateur','Devise','Cours','Motif'],D.log.map(r=>r.map(esc))),'c12'));
 },{sub:'Cours saisi par date · proposé automatiquement à la création d\'un document · écarts de change au règlement'});
 function modifierCours(v){ const n=xnum(v); if(n<=0) return; const D=X.dd, prop=coursA(D.dev,D.date); D.manuel=n===prop?null:n;

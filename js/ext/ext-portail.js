@@ -23,7 +23,7 @@
   const codeClient = nom => (clients().find(c=>c.n===nom)||{}).c || '';
   const art = r => (typeof artDe==='function' ? artDe(r) : {}) || {};
   const maintenant = () => (typeof heureNow==='function' ? heureNow() : new Date().toLocaleString('fr-FR'));
-  const AUJ = typeof aujourdhui!=='undefined' ? aujourdhui : '14/08/2026';
+  const AUJ = aujourdhui;
 
   /* ── Démonstration : une livraison de BOUTIQUE TANA CENTRE en cours de livraison (confirmable depuis le portail) ── */
   if(X.liv && !X.liv.some(l=>l.n==='BLV-2026-000316')){
