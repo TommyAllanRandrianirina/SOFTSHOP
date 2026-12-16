@@ -107,6 +107,7 @@ W_.invSave = (id,planifier) => { const m=mb(), g=k=>m.querySelector('[data-k='+k
   if(!lb) return ko('Libellé obligatoire');
   if(!deb||!fin) return ko('Période obligatoire','Indiquez le début et la fin de la campagne.'); if(fin<deb) return ko('Période invalide','La fin de la campagne ne peut pas précéder son début.');
   if(!dt) return ko('Date obligatoire','Indiquez la date à laquelle l\'inventaire est ou sera réalisé.');
+  if(dt!==(X.inv.list.find(x=>x.id===id)||{}).dateInv && VALIDITE.refus(dt)) return;   /* antidatage : Paramétrage › Validité (date choisie ou changée) */
   const arts=[...m.querySelectorAll('[data-art]:checked')].map(x=>x.getAttribute('data-art'));
   if(sc==='C'&&!g('icat').value) return ko('Catégorie obligatoire'); if(sc==='A'&&!arts.length) return ko('Articles obligatoires','Sélectionnez au moins un article pour ce périmètre.');
   const o={lib:lb,dep:g('idep').value,scope:sc,cat:sc==='C'?g('icat').value:'',arts:sc==='A'?arts:[],deb:deb,fin:fin,dateInv:dt>AUJ?AUJ:dt,aveugle:g('iav').checked,com:g('icom').value.trim()};
@@ -118,7 +119,7 @@ W_.invSave = (id,planifier) => { const m=mb(), g=k=>m.querySelector('[data-k='+k
   toast(planifier?'Campagne planifiée':'Brouillon enregistré',c.id+' · '+lignes(c).length+' ligne(s)'+(retro(c)?' · saisie rétroactive au '+jour(c):'')); };
 W_.invDemarrer = () => { const c=C(); if(!c||c.st!==ST.P) return; c.st=ST.C; render(); refoc(); toast('Comptage ouvert',c.id+' · scan et saisie disponibles'); };
 W_.invPlanifier = () => { const c=C(); if(!c||c.st!==ST.B) return; if(!lignes(c).length) return ko('Aucune ligne','Le périmètre ne contient aucun article.'); c.st=ST.P; render(); toast('Campagne planifiée',c.id+' · '+lignes(c).length+' ligne(s) générée(s)'); };
-W_.invDate = v => { const c=C(); if(!c||![ST.B,ST.P,ST.C].includes(c.st)||!v) return; if(v>c.saisieLe) return ko('Date impossible','La date d\'inventaire ne peut pas être postérieure à la date de saisie.'); c.dateInv=v; render();
+W_.invDate = v => { const c=C(); if(!c||![ST.B,ST.P,ST.C].includes(c.st)||!v) return; if(v>c.saisieLe) return ko('Date impossible','La date d\'inventaire ne peut pas être postérieure à la date de saisie.'); if(VALIDITE.refus(v)) return render(); c.dateInv=v; render();
   toast('Date d\'inventaire modifiée','Écarts recalculés sur le stock au '+jour(c)); };
 
 /* ── Actions : comptage ── */
@@ -183,7 +184,7 @@ xmodal('inv-new',id=>{ const c=id?X.inv.list.find(x=>x.id===id):null, v=c||{lib:
    +'<div class="frow fr3" style="margin-top:10px"><div class="f"><label>Dépôt <span class="req">*</span></label>'+so('idep',DB.depots.map(d=>[d.c,d.c+' · '+d.n]),v.dep)+'</div>'
    +'<div class="f"><label>Début de la campagne <span class="req">*</span></label><input type="date" data-k="ideb" value="'+v.deb+'"></div>'
    +'<div class="f"><label>Fin de la campagne <span class="req">*</span></label><input type="date" data-k="ifin" value="'+v.fin+'"></div></div>'
-   +'<div class="frow fr2" style="margin-top:10px"><div class="f"><label>Date de l\'inventaire <span class="req">*</span></label><input type="date" data-k="idt" value="'+v.dateInv+'" max="'+AUJ+'"><span class="hint">Jour du comptage physique. Antérieure à aujourd\'hui : saisie rétroactive, écarts calculés sur le stock de cette date.</span></div>'
+   +'<div class="frow fr2" style="margin-top:10px"><div class="f"><label>Date de l\'inventaire <span class="req">*</span></label><input type="date" data-k="idt" value="'+v.dateInv+'" min="'+VALIDITE.min()+'" max="'+AUJ+'"><span class="hint">Jour du comptage physique. Antérieure à aujourd\'hui : saisie rétroactive, écarts calculés sur le stock de cette date.</span></div>'
    +'<div class="f"><label>Périmètre <span class="req">*</span></label>'+so('isc',Object.keys(SCOPES).map(k=>[k,SCOPES[k]]),v.scope,'invScopeUi(this.value)')+'<span class="hint">Tout le dépôt, une catégorie ou des articles choisis. Les articles gérés par lot sont comptés lot par lot.</span></div></div>'
    +'<div class="f" id="inv-sc-c" style="margin-top:10px;display:'+(v.scope==='C'?'':'none')+'"><label>Catégorie</label>'+so('icat',[['','Choisir une catégorie…']].concat(cats),v.cat)+'</div>'
    +'<div id="inv-sc-a" style="margin-top:10px;display:'+(v.scope==='A'?'':'none')+'"><div class="f"><label>Articles du périmètre</label><input placeholder="Rechercher un article…" oninput="invPickFiltre(this.value)"></div>'
@@ -223,7 +224,7 @@ function entete(c){ const s=stats(c), ar=c.scope==='A'?c.arts.length+' article(s
    +xgrid(xcard(esc(c.lib)+' · <span class="mono">'+c.id+'</span> '+stBg(c.st),
      '<div class="frow fr4" style="align-items:start;grid-template-columns:repeat(5,1fr)">'+NUMEROT.champ(c.id, ![ST.V,ST.A].includes(c.st))+'<div class="f"><label>Dépôt</label><input value="'+c.dep+'" readonly></div><div class="f"><label>Périmètre</label><input value="'+esc(SCOPES[c.scope]+' · '+ar)+'" readonly></div>'
      +'<div class="f"><label>Période</label><input value="'+periode(c)+'" readonly></div>'
-     +'<div class="f"><label>Date de l\'inventaire</label><input type="date" value="'+c.dateInv+'" max="'+c.saisieLe+'" '+([ST.B,ST.P,ST.C].includes(c.st)?'onchange="invDate(this.value)"':'readonly')+'></div></div>'
+     +'<div class="f"><label>Date de l\'inventaire</label><input type="date" value="'+c.dateInv+'" min="'+VALIDITE.min()+'" max="'+c.saisieLe+'" '+([ST.B,ST.P,ST.C].includes(c.st)?'onchange="invDate(this.value)"':'readonly')+'></div></div>'
      +(c.com?'<div class="mini" style="margin-top:8px">'+esc(c.com)+'</div>':'')
      +'<div class="mini" style="margin-top:8px">Responsable '+esc(c.resp)+' · '+(c.aveugle&&modifiable(c)?'comptage à l\'aveugle : stock théorique masqué · ':'')+(c.fige?'campagne historique.':FQ(s.cp)+' ligne(s) comptées sur '+FQ(s.nb)+' · '+FQ(s.ec)+' écart(s) · taux d\'écart '+nf(s.taux)+' %')+'</div>','c12')); }
 

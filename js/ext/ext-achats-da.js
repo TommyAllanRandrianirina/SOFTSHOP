@@ -163,6 +163,7 @@ window.daCreerPiece=function(){
   var f=DA.f;
   if(!f.frn){toast('Champ requis','Veuillez sélectionner un fournisseur','warn');return;}
   if(!f.date){toast('Champ requis','La date de pièce est obligatoire','warn');return;}
+  if(VALIDITE.refus(f.date))return;   /* antidatage : Paramétrage › Validité */
   if(DA.mode==='new'){
     var ex=DAS().map(function(d){return parseInt((d.n.split('-')[3])||'0');}).filter(function(n){return!isNaN(n);});
     var nx=(ex.length?Math.max.apply(null,ex):38)+1;

@@ -75,6 +75,7 @@ X.sd.lotsDe = lotsDe; X.sd.dispo = dispo;   /* lots du dépôt et disponible d'u
 /* Site et dépôt liés : changer de site reprend le premier dépôt du site si le dépôt choisi n'en fait pas partie */
 W_.sdEntete = (k,f,v) => { const d=cur(k); if(!d||d.st!==ST.B) return;
   if(f==='site'){ if(siteDe(d.dep)===v) { d.site=v; return render(); } const L=depsSite(v); if(!L.length) return ko('Aucun dépôt','Aucun dépôt actif sur le site '+v+'.'); d.site=v; f='dep'; v=L[0].c; }
+  if(f==='date') VALIDITE.refus(v);
   d[f]=v; if(f==='dep'){ d.site=siteDe(v); d.lignes.forEach(l=>{ l.lot=''; }); } if(f==='dep'||f==='motif') reserver(k,d);
   /* Référence = n° de BC : quantité commandée reprise sur les lignes qui n'en ont pas */
   if(f==='ref') sdMajQc(k,d);
@@ -126,6 +127,7 @@ W_.sdValider = k => { const d=cur(k); if(!d||d.st!==ST.B) return;
   if(SORT(k)&&W_.collabChamp&&!collabInfo(d.collab).svc) return ko('Service obligatoire','Le consommateur « '+d.collab+' » n\'a pas de service : renseignez-le dans Paramétrage › Consommateurs.');
   if(X.refObl&&!d.ref.trim()) return ko('Référence obligatoire','Le paramétrage impose une référence sur les entrées et sorties.');
   if(d.date>AUJ) return ko('Date impossible','Le document ne peut pas être daté dans le futur.');
+  if(VALIDITE.refus(d.date)) return;   /* antidatage : Paramétrage › Validité */
   if(SORT(k)){ for(const l of d.lignes){ const t=dispo(d,l); if(l.q>t) return ko('Stock insuffisant',artDe(l.r).d+(l.lot?' · lot '+l.lot:'')+' : '+FQ(t)+' disponible(s) pour '+FQ(l.q)+' demandé(s).'); }
     if(vtot(d)>=SEUIL&&!d.appr) return ko('Approbation du responsable requise','La valeur de la sortie ('+F(vtot(d))+' Ar) dépasse '+F(SEUIL)+' Ar : cochez l\'approbation du responsable.'); }
   liberer(d); appliquer(k,d,1); X.es[k].unshift([d.n,fr(d.date),d.dep,d.lignes[0].r,qtot(d),d.motif,d.ref,d.u]); d.st=ST.V; render();
@@ -161,7 +163,7 @@ function liste(k){ const F_=X.sd.f[k], all=D(k), sel=all.filter(d=>(F_.st==='*'|
 function entete(k,d,ed){ const ev=f=>'sdEntete(\''+k+'\',\''+f+'\',this.value)', fi=(lb,h,req)=>'<div class="f"><label>'+lb+(req?' <span class="req">*</span>':'')+'</label>'+h+'</div>';
   const ro=v=>'<input value="'+esc(v)+'" readonly>', ip=(f,ph)=>'<input value="'+esc(d[f]||'')+'" '+(ed?'onchange="'+ev(f)+'"'+(ph?' placeholder="'+ph+'"':''):'readonly')+'>';
   const site=d.site||siteDe(d.dep), Ss=sitesOk();
-  const date=fi('Date','<input type="date" value="'+d.date+'" max="'+AUJ+'" '+(ed?'onchange="'+ev('date')+'"':'readonly')+'>',1),
+  const date=fi('Date','<input type="date" value="'+d.date+'" min="'+VALIDITE.min()+'" max="'+AUJ+'" '+(ed?'onchange="'+ev('date')+'"':'readonly')+'>',1),
     fSite=fi('Site',ed?so((Ss.indexOf(site)<0?[site]:[]).concat(Ss).map(s=>[s,s]),site,ev('site'),'100%'):ro(site||'—'),1),
     fDep=fi('Dépôt',ed?so(depsSite(site).map(x=>[x.c,x.c+' · '+x.n]),d.dep,ev('dep'),'100%'):ro(d.dep),1),
     fMot=fi('Motif',ed?so(K[k].motifs,d.motif,ev('motif'),'100%'):ro(d.motif),1),

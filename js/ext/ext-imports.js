@@ -166,6 +166,7 @@ const chkDoc = dom => v => { const TY=typesDe(dom), S=dom==='s', tr=v.ty==='TR',
   if(dom==='a'){ if(v.tiers && !DA_API.FRNS().some(f=>f.c===v.tiers)) return 'Fournisseur inconnu : '+v.tiers;
     if(!v.tiers && v.ty!=='DA') return 'Code fournisseur obligatoire (facultatif sur une demande d\'achat)'; }
   if(S && iso(v.d)>iso(aujourdhui)) return 'Date future : non autorisée sur un document de stock';
+  const ad=VALIDITE.msg(v.d); if(ad) return ad;   /* antidatage : Paramétrage › Validité */
   if(v.liv && iso(v.liv)<iso(v.d)) return 'Date de livraison antérieure à la date de la pièce';
   if(v.ec && iso(v.ec)<iso(v.d)) return 'Date d\'échéance antérieure à la date de la pièce';
   if(v.site && SITES().indexOf(v.site)<0) return 'Site inconnu : '+parmi(SITES(), v.site);

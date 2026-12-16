@@ -322,7 +322,7 @@ W.actsDocument = function(d){
   preparerBrouillonAchat(d);
   if(!(estAchat(d) && d.saisie && d.e===1)) return actsOrig.apply(this, arguments);
   return '<button class="b b-s" onclick="achatSuppr(\''+d.n+'\')">Supprimer le brouillon</button>'
-    +'<button class="b b-s" onclick="toast(\'Brouillon enregistré\',\''+d.n+'\',\'ok\')">Enregistrer le brouillon</button>'
+    +'<button class="b b-s" onclick="docEnregistrer(\''+d.n+'\')">Enregistrer le brouillon</button>'
     +'<button class="b b-p" onclick="achatValider(\''+d.n+'\')">Valider</button>';
 };
 
@@ -388,7 +388,7 @@ W.acPU  = (n,i,v) => { const d=docA(n), l=d.lignes[i]; l.pu = xnum(v)||0; l.manu
 /* P.U. saisi en devise de tenue : P.U. en devise = prix tenue / cours */
 W.acPUAr = (n,i,v) => { const d=docA(n), l=d.lignes[i]; l.pu = A.rndD(d, (xnum(v)||0)/k(d)); l.manuel=true; majTotaux(d,i); };
 /* Date du document : cours de la devise à la nouvelle date */
-W.achatDateDoc = n => { const d=docA(n); if(!d || !A.coursALaDate(d, reprix)) return; calc(d); render(); A.toastDateCours(d); };
+W.achatDateDoc = n => { const d=docA(n); if(d) VALIDITE.refus(d.d); if(!d || !A.coursALaDate(d, reprix)) return; calc(d); render(); A.toastDateCours(d); };
 W.acRem = (n,i,v) => { const d=docA(n), l=d.lignes[i]; l.rem = Math.min(99.99, Math.max(0, xnum(v)||0)); l.remManuel=true; majTotaux(d,i); };
 W.acRemG = (n,v) => { const d=docA(n); d.remG = Math.min(99.99, Math.max(0, xnum(v)||0)); majTotaux(d); };
 function enregistrerHistoriquePrixAchat(d){
@@ -413,6 +413,7 @@ W.achatValider = n => {
   const d=docA(n); if(!d) return;
   if(!d.tc && frnOblig(d)) return toast('Fournisseur requis','Choisissez le fournisseur','err');
   if(!A.dateOk(d.d)) return toast('Date du document requise','Saisissez la date ou choisissez-la dans le calendrier','err');
+  if(VALIDITE.refus(d.d)) return;   /* antidatage : Paramétrage › Validité */
   if(A.coursALaDate(d, reprix)) calc(d);   /* cours de la devise à la date du document */
   if(A.sansCours(d)){ render(); return toast('Cours obligatoire', A.msgSansCours(d), 'err'); }
   if(!d.lignes.length || d.lignes.some(l=>!(l.q>0))) return toast('Lignes incomplètes','Au moins une ligne, chaque quantité supérieure à 0','err');
