@@ -48,9 +48,10 @@ const transformable = d => !!vente(d) && (CIBLES[d.ty]||[]).length>0 && (d.e===2
 function creer(src, ty, lignes, date){
   const achat=estAchat(src), n=prochainNo(ty, achat);
   const doc={n:n, ty:ty, tyl:LIB[ty], sens:(ty==='FRV'||ty==='AV'||ty==='BRF')?-1:1, d:date||'14/08/2026', ec:'', t:src.t, tc:src.tc, dep:src.dep||(achat?'DEP-ACHAT':'DEP-VENTE'), ref:src.ref||'', site:src.site||'Analakely',
-    cr:'R. Andria', e:1, el:'Brouillon', rel:0, rr:0, saisie:true, dev:src.dev||'', cours:src.cours||1, gr:src.gr,   /* devise et cours repris de l'origine */ catCpt:src.catCpt, remG:src.remG||0, source:src.n, origine:'Transformé de '+src.n,
+    cr:'R. Andria', e:1, el:'Brouillon', rel:0, rr:0, saisie:true, dev:src.dev||'', cours:1, gr:src.gr,   /* devise reprise de l'origine */ catCpt:src.catCpt, remG:src.remG||0, source:src.n, origine:'Transformé de '+src.n,
     lignes:lignes.map(l=>({a:l.a, q:l.q, nb:l.cond ? l.q/l.cond.qte : l.q, cond:l.cond||null, puUA:!!l.puUA, pu:l.pu, rem:l.rem, manuel:true, remManuel:true, srcTxt:'Repris de '+src.n,
       qref:(A.QREF_K||{})[src.ty] && src.ty!==ty ? l.qref : undefined}))};   /* quantité (origine) de la ligne de la pièce antérieure : commandée, livrée ou facturée */
+  A.coursALaDate(doc, ()=>{});   /* cours de la devise à la date de la pièce créée ; prix repris de l'origine, en devise */
   /* Prix unitaire facultatif sur la demande d'achat : ligne sans prix → prix d'achat proposé (prix de la fiche article, modifiable) */
   if(achat && ty!=='DA') doc.lignes.forEach(l=>{ if(!(l.pu>0)){ l.pu=W.DA_API.prixLigne(doc, l.a, null); l.manuel=false; l.srcTxt='Sans prix sur '+src.n+' : prix d\'achat de la fiche article'; } });
   if(achat){ if(doc.catCpt==null) doc.catCpt=''; if(ty==='BRF') doc.motif='Non conforme à la commande'; W.DA_API.calc(doc); DB.achats.unshift(doc); }

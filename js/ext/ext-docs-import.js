@@ -161,7 +161,7 @@ function listes(e){
   if(e.dom==='ref') return REFS[e.k].L();
   const V = e.dom==='vente', T = V ? TV : TA;
   const cats = typeof CAT_COMPTABLES!=='undefined' ? CAT_COMPTABLES.filter(c=>c.domaine===(V?'Vente':'Achat') && c.actif!==false).map(c=>c.lib) : [];
-  const devs = typeof devisesSaisie==='function' ? devisesSaisie().map(x=>x.code) : (X.dev ? Object.keys(X.dev) : []);
+  const devs = typeof devisesSaisie==='function' ? [devPrincipale().code].concat(devisesSaisie().map(x=>x.code)) : (X.dev ? Object.keys(X.dev) : []);
   return {
     type:  e.dom==='stock' ? Object.keys(TY_STK).map(x=>TY_STK[x]) : Object.keys(T),   /* codes des types de pièce */
     tiers: DB.tiers.filter(t=>t.t===(V?'C':'F')).map(t=>t.c),

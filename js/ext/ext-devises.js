@@ -5,7 +5,8 @@
    • Cours par date : 1 unité de devise = x unités de la devise principale. Historique partagé
      avec Ventes › Devises et cours (X.dev).
    • Documents de vente et d'achat : le cours proposé est celui saisi à la date du document pour
-     la devise choisie ; à défaut, le dernier cours antérieur (signalé dans la pièce).
+     la devise choisie ; à défaut, le cours antérieur le plus proche ; jamais un cours postérieur.
+     Cours ajouté, remplacé ou supprimé : repris dans les pièces en brouillon (cours validés figés).
    Chargé avant ext-docs-vente.js.
    ══════════════════════════════════════════════════════════════════ */
 (function(){
@@ -33,13 +34,17 @@ W.devPrincipale = () => devDe(X.devPrincipale) || X.devises[0];
 W.devisesSaisie = () => X.devises.filter(x=>x.actif!==false && x.code!==X.devPrincipale);
 W.signeDevise = c => { const x=devDe(c); return x ? (x.signe||x.code) : c; };
 W.decDevise = c => { const x=devDe(c); return x && x.dec!=null ? +x.dec : 2; };
-/* Cours à une date : cours saisi à cette date ; à défaut le dernier cours antérieur ; à défaut le premier cours connu */
+/* Cours à une date : cours saisi à cette date ; à défaut le cours antérieur le plus proche ; null si aucun (jamais un cours postérieur) */
 W.coursDevise = (code, date) => {
-  const L = (X.dev[code]||[]).slice().sort((a,b)=>dj(a[0])-dj(b[0])); if(!L.length) return null;
-  const t = dj(date), ex = L.find(c=>dj(c[0])===t); if(ex) return {cours:ex[1], date:ex[0], exact:true};
-  const av = L.filter(c=>t!=null && dj(c[0])<t).pop(), c = av || L[0];
-  return {cours:c[1], date:c[0], exact:false, posterieur:!av};
+  const t = dj(date), c = t==null ? null : (X.dev[code]||[]).filter(r=>dj(r[0])<=t).sort((a,b)=>dj(a[0])-dj(b[0])).pop();
+  return c ? {cours:c[1], date:c[0], exact:dj(c[0])===t} : null;
 };
+/* Cours modifié à la main (document ou simulation) : tracé dans « Modifications de cours tracées » */
+W.devTracer = (code, prop, cours, motif) => X.dd.log.unshift([aujourdhui+' '+new Date().toTimeString().slice(0,5), (ROLES[S.role]||{}).u||'Utilisateur', code, (prop?FQ(prop):'—')+' → '+FQ(cours), motif]);
+/* Paramétrage modifié : cours repris dans les pièces de vente et d'achat en brouillon (ext-docs-vente.js, ext-docs-achat.js) ;
+   tout : montants recalculés même à cours égal (décimales). Rend le complément du message affiché. */
+const majPieces = (code, tout) => { const L = ['docvMajCours','achatMajCours'].flatMap(f=>typeof W[f]==='function' ? W[f](code, tout) : []);
+  return L.length ? ' · '+L.length+' pièce(s) en brouillon mise(s) à jour : '+L.slice(0,3).join(', ')+(L.length>3?'…':'') : ''; };
 
 /* ── Devise de tenue : choisie une seule fois au paramétrage, verrouillée dès que des données existent ── */
 X.devTenueFixee = X.devTenueFixee || null;          /* {date, par} une fois la devise de tenue validée */
@@ -132,7 +137,7 @@ function simulDoc(P, autres){
     +'<div class="f"><label>Date du document</label><input value="'+esc(D.date)+'" placeholder="jj/mm/aaaa" onchange="X.dd.date=this.value;X.dd.manuel=null;render()"></div>'
     +'<div class="f"><label>Montant en devise</label><input class="num" value="'+FQ(D.mt)+'" onchange="X.dd.mt=xnum(this.value);render()"></div></div>'
     +'<div class="frow fr2"><div class="f"><label>Cours proposé à la date</label><input class="num" value="'+(prop?FQ(prop):'—')+'" readonly>'
-      +'<span class="hint">'+(!c0 ? 'Aucun cours saisi pour '+esc(D.dev) : c0.exact ? 'Cours du '+esc(c0.date) : 'Pas de cours à cette date : dernier cours connu ('+esc(c0.date)+')')+'</span></div>'
+      +'<span class="hint">'+(!c0 ? 'Aucun cours '+esc(D.dev)+' à cette date ni avant' : c0.exact ? 'Cours du '+esc(c0.date) : 'Pas de cours à cette date : cours antérieur le plus proche ('+esc(c0.date)+')')+'</span></div>'
     +'<div class="f"><label>Cours retenu (modifiable, tracé)</label><input class="num" value="'+(cours?FQ(cours):'')+'" onchange="devSimCours(this.value)"></div></div>'
     +'<div class="tot" style="border:1px solid var(--line);border-radius:var(--r-lg)"><div class="tr"><span>Contre-valeur du document</span><b>'+F(D.mt*cours)+' '+esc(s)+'</b></div>'
     +'<div class="tr"><span>Cours au règlement ('+esc(aujourdhui)+')</span><b>'+FQ(reglt)+'</b></div>'
@@ -144,7 +149,7 @@ function journalModifs(){
 }
 W.devSimCours = v => { const n=xnum(v); if(!(n>0)) return; const D=X.dd, c0=coursDevise(D.dev, D.date), prop=c0?c0.cours:0;
   D.manuel = n===prop ? null : n;
-  if(D.manuel) D.log.unshift([aujourdhui+' '+new Date().toTimeString().slice(0,5), (ROLES[S.role]||{}).u||'Utilisateur', D.dev, FQ(prop)+' → '+FQ(n), 'Modification manuelle sur document']);
+  if(D.manuel) devTracer(D.dev, prop, n, 'Modification manuelle sur document');
   render(); };
 /* Ancienne adresse Ventes › Devises et cours : même écran */
 SCR['/ventes/devises'] = SCR['/comptabilite/devises'];
@@ -171,12 +176,12 @@ W.devAjouterCours = () => {
   if(!dj(dt)) return toast('Date invalide','Choisissez la date du cours','err');
   if(!(v>0)){ toast('Cours invalide','Saisissez un cours supérieur à 0','err'); if(el) el.focus(); return; }
   const L = X.dev[c] || (X.dev[c]=[]), i = L.findIndex(r=>r[0]===dt);
-  if(i>=0) L[i][1]=v; else L.push([dt, v]); trier(c); U.date=dt; render();
-  toast(i>=0?'Cours remplacé':'Cours enregistré', '1 '+c+' = '+FQ(v)+' '+devPrincipale().signe+' au '+dt,'ok');
+  if(i>=0) L[i][1]=v; else L.push([dt, v]); trier(c); U.date=dt; const maj=majPieces(c); render();
+  toast(i>=0?'Cours remplacé':'Cours enregistré', '1 '+c+' = '+FQ(v)+' '+devPrincipale().signe+' au '+dt+maj,'ok');
 };
 W.devSupprCours = (c, dt) => { const L=X.dev[c]; if(!L) return; const i=L.findIndex(r=>r[0]===dt); if(i<0) return; const r=L.splice(i,1)[0];
-  if(!L.length) delete X.dev[c]; render();
-  toast('Cours supprimé', c+' au '+dt, 'ok', ()=>{ (X.dev[c]||(X.dev[c]=[])).push(r); trier(c); render(); }); };
+  if(!L.length) delete X.dev[c]; const maj=majPieces(c); render();
+  toast('Cours supprimé', c+' au '+dt+maj, 'ok', ()=>{ (X.dev[c]||(X.dev[c]=[])).push(r); trier(c); majPieces(c); render(); }); };
 
 /* Création / modification d'une devise */
 xmodal('devise', code => { const x = code ? devDe(code) : null;
@@ -199,8 +204,8 @@ W.devEnregistrer = code => {
   const num = g('dv-num');
   if(!/^\d{3}$/.test(num)) return toast('Code ISO numérique invalide','3 chiffres (ex. 826 pour GBP)','err');
   const dbl = X.devises.find(y=>y.num===num && y.code!==c); if(dbl) return toast('Code ISO numérique déjà utilisé', num+' est le code de '+dbl.code,'err');
-  const x = devDe(c);
-  if(x) Object.assign(x, {num:num, signe:signe, lib:lib, dec:dec});
+  const x = devDe(c), decAv = x ? +x.dec : dec;
+  if(x){ Object.assign(x, {num:num, signe:signe, lib:lib, dec:dec}); if(dec!==decAv) majPieces(c, true); }
   else { X.devises.push({code:c, num:num, lib:lib, signe:signe, dec:dec, actif:true}); X.devUI.dev=c; }
   xfin([x?'Devise modifiée':'Devise créée', c+' · '+lib+(x?'':' · saisissez son cours par date')]);
 };
