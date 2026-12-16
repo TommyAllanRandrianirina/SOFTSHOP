@@ -14,8 +14,8 @@
 (function(){
 const W = window, L = W.localStorage, CFG = 'softshop.supabase.v1', ATT = 'softshop.supabase.attente', GARDE = 'softshop.supabase.recharge';
 const TABLE = 'softshop_store', DELAI = 800, LIMITE = 8000, REESSAI = 60000;
-/* Seules ces clés sont échangées : une ligne inconnue de la table est ignorée. Non partagés : date de travail et
-   connexion (propres au navigateur), échanges avec le portail client (écrits en direct par le portail). */
+/* Seules ces clés sont échangées : une ligne inconnue de la table est ignorée. Non partagés : connexion
+   (propre au navigateur), échanges avec le portail client (écrits en direct par le portail). */
 const CLES = {
   'softshop.profils.v1':'Profils et permissions',
   'softshop.habilitations.v1':'Sites autorisés par utilisateur',

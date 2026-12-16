@@ -30,7 +30,6 @@ Profils et permissions, sites autorisés, numérotation, validité des dates, d�
 C'est une première étape. Ne sont **pas** enregistrés :
 
 - les documents de vente, d'achat et de stock, les tiers et les articles : ils restent en mémoire et reviennent à la démonstration au rechargement ;
-- la date de travail (simulée ou réelle), propre à chaque navigateur ;
 - les échanges avec le portail client.
 
 Enregistrer les documents demandera de vraies tables (clients, articles, documents, lignes) et une connexion par utilisateur.

@@ -7,14 +7,14 @@
    ══════════════════════════════════════════════════════════════════════ */
 (function(){
 const MOIS = ['Janv.','Févr.','Mars','Avr.','Mai','Juin','Juil.','Août','Sept.','Oct.','Nov.','Déc.'];
-const lbMois = i => i<0?'—':MOIS[i%12]+' '+(2025+Math.floor(i/12));   /* i : 0 = janv. 2025 … 19 = août 2026 */
+const lbMois = i => i<0?'—':MOIS[i%12]+' '+(2025+Math.floor(i/12));   /* i : 0 = janv. 2025 */
 const DEPS = ['Magasin Analakely','Dépôt Ivato','Réserve centrale'];
 const DEPC = {'Magasin Analakely':'DEP-VENTE','Dépôt Ivato':'DEP-IVATO','Réserve centrale':'DEP-RESERVE'};
 const REPS = ['Tiana Randria','Fara Rasoa','Hery Andrianina','Lanto Rabe'];
 const FAMS = ['Épicerie','Hygiène','Boissons','Papeterie','Services'];
 const COL  = ['var(--accent)','var(--info)','#AA9E39','#BE123C','#575D8F','var(--ok)'];
 const ROT_REF = 40;                        /* rotation de référence (jours de stock) */
-const MCUR = 19;                           /* août 2026 */
+const MCUR = (DATE_SYS.date().getFullYear()-2025)*12+DATE_SYS.date().getMonth();   /* mois en cours */
 
 /* ── Génération déterministe ─────────────────────────────────────── */
 function prng(s){ return function(){ s|=0; s=s+0x6D2B79F5|0; let t=Math.imul(s^s>>>15,1|s); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
@@ -367,7 +367,7 @@ xscr('/pilotage/statistiques-prix','Statistiques de prix',['Pilotage','Statistiq
 const rd = k => { const e=mb().querySelector('[data-k="'+k+'"]'); return e?e.value:''; };
 const optsA = () => ARTS().filter(a=>a.q!=null).map(a=>'<option value="'+esc(a.r)+'">'+esc(a.d)+' — stock '+a.q+'</option>').join('');
 const optsL = l => l.map(x=>'<option>'+esc(x)+'</option>').join('');
-xmodal('tb-sim',()=>({s:'m',t:'Simulateur d\'activité',b:xnote('Chaque saisie met à jour le stock de l\'article et le chiffre d\'affaires, l\'encaissement ou les retours d\'août 2026 : ouvrez ensuite les tableaux de bord pour voir l\'effet.','i')
+xmodal('tb-sim',()=>({s:'m',t:'Simulateur d\'activité',b:xnote('Chaque saisie met à jour le stock de l\'article et le chiffre d\'affaires, l\'encaissement ou les retours du mois en cours : ouvrez ensuite les tableaux de bord pour voir l\'effet.','i')
   +'<div class="frow fr2"><div class="f"><label>Opération</label><select data-k="op"><option value="v">Vente</option><option value="e">Encaissement client</option><option value="r">Retour client</option></select></div>'
   +'<div class="f"><label>Article</label><select data-k="art">'+optsA()+'</select></div></div>'
   +'<div class="frow fr3"><div class="f"><label>Quantité</label><input class="num" data-k="q" value="5"></div><div class="f"><label>Dépôt</label><select data-k="dep">'+optsL(DEPS)+'</select></div><div class="f"><label>Représentant</label><select data-k="rep">'+optsL(REPS)+'</select></div></div>'

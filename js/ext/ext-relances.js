@@ -7,7 +7,7 @@
      commerciaux X.col, recouvrement X.rec (promesse / litige saisis sur une relance → engagement / litige),
      saisie de règlement rgDepuisFacture, fiche 360° txApercu, liste multi-sélection etsMulti.
    État propre : X.rlc, persisté dans localStorage['softshop.relances.v1'] :
-     p   paramètres (date simulée jour, heure, fréquence, tentatives, délai, SMTP sans mot de passe…)
+     p   paramètres (jour : date système, heure, fréquence, tentatives, délai, SMTP sans mot de passe…)
      cli fiche relance par client {mail, com, cat, litige, bloque, wf}
      wf  workflows [{id, n, actif, def, aff:{cli, cat, soc}, et:[étapes]}]   mod modèles
      fac état par facture {niv, last, next, st, exc, done:{wf|étape: id file}, susp, excl, litige}
@@ -116,7 +116,7 @@ const FV_DEMO = [['FV-2026-000143','HOTEL LE LOKARO','CLI-000450','18/07/2026','
     DB.docs.push(Object.assign({}, m, {n:x[0], t:x[1], tc:x[2], d:x[3], ec:x[4], ttc:x[5], ht:Math.round(x[5]/1.2), rr:x[5], e:2, el:'Validé', ech:null})); }); })();
 
 function neuf(){
-  const RL = {v:1, seq:0, p:{jour:DATE_SYS.simIso, heure:'08:00', freq:'Quotidienne', tent:3, delai:15, exp:'recouvrement@softmarket.mg', rf:'R. Andria',
+  const RL = {v:1, seq:0, p:{jour:DATE_SYS.iso, heure:'08:00', freq:'Quotidienne', tent:3, delai:15, exp:'recouvrement@softmarket.mg', rf:'R. Andria',
       smtp:{host:'', port:587, user:'', secu:'STARTTLS', mdp:false}, sig:'Service recouvrement – '+DB.societe+'\nTél. 020 22 000 00', ccAuto:'', litige:'Suspendre',
       ouvres:true, mode:'facture', panne:false, socs:[DB.societe], lastRun:''},
     cli:{}, wf:WORKFLOWS(), mod:MODELES(), rel:RELEVES(), mrel:MREL(), fac:{}, q:[], eng:[], h:[], nt:[], f:{}, demo:true};
@@ -132,16 +132,10 @@ function neuf(){
     .forEach(([j,mt,tc])=>RL.h.push({id:'H'+(++RL.seq), h:fr(j)+' 10:30', j:j, tc:tc, cl:(CLIENTS().find(c=>c.c===tc)||{}).n||tc, fa:[], niv:'', type:'Encaissement constaté', canal:'', dest:'', mod:'', orig:'Moteur automatique', res:'Encaissé', mt:mt, com:'Historique de démonstration', eng:''}));
   RL.h.sort((a,b)=>a.j<b.j?1:-1);
   return RL; }
-/* Date de travail du moteur : celle du PC en mode réel (js/date-systeme.js) ; la date simulée, avancée avec
-   « Jour suivant », est mise de côté (jourSim) et reprise au retour en mode simulé */
-function caler(L){ const p=L.p;
-  if(DATE_SYS.reel){ if(!p.jourSim) p.jourSim=p.jour; p.jour=DATE_SYS.iso; }
-  else if(p.jourSim){ p.jour=p.jourSim; delete p.jourSim; }
-  return L; }
 let RL;
 try { RL = JSON.parse(STOCKAGE.getItem(KEY)); } catch(e){ RL = null; }
 if(!RL || RL.v!==1) RL = neuf();
-caler(RL);
+RL.p.jour = DATE_SYS.iso; delete RL.p.jourSim;   /* le moteur suit la date du PC (js/date-systeme.js) */
 /* données enregistrées avant l'ajout des relevés d'échéances */
 if(!RL.rel) RL.rel = RELEVES();
 if(!RL.mrel) RL.mrel = MREL();
@@ -359,7 +353,6 @@ setInterval(()=>{ const f=RL.p.freq, cle = f==='Quotidienne' ? T() : f==='Toutes
 /* ══ Actions ══ */
 const sel = () => (RL.sel=RL.sel||[]);
 W.rlcRun = () => { const r=run(true); render(); toast('Moteur de relance exécuté', r.env+' envoi(s) simulé(s)'+(r.ech?' · '+r.ech+' échec(s)':'')+' · date '+fr(T()), r.ech?'warn':'ok'); };
-W.rlcJour = n => { if(DATE_SYS.reel) return toast('Date réelle active','Le moteur suit la date du PC (Paramétrage › Validité)','warn'); RL.p.jour=add(T(),n); const r=run(true); render(); toast('Date simulée : '+fr(T()), r.env+' envoi(s) simulé(s)'+(r.ech?' · '+r.ech+' échec(s)':''), 'ok'); };
 W.rlcF = (k,v) => { RL.f[k]=v; save(); render(); };
 W.rlcSel = (n,on) => { const L=sel(), i=L.indexOf(n); if(on&&i<0) L.push(n); if(!on&&i>=0) L.splice(i,1); render(); };
 W.rlcSelTout = on => { RL.sel = on ? lignesSuivi().filter(l=>+l.d.rr>0).map(l=>l.d.n) : []; render(); };
@@ -478,10 +471,10 @@ const STB = {'Non échue':'n','À relancer':'w','En attente de validation':'w','
 const badge = s => xb(s||'—', STB[s]||'n');
 const retard = j => j<=0 ? '<span class="mini">'+(j===0?'échoit ce jour':'dans '+(-j)+' j')+'</span>' : '<b style="color:'+(j>30?'var(--danger)':j>7?'var(--warn)':'var(--info)')+'">'+j+' j de retard</b>';
 const barreMoteur = () => '<div class="note note-'+(RL.p.panne?'w':'i')+'" style="margin-bottom:12px"><div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;width:100%">'
-  +'<span>'+(DATE_SYS.reel?'Date du PC':'Date simulée')+' <b>'+fr(T())+'</b></span><span>Moteur : '+esc(RL.p.freq.toLowerCase())+' à '+esc(RL.p.heure)+' · dernière exécution '+esc(RL.p.lastRun||'—')+'</span>'
+  +'<span>Date <b>'+fr(T())+'</b></span><span>Moteur : '+esc(RL.p.freq.toLowerCase())+' à '+esc(RL.p.heure)+' · dernière exécution '+esc(RL.p.lastRun||'—')+'</span>'
   +'<span>Envoi : <b>simulation</b>'+(RL.p.smtp.host?' (SMTP '+esc(RL.p.smtp.host)+' paramétré pour le futur service backend)':' (aucun serveur SMTP)')+'</span>'
   +(RL.p.panne?'<b style="color:var(--danger)">Panne SMTP simulée</b>':'')
-  +'<span style="margin-left:auto;display:flex;gap:6px">'+xbtn('Exécuter le moteur','rlcRun()','s',1)+(DATE_SYS.reel?'':xbtn('Jour suivant ▸','rlcJour(1)','s',1))+'</span></div></div>';
+  +'<span style="margin-left:auto;display:flex;gap:6px">'+xbtn('Exécuter le moteur','rlcRun()','s',1)+'</span></div></div>';
 const garde = () => xnote('Votre profil n\'a pas accès aux relances clients : droit « '+PRL.RELANCE_CONSULTATION+' » requis (Paramétrage › Profils et habilitations).','w');
 const lecture = p => xnote('Consultation seule : droit « '+PRL[p]+' » requis (Paramétrage › Profils et habilitations).','w');
 
@@ -876,7 +869,7 @@ W.rlcMdp = () => { if(!peut('param')) return refus('paramétrage'); const e=docu
   toast('Mot de passe SMTP', RL.p.smtp.mdp?'Pris en compte pour le futur service d\'envoi : il n\'est ni stocké ni affiché par la maquette':'Effacé','ok'); };
 W.rlcSmtpTest = () => toast('Test de connexion SMTP', RL.p.smtp.host ? 'La maquette ne peut pas joindre '+RL.p.smtp.host+' (pas de backend) : les envois restent simulés' : 'Aucun serveur renseigné : mode simulation', 'warn');
 W.rlcReset = () => { if(!peut('param')) return refus('paramétrage'); if(!confirm('Réinitialiser les données de démonstration des relances (historique, file, engagements, paramétrage) ?')) return;
-  STOCKAGE.removeItem(KEY); RL=X.rlc=caler(neuf()); demoRecouvrement(); run(); render(); toast('Relances réinitialisées','Données de démonstration rechargées','ok'); };
+  STOCKAGE.removeItem(KEY); RL=X.rlc=neuf(); demoRecouvrement(); run(); render(); toast('Relances réinitialisées','Données de démonstration rechargées','ok'); };
 W.rlcTests = () => { const r=tests(); RL.tests=r; save(); render(); const ko=r.filter(t=>!t.ok).length; toast('Scénarios de test', (r.length-ko)+' / '+r.length+' conformes', ko?'err':'ok'); };
 xscr(R+'/parametrage','Paramétrage des relances',['Tiers','Relances clients','Paramétrage'],'TIERS_CONSULTATION',()=>{ if(!acces()) return garde(); const t=xt('rlcp'), p=RL.p, ad=peut('param'), dis=ad?'':' disabled';
   const ch=(lb,h,hint)=>'<div class="f"><label>'+lb+'</label>'+h+(hint?'<span class="hint">'+hint+'</span>':'')+'</div>';
@@ -910,8 +903,7 @@ xscr(R+'/parametrage','Paramétrage des relances',['Tiers','Relances clients','P
       +'<div class="frow fr4" style="margin-top:8px">'+ch('Workflow par défaut',sl('',(RL.wf.find(w=>w.def)||{}).id,RL.wf.filter(w=>w.actif).map(w=>[w.id,w.n]),'rlcWf(\'defaut\',this.value)'))
       +ch('Mode de relance',sl('mode',p.mode,[['facture','Individuelle par facture'],['client','Globale par client']]),'Regroupe les factures d\'un client au même niveau')
       +ch('Litige client',sl('litige',p.litige,['Suspendre','Continuer les relances']))+ch('Jours non ouvrés',xchk(p.ouvres,ad?'rlcP(\'ouvres\',this.checked)':'render()','Reporter au lundi'))+'</div>'
-      +'<div class="frow fr3" style="margin-top:8px">'+ch('Responsable financier (notifications)',sl('rf',p.rf,[...new Set([p.rf,'R. Andria','Mamy Rasolo'].concat(commerciaux()))]))
-      +ch(DATE_SYS.reel?'Date du PC':'Date simulée de la maquette','<input type="date" value="'+p.jour+'"'+(DATE_SYS.reel?' disabled':dis)+' onchange="rlcP(\'jour\',this.value);rlcRun()">','Le moteur raisonne à cette date')
+      +'<div class="frow fr2" style="margin-top:8px">'+ch('Responsable financier (notifications)',sl('rf',p.rf,[...new Set([p.rf,'R. Andria','Mamy Rasolo'].concat(commerciaux()))]))
       +ch('Sociétés (multi-sociétés)','<input value="'+esc(p.socs.join(', '))+'"'+dis+' onchange="rlcP(\'socs\',this.value.split(\',\').map(s=>s.trim()).filter(Boolean))">','Séparées par des virgules')+'</div>','c12'))
     +'<div style="height:14px"></div>'+xgrid(xcard('Coordonnées de l\'émetteur (en-tête et pied des relevés)','<div class="frow fr4">'
       +['adr','ville','tel','nif','stat'].map((k,i)=>ch(['Adresse','Code postal et ville','Téléphone','NIF','STAT'][i],'<input value="'+esc((p.ent||{})[k]||'')+'"'+dis+' onchange="X.rlc.p.ent.'+k+'=this.value;rlcP(\'ent\',X.rlc.p.ent)">')).join('')+'</div>','c12'))

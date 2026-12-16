@@ -10,7 +10,7 @@
 const W = window;
 const ok = (t,d) => toast(t,d||'','ok'), ko = (t,d) => toast(t,d||'','err'), wa = (t,d) => toast(t,d||'','warn');
 const v = k => { const e=document.querySelector('#overlay [data-k='+k+']'); return e?e.value.trim():''; };
-const ft = X.ft, fl = X.fl, JOUR = DATE_SYS.reel ? DATE_SYS.iso : '2026-10-19';   /* date propre à la démonstration de la flotte */
+const ft = X.ft, fl = X.fl, JOUR = DATE_SYS.iso;
 const jours = d => Math.round((new Date(d)-new Date(JOUR))/864e5);
 const dueBg = d => jours(d)<0?'d':jours(d)<=30?'w':'o';
 const stK = s => ({'Disponible':'o','En mission':'i','En maintenance':'w','En panne':'d','Réformé':'n','Actif':'o','En congé':'i','Suspendu':'d','En tournée':'i'}[s]||'n');

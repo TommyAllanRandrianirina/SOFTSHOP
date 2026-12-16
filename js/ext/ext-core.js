@@ -46,7 +46,7 @@ function xmodal(k,fn){ MODALS[k]=fn; }
 const xpied = (ok,fn,lib) => '<button class="b b-s" onclick="closeModal()">Annuler</button><div class="sp"><button class="b b-p" onclick="'+fn+'">'+(lib||'Valider')+'</button></div>';
 const xnum = (v) => { const n=NUM(v); return isNaN(n)?0:n; };
 const xfin = (m) => { closeModal(); render(); if(m) toast(m[0],m[1]||'',m[2]||'ok'); };
-const aujourdhui = DATE_SYS.fr;   /* simulée ou réelle : js/date-systeme.js */
+const aujourdhui = DATE_SYS.fr;   /* date du PC : js/date-systeme.js */
 
 /* ── Menus ajoutés ─────────────────────────────────────────────────── */
 IC.prod = '<path d="M3 21V9l6 4V9l6 4V5h6v16z"/><path d="M7 17h2M12 17h2M17 17h2"/>';
