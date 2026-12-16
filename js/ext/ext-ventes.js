@@ -559,7 +559,7 @@ xscr('/ventes/commissions','Commissions',['Ventes','Commissions'],'TIERS_CONSULT
   return xgrid(
    xcard('Barème de commissionnement',xtable(['Profil','>De (Ar)','>À (Ar)','>Taux'],C.bareme.map(b=>[b.p,F(b.de),b.a>=1e12?'et plus':F(b.a),b.t+' %']),'<span>Taux par tranche de montant de vente · possible aussi par article ou par famille</span>'),'c6')
    +xcard('Mode de calcul','<div class="f"><label>Le calcul porte sur</label>'+xsel([['enc','Les factures encaissées'],['em','Les factures émises']],C.base,'X.com.base=this.value;render()')+'</div>'
-     +'<div style="height:12px"></div>'+xtable(['Collaborateur','>Commission (Ar)'],Object.keys(par).map(k=>[esc(k),'<b>'+F(par[k])+'</b>']),'<span>Période : août 2026 · avoirs et retours déduits</span>'),'c6')
+     +'<div style="height:12px"></div>'+xtable(['Collaborateur','>Commission (Ar)'],Object.keys(par).map(k=>[esc(k),'<b>'+F(par[k])+'</b>']),'<span>Période : '+DATE_SYS.mois+' · avoirs et retours déduits</span>'),'c6')
    +xcard('Détail par document',xtable(['Collaborateur','Document','>Montant émis','>Encaissé','>Base retenue','>Taux','>Commission'],lignes.map(l=>[esc(l.c),'<span class="mono">'+l.doc+'</span>',F(l.em),F(l.enc),F(l.base),l.t+' %',
      '<b style="color:'+(l.com<0?'var(--danger)':'inherit')+'">'+F(l.com)+'</b>'])),'c12'));
 },{sub:'Taux rattachés à un collaborateur ou à un profil · état par collaborateur et par période',acts:()=>xbtn('Exporter l\'état',"modal('export')")});
@@ -705,7 +705,7 @@ xscr('/pilotage/canaux','Encaissements par canal',['Pilotage','Encaissements par
   const p=X.canalP||'mois', k=p==='mois'?1:p==='sem'?.25:.04;
   const canaux=[['Espèces (caisse)',14800000,'var(--accent)'],['Carte bancaire / TPE',6200000,'var(--info)'],['MVola',4650000,'#AA9E39'],['Orange Money',3120000,'#BE123C'],['Airtel Money',1180000,'#575D8F'],['Virement',5400000,'var(--ink-2)'],['Encaissements livreurs',2250000,'var(--ok)'],['Vente en ligne',980000,'var(--warn)']].map(c=>({l:c[0],v:c[1]*k,c:c[2]}));
   const tot=canaux.reduce((a,c)=>a+c.v,0), mm=canaux[2].v+canaux[3].v+canaux[4].v;
-  return '<div class="filters">'+xsel([['mois','Août 2026'],['sem','Semaine 33'],['jour','Aujourd\'hui']],p,'X.canalP=this.value;render()','180px')+'</div>'
+  return '<div class="filters">'+xsel([['mois',DATE_SYS.mois[0].toUpperCase()+DATE_SYS.mois.slice(1)],['sem','Semaine '+DATE_SYS.semaine],['jour','Aujourd\'hui']],p,'X.canalP=this.value;render()','180px')+'</div>'
    +xgrid(xkpi('Total encaissé',F(tot),'Ar','tous canaux')+xkpi('Mobile Money',F(mm),'Ar',FQ(mm/tot*100)+' % du total')
       +xkpi('Espèces',F(canaux[0].v),'Ar',FQ(canaux[0].v/tot*100)+' %')+xkpi('Canaux actifs',canaux.length,'','')
       +xcard('Répartition par canal',bars(canaux),'c8')+xcard('Détail',xtable(['Canal','>Montant (Ar)','>Part'],canaux.map(c=>[esc(c.l),F(c.v),FQ(c.v/tot*100)+' %']),'<span>Total <b>'+F(tot)+' Ar</b></span>'),'c4'));

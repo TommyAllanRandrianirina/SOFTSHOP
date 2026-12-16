@@ -17,7 +17,7 @@ const TODAY = DATE_SYS.date();
 const jd = d => Math.round((d-TODAY)/864e5);
 const fd = d => d?String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear():'—';
 const pd = s => { const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(s).trim()); if(!m) return null; const d=new Date(+m[3],+m[2]-1,+m[1]); return d.getMonth()===+m[2]-1?d:null; };
-const addJ = n => new Date(2026,7,14+n);   /* péremptions de démonstration : fixes, quel que soit le mode de date */
+const addJ = n => new Date(TODAY.getTime()+n*864e5);
 const hsh = s => [...s].reduce((a,c)=>a+c.charCodeAt(0),0);
 const q1 = s => String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;');
 const nid = (p,w) => p+'-'+String((W.n[p]=(W.n[p]||0)+1)+(w||0)).padStart(4,'0');

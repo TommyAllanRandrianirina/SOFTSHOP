@@ -6,12 +6,12 @@
 /* ─── Comptabilité : journal de saisie ───────────────────────────── */
 LISTES['/comptabilite/pieces'] = {
   rows:()=>DB.pieces,
-  chips:[{l:'Août 2026',k:'per',on:true},{l:'Journal',k:'val',v:p=>p.j},{l:'Statut',k:'val',v:p=>p.sl},{l:'Origine',k:'val',v:p=>p.o}],
+  chips:[{l:DATE_SYS.mois[0].toUpperCase()+DATE_SYS.mois.slice(1),k:'per',on:true},{l:'Journal',k:'val',v:p=>p.j},{l:'Statut',k:'val',v:p=>p.sl},{l:'Origine',k:'val',v:p=>p.o}],
   q:{ph:'N° de pièce, libellé, compte…',txt:p=>p.n+' '+p.j+' '+p.l+' '+p.o}
 };
 SCR['/comptabilite/pieces'] = {
   t:'Journal de saisie', perm:'COMPTA_CONSULTATION', bc:['Comptabilité','Journal de saisie'],
-  sub:()=>'Exercice 2026 · période Août 2026 (ouverte)',
+  sub:()=>'Exercice '+DATE_SYS.annee+' · période '+DATE_SYS.mois+' (ouverte)',
   acts:()=>(can('COMPTA_SAISIE')?'<button class="b b-p" onclick="go(\'/comptabilite/piece\')">Nouvelle pièce</button>':'')
     +'<button class="b b-s" onclick="go(\'/comptabilite/balance\')">Balance</button>'
     +'<button class="b b-s" onclick="modal(\'export\')">Exporter</button>',
@@ -66,7 +66,7 @@ function validerPiece(){
 }
 SCR['/comptabilite/piece'] = {
   t:'OD-2026-08-0012', perm:'COMPTA_SAISIE', bc:['Comptabilité','Journal de saisie','OD-2026-08-0012'],
-  sub:()=>'Opérations diverses · brouillon · période Août 2026',
+  sub:()=>'Opérations diverses · brouillon · période '+DATE_SYS.mois,
   acts:()=>{const {td,tc}=totauxPiece();
     return '<button class="b b-s" onclick="toast(\'Brouillon enregistré\',\'Ctrl+S\')">Enregistrer</button>'
     +'<button class="b b-p"'+(td===tc?'':' disabled title="Pièce déséquilibrée : l\'écart doit être nul pour valider."')+' onclick="validerPiece()">Valider</button>';},

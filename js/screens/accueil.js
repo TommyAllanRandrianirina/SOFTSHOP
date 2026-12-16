@@ -53,7 +53,7 @@ SCR['/accueil'] = {
         +'<div style="margin-top:12px"><button class="b b-s b-sm" onclick="go(\'/logistique/dispatch\')">Parcours logistique</button></div></div>'); }
     if(R==='COMPTABLE'||R==='ADMIN'){
       blocs.push('<div class="card c3 kpi"><div class="l">Pièces en brouillon</div><div class="v">1</div>'
-        +'<div class="cmp"><span style="color:var(--ink-2)">Période Août 2026 ouverte</span></div>'
+        +'<div class="cmp"><span style="color:var(--ink-2)">Période '+DATE_SYS.mois+' ouverte</span></div>'
         +'<div style="margin-top:12px"><button class="b b-s b-sm" onclick="go(\'/comptabilite/pieces\')">Ouvrir le journal</button></div></div>');
     }
     if(R==='RESP_CAISSE'||R==='GERANT'||R==='ADMIN'){
