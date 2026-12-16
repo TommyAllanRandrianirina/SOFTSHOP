@@ -109,7 +109,7 @@ X.trDispo = dispo;   /* disponible au dépôt d'origine : contrôle de l'import 
 W.trSet = (k,v) => { const t=cur(); if(!t) return;
   const libre = ['ref','notes','veh'];               /* modifiables aussi après expédition */
   if(!modifiable(t) && !(t.st===1 && libre.includes(k))) return toast('Modification impossible','Le document n\'est plus modifiable à l\'étape « '+etat(t)[0]+' »','err');
-  if(k==='date') v=frd(v);
+  if(k==='date'){ v=frd(v); VALIDITE.refus(v); }
   if(k==='sde'||k==='svers'){ const L=depsSite(v), autre=k==='sde'?t.vers:t.de, d=L.find(x=>x.c!==autre);
     if(k==='sde' && !okSite(v)) return toast('Site non autorisé','Le site d\'origine doit faire partie de vos sites','err');
     if(!d) return toast('Aucun dépôt disponible','Le site '+v+' n\'a pas d\'autre dépôt actif','err');
@@ -125,7 +125,7 @@ W.trLigne = (i,k,v) => { const t=cur(), l=t&&t.l[i]; if(!l||!modifiable(t)) retu
   appliquerEtat(t); if(l.q>dispo(t,l.r)) toast('Stock insuffisant au dépôt source', artDe(l.r).d+' : '+FQ(dispo(t,l.r))+' disponible(s) pour '+FQ(l.q)+' · la soumission sera refusée','warn'); render(); };
 W.trRecu = (i,v) => { const t=cur(); if(!t||t.st!==2) return; t.l[i].rcSaisie=Math.max(0,xnum(v)); render(); };
 /* Préparation → En attente de validation */
-W.trSoumettre = () => { const t=cur(); if(!t||!modifiable(t)) return; if(!droitOrig(t) || !stockOk(t)) return;
+W.trSoumettre = () => { const t=cur(); if(!t||!modifiable(t)) return; if(!droitOrig(t) || VALIDITE.refus(t.date) || !stockOk(t)) return;
   t.wf='attente'; delete t.rejet; appliquerEtat(t); etape(t,'Soumis à validation'); render();
   toast('Transfert soumis', t.n+' · en attente de validation par un Manager'); };
 W.trApprouver = () => { const t=cur(); if(!t||t.st!==0||t.wf!=='attente') return; if(!droitManager(t) || !stockOk(t)) return;
@@ -224,7 +224,7 @@ function fiche(t){
     +'<div class="f"><label>Site de destination <span class="req">*</span></label>'+(ed?xsel(sitesTous(),siteDe(t.vers),"trSet('svers',this.value)",'100%'):ro(siteDe(t.vers)))+'</div>'
     +'<div class="f"><label>Dépôt de destination <span class="req">*</span></label>'+(ed?xsel(depsDe(siteDe(t.vers)).filter(d=>d[0]!==t.de),t.vers,"trSet('vers',this.value)",'100%'):ro(t.vers+' · '+dn(t.vers)))+'</div></div>'
     +'<div class="frow fr4" style="margin-top:10px;align-items:end">'
-    +'<div class="f"><label>Date <span class="req">*</span></label>'+(ed?'<input type="date" value="'+iso(t.date)+'" onchange="trSet(\'date\',this.value)">':ro(t.date))+'</div>'
+    +'<div class="f"><label>Date <span class="req">*</span></label>'+(ed?'<input type="date" value="'+iso(t.date)+'" min="'+VALIDITE.min()+'" onchange="trSet(\'date\',this.value)">':ro(t.date))+'</div>'
     +'<div class="f"><label>Motif</label>'+(ed?xsel(MOTIFS,t.motif,"trSet('motif',this.value)",'100%'):ro(t.motif))+'</div>'
     +'<div class="f"><label>Référence</label>'+(lib?'<input value="'+esc(t.ref)+'" placeholder="Bon interne, commande…" onchange="trSet(\'ref\',this.value)">':ro(t.ref||'—'))+'</div>'
     +'<div class="f"><label>Véhicule</label>'+(lib?'<input value="'+esc(t.veh)+'" placeholder="Immatriculation" onchange="trSet(\'veh\',this.value)">':ro(t.veh||'—'))+'</div></div>'

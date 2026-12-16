@@ -83,7 +83,7 @@ const PARAM_GROUPES = [
   ['Organisation', ['/parametrage/societe','/parametrage/sites','/parametrage/depots','/parametrage/caisses'], 'orga'],
   ['Utilisateurs et accès', ['/parametrage/utilisateurs','/parametrage/collaborateurs','/parametrage/services',
                              '/parametrage/profils','/parametrage/droits-depots'], 'collab'],
-  ['Règles de gestion', ['/parametrage/modes-paiement','/parametrage/mobile-money','/parametrage/numerotation','/parametrage/langues'], 'regles'],
+  ['Règles de gestion', ['/parametrage/modes-paiement','/parametrage/mobile-money','/parametrage/numerotation','/parametrage/validite','/parametrage/langues'], 'regles'],
   ['Étiquettes et impression', ['/parametrage/codes-barres','/parametrage/qr-codes','/parametrage/modeles'], 'etiq'],
   ['Système et données', ['/parametrage/imports','/parametrage/audit','/parametrage/licence','/parametrage/modules',
                           '/parametrage/notifications'], 'systeme']

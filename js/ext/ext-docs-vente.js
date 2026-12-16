@@ -99,7 +99,7 @@ const champsDevise = (d, modif, fnDev, fnCours) => {
    Pièce validée : affichage en lecture seule. */
 const isoDe = s => { const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(s||'').trim()); return m ? m[3]+'-'+m[2]+'-'+m[1] : ''; };
 const champDate = (d, k, modif, setFn, finFn) => !modif ? '<input value="'+esc(d[k]||'—')+'" readonly>'
-  : '<input type="date" value="'+isoDe(d[k])+'" min="2000-01-01" max="9999-12-31" title="Saisissez la date ou choisissez-la dans le calendrier"'
+  : '<input type="date" value="'+isoDe(d[k])+'" min="'+((k==='d' && VALIDITE.min())||'2000-01-01')+'" max="9999-12-31" title="Saisissez la date ou choisissez-la dans le calendrier"'
     +' onchange="dvDateSet(\''+setFn+'\',\''+d.n+'\',\''+k+'\',this.value,\''+(finFn||'')+'\')" onblur="dvDateSet(\''+setFn+'\',\''+d.n+'\',\''+k+'\',this.value,\''+(finFn||'')+'\',1)">';
 /* Pendant la frappe, chaque date complète déclenche « change » (02/08/2026 dès le premier chiffre du jour…) :
    la valeur est enregistrée sans redessiner l'écran et finFn est mise en attente. Elle s'exécute à la sortie
@@ -620,7 +620,7 @@ W.actsDocument = function(d){
   preparerBrouillonVente(d);
   if(!(d.saisie && d.e===1)) return actsOrig.apply(this, arguments);
   return '<button class="b b-s" onclick="docvSuppr(\''+d.n+'\')">Supprimer le brouillon</button>'
-    +'<button class="b b-s" onclick="toast(\'Brouillon enregistré\',\''+d.n+'\',\'ok\')">Enregistrer le brouillon</button>'
+    +'<button class="b b-s" onclick="docEnregistrer(\''+d.n+'\')">Enregistrer le brouillon</button>'
     +'<button class="b b-p" onclick="docvValider(\''+d.n+'\')">Valider</button>';
 };
 
@@ -726,13 +726,16 @@ W.docvPU = (n,i,v) => { const d=docN(n), l=d.lignes[i]; l.pu = xnum(v)||0; l.man
 /* P.U. saisi en devise de tenue : P.U. en devise = prix tenue / cours */
 W.docvPUAr = (n,i,v) => { const d=docN(n), l=d.lignes[i]; l.pu = rndD(d, (xnum(v)||0)/coursDe(d)); l.manuel=true; majTotaux(d,i); };
 /* Date du document : cours de la devise à la nouvelle date */
-W.docvDateDoc = n => { const d=docN(n); if(!d || !coursALaDate(d, reprix)) return; recalc(d); render(); toastDateCours(d); };
+W.docvDateDoc = n => { const d=docN(n); if(d) VALIDITE.refus(d.d); if(!d || !coursALaDate(d, reprix)) return; recalc(d); render(); toastDateCours(d); };
 W.docvDel = (n,i) => { const d=docN(n); if(!d || d.e!==1) return; X.dvEdit=null; const l=d.lignes.splice(i,1)[0]; recalc(d); render();
   toast('Ligne retirée', artDe(l.a).d, 'ok', ()=>{ d.lignes.splice(i,0,l); recalc(d); render(); }); };
+/* Enregistrer le brouillon (ventes et achats) */
+W.docEnregistrer = n => { const d=DB.docs.concat(DB.achats).find(x=>x.n===n); if(!d || VALIDITE.refus(d.d)) return; toast('Brouillon enregistré', n, 'ok'); };
 W.docvValider = n => {
   const d=docN(n); if(!d) return;
   if(!d.t) return toast('Client requis','Choisissez le client','err');
   if(!dateOk(d.d)) return toast('Date du document requise','Saisissez la date ou choisissez-la dans le calendrier','err');
+  if(VALIDITE.refus(d.d)) return;   /* antidatage : Paramétrage › Validité */
   datePend = null; if(coursALaDate(d, reprix)) recalc(d);   /* cours de la devise à la date du document */
   if(sansCours(d)){ render(); return toast('Cours obligatoire', msgSansCours(d), 'err'); }
   if(!d.lignes.length || d.lignes.some(l=>!(l.q>0))) return toast('Lignes incomplètes','Au moins une ligne, chaque quantité supérieure à 0','err');

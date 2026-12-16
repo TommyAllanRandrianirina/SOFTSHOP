@@ -105,6 +105,7 @@ const cibleChoisie = () => { const s=document.querySelector('#overlay [data-k="t
 W.docTransformer = n => {
   if(!valider('transformer')) return;
   const d=docDe(n), ty=cibleChoisie(), R=restants(d), r=mb(), date=(r.querySelector('[data-k="trd"]')||{}).value;
+  if(VALIDITE.refus(date)) return;   /* antidatage : Paramétrage › Validité */
   if(d.etatAvantTransformation==null){ d.etatAvantTransformation=d.e; d.elAvantTransformation=d.el; }
   const LX = W.LIEUX ? LIEUX.lireModal() : null;   /* site, dépôt et emplacements choisis */
   if(LX && !LX.dep) return toast('Dépôt requis','Choisissez le dépôt de la pièce créée','err');

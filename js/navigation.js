@@ -58,6 +58,6 @@ const NAV = [
     ['Société','/parametrage/societe'],['Projets','/parametrage/projets'],['Site','/parametrage/sites'],['Dépôts','/parametrage/depots'],
     ['Caisses','/parametrage/caisses'],['Utilisateurs','/parametrage/utilisateurs'],
     ['Profils et habilitations','/parametrage/profils'],['Modes de paiement','/parametrage/modes-paiement'],
-    ['Numérotation','/parametrage/numerotation'],['Imports Excel','/parametrage/imports'],
+    ['Numérotation','/parametrage/numerotation'],['Validité','/parametrage/validite'],['Imports Excel','/parametrage/imports'],
     ["Journal d'audit",'/parametrage/audit'],['Licence','/parametrage/licence'],['Modules','/parametrage/modules']]}
 ];
