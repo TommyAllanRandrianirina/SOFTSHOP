@@ -271,6 +271,7 @@ function artImportModalHtml(){
 
 function htmlArtList(){
   window.ART_PV_CUR = null;   /* brouillon du prix de vente de la fiche : abandonné au retour à la liste */
+  window.ART_ID_CUR = null;   /* même règle pour la référence, la désignation, la catégorie et l'unité */
   var L = DB.articles.slice();
   if(ART_S.q) L = L.filter(function(a){ return a.r.toLowerCase().includes(ART_S.q.toLowerCase()) || a.d.toLowerCase().includes(ART_S.q.toLowerCase()); });
   if(ART_S.cat) L = L.filter(function(a){ return a.c === ART_S.cat; });
@@ -356,6 +357,7 @@ function htmlArtFiche(){
   var isNew = ART.mode==='new';
   var a = isNew ? {r:'',d:'',c:'',u:'',pv:0,cmup:0,q:0,s:0,tva:20}
                 : (DB.articles.find(function(x){ return x.r===ART.cur; }) || {r:'',d:'',c:'',u:'',pv:0,cmup:0,q:0,s:0,tva:20});
+  if(ART.mode!=='view') a = Object.assign({}, a, artIdFiche(a.r));
   var extBase = isNew
     ? {cb:'',nature:'simple',gamme:'',compteAchat:'',compteVente:'',suivi:true,actif:true,modeStock:'cmup',seuil:0,logistique:[],fournisseurs:[],consigneRef:'',consigneValeur:null,consigneAuto:true,composition:[{art:'',qte:1}]}
     : ((typeof ART_EXT !== 'undefined' && ART_EXT[a.r]) ? ART_EXT[a.r] : {cb:'',nature:'simple',gamme:'',compteAchat:'',compteVente:'',suivi:true,actif:true,modeStock:'cmup',seuil:0,logistique:[],fournisseurs:[],consigneRef:'',consigneValeur:null,consigneAuto:true,composition:[{art:'',qte:1}],conditionnements:[]});
@@ -418,7 +420,7 @@ function htmlArtFiche(){
     +'</div>'
     +'<div style="flex:1;display:grid;grid-template-columns:1fr 1fr;gap:12px">'
       +'<div><label class="label-sm">RÉFÉRENCE *</label>'
-        +(isNew ? '<input class="inp" style="width:100%" value="'+esc(a.r)+'" placeholder="ART-XXXXX">'
+        +(isNew ? '<input class="inp" style="width:100%" maxlength="30" value="'+esc(a.ref||'')+'" placeholder="ART-XXXXX (automatique si vide)" onchange="artIdSet(\'ref\',this.value)">'
                 : '<input class="inp" style="width:100%;background:var(--bg-2)" readonly value="'+esc(a.r)+'">')
       +'</div>'
       /* Référence secondaire : référence externe de l'article (ART_EXT[réf].ref2), affichable dans les lignes des documents (⚙ Champs affichés) */
@@ -431,19 +433,19 @@ function htmlArtFiche(){
         +'<div style="font-size:11px;color:var(--ink-3);margin-top:3px">Unique : ni un autre article, ni un conditionnement ne peut l\'utiliser</div>'
       +'</div>'
       +'<div style="grid-column:1/-1"><label class="label-sm">DÉSIGNATION *</label>'
-        +'<input class="inp" style="width:100%"'+ro+' value="'+esc(a.d)+'" placeholder="Dénomination commerciale">'
+        +'<input class="inp" style="width:100%"'+ro+' value="'+esc(a.d)+'" placeholder="Dénomination commerciale" onchange="artIdSet(\'d\',this.value)">'
       +'</div>'
     +'</div>'
     +'</div>'
     +'<div><label class="label-sm">DESCRIPTION</label>'
-      +'<textarea class="inp" rows="2" style="width:100%;resize:vertical"'+ro+' placeholder="Description, notes internes…"></textarea>'
+      +'<textarea class="inp" rows="2" style="width:100%;resize:vertical"'+ro+' placeholder="Description, notes internes…" onchange="artExtVal(\'desc\',this.value.trim())">'+esc(ext.desc||'')+'</textarea>'
     +'</div>'
     +'</div>';
 
   /* ── Classement ── */
   var secClass = '<div style="display:grid;grid-template-columns:1fr;gap:10px;padding:14px">'
     +'<div><label class="label-sm">CATÉGORIE *</label>'
-      +'<select class="inp" style="width:100%"'+dis+'><option value="">— Sélectionner —</option>'
+      +'<select class="inp" style="width:100%"'+dis+' onchange="artIdSet(\'c\',this.value)"><option value="">— Sélectionner —</option>'
       +cats.map(function(c){ return '<option'+(a.c===c?' selected':'')+'>'+esc(c)+'</option>'; }).join('')
       +'</select></div>'
     /* Unité d'achat : même liste que l'unité de vente (Catalogue › Unités), enregistrée sur la fiche (ART_EXT[réf].uniteAchat) */
@@ -452,11 +454,11 @@ function htmlArtFiche(){
       +units.map(function(u){ return '<option value="'+esc(u.abreg)+'"'+(ext.uniteAchat===u.abreg?' selected':'')+'>'+esc(u.lib)+' ('+esc(u.abreg)+')</option>'; }).join('')
       +'</select></div>'
     +'<div><label class="label-sm">UNITÉ DE VENTE *</label>'
-      +'<select class="inp" style="width:100%"'+dis+'><option value="">— Sélectionner —</option>'
+      +'<select class="inp" style="width:100%"'+dis+' onchange="artIdSet(\'u\',this.value)"><option value="">— Sélectionner —</option>'
       +units.map(function(u){ return '<option value="'+esc(u.abreg)+'"'+(a.u===u.abreg?' selected':'')+'>'+esc(u.lib)+' ('+esc(u.abreg)+')</option>'; }).join('')
       +'</select></div>'
     +'<div><label class="label-sm">GAMME</label>'
-      +'<select class="inp" style="width:100%"'+dis+'><option value="">Sans gamme</option>'
+      +'<select class="inp" style="width:100%"'+dis+' onchange="artExtVal(\'gamme\',this.value)"><option value="">Sans gamme</option>'
       +gammes.map(function(g){ return '<option value="'+esc(g.id)+'"'+(ext.gamme===g.id?' selected':'')+'>'+esc(g.lib)+'</option>'; }).join('')
       +'</select></div>'
     +'<div><label class="label-sm">NATURE *</label>'
@@ -1643,16 +1645,48 @@ window.artPaVal = function(v){ window.ART_PV_CUR.pa = xnum(v)||0; var m=document
 window.artPaType = function(t){ window.ART_PV_CUR.paType = t==='TTC'?'TTC':'HT'; };
 window.artPaTTCVal = function(v){ window.ART_PV_CUR.paTTC = xnum(v)||0; };
 window.artPvType = function(t){ window.ART_PV_CUR.type = t; artPvTaxeRefresh(); };   /* le prix saisi n'est jamais modifié */
+/* ── Identité de la fiche (référence, désignation, catégorie, unité de vente) : brouillon enregistré avec la fiche ── */
+window.ART_ID_CUR = null;    /* {cle: référence de la fiche ouverte ('' = nouvel article), v: {ref, d, c, u} saisis} */
+function artIdFiche(r){ var c=window.ART_ID_CUR; if(c && c.cle!==r){ window.ART_ID_CUR=null; c=null; } return c ? c.v : {}; }
+window.artIdSet = function(k, v){ var cle = ART.mode==='new' ? '' : ART.cur; artIdFiche(cle);
+  if(!window.ART_ID_CUR) window.ART_ID_CUR={cle:cle, v:{}}; window.ART_ID_CUR.v[k]=String(v).trim(); };
+/* Saisie refusée : message affiché, rien n'est enregistré */
+window.artIdRefus = function(isNew){
+  var v=artIdFiche(isNew ? '' : ART.cur), non=function(t,m){ toast(t,m,'err'); return true; };
+  if(isNew ? !v.d : v.d==='') return non('Désignation obligatoire','Saisissez la désignation de l\'article');
+  if(isNew ? !v.c : v.c==='') return non('Catégorie obligatoire','Choisissez la catégorie de l\'article');
+  if(isNew ? !v.u : v.u==='') return non('Unité de vente obligatoire','Choisissez l\'unité de vente de l\'article');
+  if(isNew && v.ref){ if(!/^[A-Za-z0-9._\/-]{1,30}$/.test(v.ref)) return non('Référence invalide','30 caractères maximum : lettres, chiffres, point, tiret ou barre oblique');
+    if(ARTS().some(function(x){ return x.r.toUpperCase()===v.ref.toUpperCase(); })) return non('Référence déjà utilisée', v.ref.toUpperCase()+' existe déjà'); }
+  return false;
+};
+window.artIdEnregistrer = function(r){
+  var a=DB.articles.find(function(x){ return x.r===r; }), v=artIdFiche(r); if(!a || !Object.keys(v).length) return '';
+  Object.assign(a, v); window.ART_ID_CUR=null; return ' · identité enregistrée';
+};
+/* Nouvel article : ajouté au catalogue avec ses prix, sa fiche, sa photo et sa publication */
+function artCreer(P){
+  var v=artIdFiche(''), ext=window.ART_EXT_CUR||{}, n=Math.max.apply(null, [0].concat(ARTS().map(function(x){ return /^ART-\d+$/.test(x.r) ? +x.r.slice(4) : 0; })))+1;
+  var a={r:(v.ref||'ART-'+String(n).padStart(5,'0')).toUpperCase(), d:v.d, c:v.c, u:v.u, pv:0, cmup:P.pa>0?P.pa:0, q:ext.suivi===false?null:0, s:+ext.seuil||0, tva:20,
+    pa:P.pa>0?P.pa:null, paType:P.paType||'HT', paTTC:P.paTTC>0?P.paTTC:null};
+  DB.articles.push(a); ART_EXT[a.r]=ext; artSetPrix(a, P.type||'HT', P.val>0?P.val:0);
+  if(window.ART_IMG_CUR && !window.ART_IMG_CUR.r) window.ART_IMG_CUR.r=a.r;
+  window.ART_PUB_CUR = {r:a.r, v:!!(window.ART_PUB_CUR && !window.ART_PUB_CUR.r && window.ART_PUB_CUR.v)};   /* non publié tant que la case n'est pas cochée */
+  var pub=window.ART_PUB_CUR.v, ph=artImgEnregistrer(a.r); artPubEnregistrer(a.r); if(pub) ph+=' · publié sur le portail client';
+  window.ART_ID_CUR=null; window.ART_PV_CUR=null; artOuvrir(a.r,'view');
+  toast('Article créé', a.r+' · '+a.d+ph, 'ok');
+}
 window.artEnregistrer = function(isNew){
   var P=window.ART_PV_CUR;
   if(!P) return;
+  if(isNew){ if(!artIdRefus(true)) artCreer(P); return; }
   if(!isNew){
     var a=DB.articles.find(function(x){ return x.r===P.r; });
     if(a){ a.pa = P.pa>0 ? P.pa : null; a.paType=P.paType||'HT'; a.paTTC=P.paTTC>0?P.paTTC:null; var avant=a.pv; if(P.val>0) artSetPrix(a,P.type,P.val);
-      var ph=artImgEnregistrer(a.r)+artPubEnregistrer(a.r);
+      var ph=artImgEnregistrer(a.r)+artPubEnregistrer(a.r); artIdEnregistrer(a.r);
       toast('Enregistré','Fiche mise à jour'+(a.pv!==avant?' · tarification standard : '+F(a.pv)+' Ar HT':'')+ph,'ok'); render(); return; }
   }
-  toast(isNew?'Créé':'Enregistré', isNew?'Nouvel article créé.':'Fiche mise à jour.','ok');
+  toast('Enregistré','Fiche mise à jour.','ok');
 };
 
 /* Ouverture d'une fiche article : 'view' (consultation) ou 'edit' */

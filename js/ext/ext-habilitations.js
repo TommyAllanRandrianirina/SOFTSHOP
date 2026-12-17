@@ -184,11 +184,12 @@
   const artOrig = W.artEnregistrer;
   W.artEnregistrer = function(isNew){
     const P=W.ART_PV_CUR, a=P&&!isNew&&DB.articles.find(x=>x.r===P.r);
+    if(ART.mode!=='view' && artIdRefus(isNew)) return;   /* désignation, catégorie, unité, référence */
     /* nouvel article : son prix de vente et d'achat est soumis à validation */
-    if(isNew && !can('TARIF_GESTION') && P && P.val>0){ const self=this, v={type:P.type, val:P.val, pa:P.pa, paType:P.paType, paTTC:P.paTTC};
+    if(isNew && !can('TARIF_GESTION') && P && P.val>0){ const self=this, v={type:P.type, val:P.val, pa:P.pa, paType:P.paType, paTTC:P.paTTC}, id=W.ART_ID_CUR, fiche=W.ART_EXT_CUR;
       H.pending = {dom:'prix', lib:'Prix du nouvel article', perm:'TARIF_GESTION',
         resume:['Nouvel article · prix de vente : '+F(v.val)+' '+v.type].concat(v.pa>0?['Nouvel article · prix d\'achat : '+F(v.pa)]:[]),
-        appliquer:()=>{ const s=W.ART_PV_CUR; W.ART_PV_CUR=Object.assign({}, s||{}, v); artOrig.call(self, true); }};
+        appliquer:()=>{ const s=W.ART_PV_CUR; W.ART_PV_CUR=Object.assign({}, s||{}, v); W.ART_ID_CUR=id; W.ART_EXT_CUR=fiche; artOrig.call(self, true); }};
       return modal('hab-valider'); }
     if(!a || can('TARIF_GESTION') || !(P.val>0)) return artOrig.apply(this, arguments);
     const s0 = typeof artPrixSaisi==='function' ? artPrixSaisi(a) : {type:a.pvType||'HT', val:a.pv};
@@ -200,7 +201,7 @@
     if(!resume.length) return artOrig.apply(this, arguments);
     const v={type:P.type, val:P.val, pa:P.pa, paType:P.paType, paTTC:P.paTTC}, r=a.r;
     /* ce qui n'est pas un prix (photo, publication portail) s'enregistre tout de suite, sans validation */
-    const ph=(typeof artImgEnregistrer==='function'?artImgEnregistrer(r):'')+(typeof artPubEnregistrer==='function'?artPubEnregistrer(r):'');
+    const ph=(typeof artImgEnregistrer==='function'?artImgEnregistrer(r):'')+(typeof artPubEnregistrer==='function'?artPubEnregistrer(r):'')+artIdEnregistrer(r);
     if(ph) toast('Enregistré', 'Fiche '+r+ph+' · le prix reste soumis à validation','ok');
     const orig={pv:a.pv, pvType:a.pvType||'HT', pa:a.pa||null, paType:a.paType||'HT', paTTC:a.paTTC||null};
     H.pending = {dom:'prix', lib:'Prix de l\'article '+r, perm:'TARIF_GESTION', resume:resume,
