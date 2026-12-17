@@ -8,6 +8,7 @@
    rechargée une fois (les modules lisent leurs réglages à l'ouverture). Hors connexion, la copie locale sert et
    les écritures attendent (liste ATT) ; elles partent au retour du réseau. Dernier enregistrement gagnant.
    L'adresse et la clé restent dans ce navigateur : localStorage['softshop.supabase.v1'], jamais envoyées ni publiées.
+   Les référentiels (sites, articles, tiers…) ont leurs propres tables : js/ext/ext-referentiels.js, qui passe par STOCKAGE.rest.
    Les documents (ventes, achats, stocks) vivent en mémoire dans la maquette : ils ne passent pas par cette couche.
    Chargé en premier, après date-systeme.js. Écran : js/ext/ext-base-donnees.js.
    ══════════════════════════════════════════════════════════════════ */
@@ -57,22 +58,24 @@ function cle(c){ c=String(c||'').replace(/\s+/g,''); if(!c) throw new Error('Sai
   return c; }
 
 /* ── Appels REST ── */
-async function appel(c, methode, filtre, corps){
+async function appel(c, methode, table, filtre, corps){
   const stop = new AbortController(), t = setTimeout(()=>stop.abort(), LIMITE), H = {apikey:c.cle};
   if(/^eyJ/.test(c.cle)) H.Authorization = 'Bearer '+c.cle;
   if(corps){ H['Content-Type']='application/json'; H.Prefer='resolution=merge-duplicates,return=minimal'; }
   try {
-    let r; try { r = await fetch(c.url+'/rest/v1/'+TABLE+filtre, {method:methode, headers:H, body:corps?JSON.stringify(corps):undefined,
+    let r; try { r = await fetch(c.url+'/rest/v1/'+table+filtre, {method:methode, headers:H, body:corps?JSON.stringify(corps):undefined,
       signal:stop.signal, credentials:'omit', cache:'no-store', referrerPolicy:'no-referrer'}); }
     catch(e){ throw new Error(stop.signal.aborted ? 'Supabase ne répond pas' : 'Supabase injoignable : vérifiez l\'adresse et la connexion Internet'); }
     if(r.ok) return methode==='GET' ? await r.json().catch(()=>{ throw new Error('Réponse inattendue : vérifiez l\'adresse du projet'); }) : null;
-    const d = await r.json().catch(()=>({})) || {};
-    throw new Error(r.status===404 || d.code==='42P01' || d.code==='PGRST205' ? 'Table '+TABLE+' absente : exécutez docs/supabase/schema.sql dans Supabase'
-      : d.code==='42501' ? 'Accès refusé par la table : exécutez docs/supabase/schema.sql dans Supabase'
+    const d = await r.json().catch(()=>({})) || {}, script = 'exécutez docs/supabase/'+(table===TABLE?'schema':'referentiels')+'.sql dans Supabase';
+    const absente = r.status===404 || ['42P01','PGRST205','42703','PGRST204'].includes(d.code);   /* table ou colonne inconnue */
+    throw Object.assign(new Error(absente ? 'Table '+table+' absente ou incomplète : '+script
+      : d.code==='42501' ? 'Accès refusé par la table '+table+' : '+script
       : r.status===401 || r.status===403 ? 'Clé refusée par Supabase'
-      : 'Erreur Supabase '+r.status);
+      : d.code==='23503' ? 'Table '+table+' : une fiche liée a été supprimée sur un autre poste'
+      : 'Erreur Supabase '+r.status+(table===TABLE ? '' : ' sur la table '+table+(d.code ? ' ('+d.code+')' : ''))), {absente:absente});
   } finally { clearTimeout(t); } }
-const lire = async c => { const R = await appel(c, 'GET', '?select=cle,valeur,maj');
+const lire = async c => { const R = await appel(c, 'GET', TABLE, '?select=cle,valeur,maj');
   if(!Array.isArray(R)) throw new Error('Réponse inattendue : vérifiez l\'adresse du projet');
   return R.filter(x=>x && CLES[x.cle] && x.valeur!=null); };
 
@@ -83,8 +86,8 @@ function envoyer(){ if(envoi) return envoi; if(!relie() || !attente.size) return
   const c=cfg, K=[...attente], vu={}; K.forEach(k=>{ vu[k]=version[k]; });
   const pleines=K.filter(k=>valeur(k)!=null), vides=K.filter(k=>valeur(k)==null);
   envoi = (async()=>{ try {
-      if(pleines.length) await appel(c,'POST','?on_conflict=cle', pleines.map(k=>({cle:k, valeur:valeur(k), maj:new Date().toISOString()})));
-      for(const k of vides) await appel(c,'DELETE','?cle=eq.'+encodeURIComponent(k));
+      if(pleines.length) await appel(c,'POST',TABLE,'?on_conflict=cle', pleines.map(k=>({cle:k, valeur:valeur(k), maj:new Date().toISOString()})));
+      for(const k of vides) await appel(c,'DELETE',TABLE,'?cle=eq.'+encodeURIComponent(k));
       if(c!==cfg) return 0;
       K.forEach(k=>{ if(version[k]===vu[k]) attente.delete(k); }); poser(ATT,[...attente]);   /* modifiée pendant l'envoi : repart au suivant */
       dernier=heure(); noter('connecte'); return K.length;
@@ -117,6 +120,9 @@ const API = W.STOCKAGE = {
   setItem(k,v){ if(gele || L.getItem(k)===String(v)) return; L.setItem(k,v); if(CLES[k] && relie()) marquer(k); },
   removeItem(k){ if(gele) return; L.removeItem(k); if(CLES[k] && relie()) marquer(k); },
   surEtat:null,
+  /* Appel direct d'une table du projet relié, sans exposer la clé (ext-referentiels.js) ; GET renvoie un tableau */
+  async rest(methode, table, filtre, corps){ if(!cfg) throw new Error('Aucune base configurée'); const R=await appel(cfg, methode, table, filtre, corps);
+    if(methode==='GET' && !Array.isArray(R)) throw new Error('Réponse inattendue : vérifiez l\'adresse du projet'); return R; },
   etat:()=>({url:cfg?cfg.url:'', configure:!!cfg, relie:relie(), etat:etat, message:message, dernier:dernier, attente:attente.size}),
   /* [clé, libellé, taille en octets, en attente d'envoi] */
   liste:()=>Object.keys(CLES).map(k=>[k, CLES[k], (L.getItem(k)||'').length, attente.has(k)]),
@@ -129,11 +135,12 @@ const API = W.STOCKAGE = {
     if(!poser(CFG,cfg)) throw new Error('Le navigateur refuse d\'enregistrer la connexion');
     pret=true; dernier=heure(); noter('connecte'); if(relie()) planifier(0); return R.length; },
   deconnecter(){ cfg=null; attente.clear(); clearTimeout(minuterie); L.removeItem(CFG); L.removeItem(ATT); dernier=''; noter('local'); },
-  async toutEnvoyer(){ if(envoi) await envoi.catch(()=>{}); const K=Object.keys(CLES).filter(k=>valeur(k)!=null); if(!K.length) throw new Error('Aucune donnée enregistrée dans ce navigateur');
+  async toutEnvoyer(){ if(envoi) await envoi.catch(()=>{}); const K=Object.keys(CLES).filter(k=>valeur(k)!=null);
     cfg.lie=true; poser(CFG,cfg); pret=true; K.forEach(k=>{ version[k]=(version[k]||0)+1; attente.add(k); }); poser(ATT,[...attente]);
     clearTimeout(minuterie); return envoyer(); },
-  async toutRecharger(){ const R=await lire(cfg); if(!R.length) throw new Error('Supabase ne contient encore aucune donnée');
-    appliquer(R); cfg.lie=true; poser(CFG,cfg); try { sessionStorage.setItem(GARDE,'1'); } catch(e){} recharger(); }
+  /* avant : appelé juste avant le rechargement de la page */
+  async toutRecharger(avant){ const R=await lire(cfg);
+    appliquer(R); cfg.lie=true; if(avant) avant(); poser(CFG,cfg); try { sessionStorage.setItem(GARDE,'1'); } catch(e){} recharger(); }
 };
 addEventListener('online', ()=>planifier(0));
 if(relie()) demarrer(); else if(cfg){ pret=true; etat='connecte'; }

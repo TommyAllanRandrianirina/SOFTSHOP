@@ -98,15 +98,17 @@ xscr('/logistique/fleet','Interopérabilité avec FLEET',['Logistique','FLEET'],
 X.lia = {};
 const tiersTous = () => DB.tiers.concat(X.clPlus||[]);
 tiersTous().forEach(t=>{ const h=hh(t.c); X.lia[t.c]={docs:h%5,epay:t.t==='C'&&h%3!==0,procure:t.t==='F'&&h%4!==0?'PRC-F-'+String(1000+h%900):''}; });
+/* tiers créé après l'ouverture : aucune liaison au départ */
+const liaDe = t => X.lia[t.c] || (X.lia[t.c]={docs:0,epay:false,procure:''});
 W.liaDoc = c => { X.lia[c].docs++; render(); ok('Document rattaché (DOCS)',c+' · '+X.lia[c].docs+' pièce(s)'); };
 W.liaEpay = c => { X.lia[c].epay=true; render(); ok('Compte de paiement lié (EPAYEMENT)',c); };
 W.liaProc = c => { X.lia[c].procure='PRC-F-'+String(1000+hh(c)%900); render(); ok('Fournisseur créé dans SOFTPROCURE',X.lia[c].procure); };
-W.liaTout = () => { let n=0; tiersTous().forEach(t=>{ const l=X.lia[t.c]; if(X.mod.epay&&t.t==='C'&&!l.epay){ l.epay=true; n++; } if(X.mod.procure&&t.t==='F'&&!l.procure){ l.procure='PRC-F-'+String(1000+hh(t.c)%900); n++; } }); render(); ok('Synchronisation des tiers',n+' liaison(s) créée(s)'); };
+W.liaTout = () => { let n=0; tiersTous().forEach(t=>{ const l=liaDe(t); if(X.mod.epay&&t.t==='C'&&!l.epay){ l.epay=true; n++; } if(X.mod.procure&&t.t==='F'&&!l.procure){ l.procure='PRC-F-'+String(1000+hh(t.c)%900); n++; } }); render(); ok('Synchronisation des tiers',n+' liaison(s) créée(s)'); };
 const off = () => '<span class="mini">Module inactif</span>';
 xscr('/tiers/liaisons','Liaisons des tiers avec les modules',['Tiers','Liaisons'],'TIERS_CONSULTATION',()=>
   xnote('Un tiers est unique dans l’écosystème : <b>ACCOUNTING</b> (compte collectif), <b>DOCS</b> (pièces jointes), <b>EPAYEMENT</b> (compte de paiement du client) et <b>SOFTPROCURE</b> (fiche fournisseur). Les modules inactifs sont signalés.','i')
   +'<div style="margin-bottom:10px">'+xbtn('Synchroniser tous les tiers',"liaTout()",'p')+'</div>'
-  +xtable(['Code','Tiers','Type','ACCOUNTING','DOCS','EPAYEMENT','SOFTPROCURE'],tiersTous().map(t=>{ const l=X.lia[t.c], x=(X.tx||{})[t.c];
+  +xtable(['Code','Tiers','Type','ACCOUNTING','DOCS','EPAYEMENT','SOFTPROCURE'],tiersTous().map(t=>{ const l=liaDe(t), x=(X.tx||{})[t.c];
     return ['<span class="mono">'+t.c+'</span>',esc(t.n),t.t==='C'?'Client':'Fournisseur',
      X.mod.acc?(x&&x.coll?'<span class="mono">'+x.coll+'</span> '+xb('Lié','o'):xb('Non transmis','w')):off(),
      X.mod.docs?l.docs+' pièce(s) '+xbtn('Ajouter',"liaDoc('"+t.c+"')",'s',1):off(),
