@@ -21,6 +21,8 @@ function closePOS(){
 
 function addCart(r){
   const a=DB.articles.find(x=>x.r===r);
+  /* Rupture : articles de remplacement de la fiche article (catalogue.js) s'il y en a, sinon blocage */
+  if(a.q!==null && a.q<=0 && typeof artRempProposer==='function' && artRempProposer(r,'pos')) return;
   if(a.q!==null && a.q<=0){ toast('Article indisponible',a.d+' — stock à '+a.q+'. Comportement paramétrable : blocage ou avertissement (POS-06).','warn'); return; }
   const l=S.cart.find(x=>x.r===r);
   if(l) l.q++; else { const p=prixPOS(r); S.cart.push({r:a.r,d:a.d,pv:p.prix,q:1,u:a.u,src:p.src,grille:p.grille}); }

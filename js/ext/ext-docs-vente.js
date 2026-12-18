@@ -686,7 +686,9 @@ W.docvEditAnnuler = () => { X.dvEdit = null; render(); };
 const optsCond = (r, sel) => '<option value="">'+esc(r?uniteArt(r):'Unité')+'</option>'
   + (r ? condsArt(r).map(c=>'<option value="'+esc(c.id)+'"'+(c.id===sel?' selected':'')+' title="'+esc(c.lib+' : '+FQ(c.qte)+' '+uniteArt(r))+'">'+esc(c.lib)+'</option>').join('') : '');
 W.docvArt = () => { const s=document.getElementById('dv-add-a'), c=document.getElementById('dv-add-c'); if(!s||!c) return;
-  c.innerHTML=optsCond(s.value); const pu=document.getElementById('dv-add-pu'), rf=document.getElementById('dv-add-r'); if(pu) delete pu.dataset.m; if(rf) delete rf.dataset.m; docvCalcQ(); };
+  c.innerHTML=optsCond(s.value); const pu=document.getElementById('dv-add-pu'), rf=document.getElementById('dv-add-r'); if(pu) delete pu.dataset.m; if(rf) delete rf.dataset.m; docvCalcQ();
+  /* Article en rupture : proposition des articles de remplacement de la fiche article (catalogue.js) */
+  if(typeof W.artRempProposer==='function') W.artRempProposer(s.value, 'dv'); };
 W.docvCalcQ = () => docvPrev();   /* quantité ou conditionnement modifié : prix et montants recalculés */
 W.docvRemG = (n,v) => { const d=docN(n); d.remG = Math.min(99.99, Math.max(0, xnum(v)||0)); majTotaux(d); };
 W.docvRem = (n,i,v) => { const d=docN(n), l=d.lignes[i]; l.rem = Math.min(99.99, Math.max(0, xnum(v)||0)); l.remManuel=true;
