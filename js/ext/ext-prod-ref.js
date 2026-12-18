@@ -68,7 +68,9 @@ xmodal('pr-nomdup',()=>({s:'m',t:'Dupliquer '+X.nom[PR.dup.i].id,b:xnote('Crée 
   f:xpied(1,'PX.nomDupOk()','Dupliquer')}));
 PX.nomNouvelle = () => { PR.dup={i:-1,d:'',type:'PF',u:'U',fam:'Charcuterie cuite',at:'AT-CHARC'}; modal('pr-nomnew'); };
 xmodal('pr-nomnew',()=>({s:'m',t:'Nouvelle nomenclature',b:U.f('Désignation du produit fabriqué',U.in(PR.dup.d,'X.prod.dup.d=this.value',{ph:'ex. Rillettes de porc 200 g'}),1)
-  +'<div class="frow fr3">'+U.f('Type',U.sel([['PF','Produit fini'],['SF','Semi-fini']],PR.dup.type,'X.prod.dup.type=this.value'))+U.f('Unité',U.sel(['U','KG','L'],PR.dup.u,'X.prod.dup.u=this.value'))+U.f('Atelier',U.sel(PR.ateliers.map(a=>[a.c,a.n]),PR.dup.at,'X.prod.dup.at=this.value'))+'</div>'
+  +U.f('Type de produit',xchoix('nom-ty',[{v:'PF',c:'PF',l:'Produit fini',d:'Vendu au client',ic:'<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>'},
+      {v:'SF',c:'SF',l:'Semi-fini',d:'Composant d\'une autre nomenclature',ic:'<path d="M12 3 3 8l9 5 9-5z"/><path d="M3 13l9 5 9-5"/>'}],PR.dup.type,'X.prod.dup.type=this.value'),1)
+  +'<div class="frow fr2" style="margin-top:12px">'+U.f('Unité',U.sel(['U','KG','L'],PR.dup.u,'X.prod.dup.u=this.value'))+U.f('Atelier',U.sel(PR.ateliers.map(a=>[a.c,a.n]),PR.dup.at,'X.prod.dup.at=this.value'))+'</div>'
   +U.f('Famille',U.in(PR.dup.fam,'X.prod.dup.fam=this.value')),f:xpied(1,'PX.nomDupOk()','Créer en brouillon')}));
 PX.nomDupOk = () => { const D=PR.dup; if(!(D.d||'').trim()) return toast('Désignation obligatoire','','err'); const src=D.i>=0?X.nom[D.i]:null;
   const k=Object.keys(PR.art).length+1, r=(D.type==='SF'?'SF-':'PF-')+String(k).padStart(4,'0');

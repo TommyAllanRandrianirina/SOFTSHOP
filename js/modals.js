@@ -564,8 +564,9 @@ const MODALS = {
    f:'<button class="b b-s" onclick="closeModal()">Annuler</button><div class="sp">'
      +'<button class="b b-p" onclick="appliquerColonnes()">Appliquer</button></div>'};},
 
- 'nouveau-doc':()=>({s:'s',t:'Nouveau document',b:
-   fld('Type de document','',{sel:['Devis (DV)','Commande client (BCV)','Bon de livraison (BLV)','Facture (FV)','Facture de retour (FRV)'],req:1})
+ 'nouveau-doc':()=>({s:'m',t:'Nouveau document',b:
+   /* type en cartes (xchoix, ext-core.js ; rôles et icônes : ext-docs-vente.js) */
+   '<div class="f"><label>Type de document <span class="req">*</span></label>'+xchoix('nd-ty',[['DV','Devis'],['BCV','Commande client'],['BLV','Bon de livraison'],['FV','Facture'],['FRV','Facture de retour']].map(([c,l])=>({v:c,l:l,c:c,d:((window.DOC_INFO||{})[c]||{}).d,ic:((window.DOC_INFO||{})[c]||{}).ic})),'DV')+'</div>'
    +'<div style="margin-top:12px">'+fld('Client','',{req:1,ph:'Rechercher un client…',on:'lxNdMaj(this.value)'})+'</div>'
    +'<div class="f" style="margin-top:12px"><label>Lieu de livraison</label><select data-k="lieu" id="nd-lieu"><option value="">Lieu par défaut du client (automatique)</option></select><span class="hint" id="nd-lieu-h">Choisissez un client : son lieu de livraison par défaut est repris automatiquement.</span></div>'
    +'<div class="frow fr2" style="margin-top:12px">'+fld('Date',DATE_SYS.fr,{req:1})+fld('Dépôt','DEP-VENTE',{sel:['DEP-VENTE','DEP-RESERVE']})+'</div>'
