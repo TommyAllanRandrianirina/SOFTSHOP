@@ -199,33 +199,80 @@ xscr('/stocks/historique','Historique des mouvements',['Stocks','Historique'],'S
          : '<b style="color:'+(m[5]<0?'var(--danger)':'var(--ok)')+'">'+(m[5]>0?'+':'')+m[5]+'</b>', m[6], R ? '<span class="mini">—</span>' : FQ(soldes[m[2]+m[0]])]; }),'<span>'+rows.length+' mouvements affichés</span><span class="mini">La réévaluation modifie la valeur (CMUP) sans changer la quantité en stock</span>');
 },{sub:'Interrogation depuis la fiche article · nombre de lignes paramétrable, filtres par dépôt et type',acts:()=>xbtn('Exporter',"modal('export')")});
 
-/* ═══ 3.8 Inventaire à date ═══ */
-X.invd={date:'2026-08-10', comptes:{}, just:{}};
+/* ═══ 3.8 Inventaire à date ═══
+   Comptage uniquement par scanner de codes-barres : chaque lecture identifie l'article et le conditionnement
+   (code-barres de la fiche article ou du conditionnement) et, pour un code GS1, le lot, le n° de série, la péremption
+   et la quantité lue (résolution partagée avec les campagnes d'inventaire : invResoudre, ext-inventaire.js).
+   Comptage physique de l'article = somme des lectures (quantité lue × unités du conditionnement). */
+X.invd={date:'2026-08-10', just:{}, scans:[], last:null, vue:''};
+const INVD_EX=[['Code-barres article · riz','3700123456789'],
+  ['Carton de 12 · lot · ×2','(01)03700123456796(10)L26-00412-A(17)270326(37)2'],
+  ['Café · lot · 6 unités','(01)06000000009200(10)L26-00920-B(17)270814(30)6'],
+  ['Cahier · n° de série','(01)06000000020010(21)SN-2026-000184']];
+const invdCompte = r => { const s=X.invd.scans.filter(x=>x.r===r); return s.length ? s.reduce((t,x)=>t+x.q,0) : null; };
+/* détail du comptage par lot / n° de série lus */
+const invdDetail = r => { const m={}; X.invd.scans.filter(x=>x.r===r&&(x.lot||x.serie)).forEach(x=>{ const k=x.serie?'série '+x.serie:'lot '+x.lot; m[k]=(m[k]||0)+x.q; });
+  return Object.keys(m).map(k=>'<div class="mini">'+esc(k)+' : '+FQ(m[k])+'</div>').join(''); };
+const invdIso2fr = d => d ? d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4) : '—';
+const invdRefoc = () => setTimeout(()=>{ const i=document.getElementById('invd-scan'); if(i){ i.value=''; i.focus(); } },30);
 xscr('/stocks/inventaire-date','Inventaire à date',['Stocks','Inventaire à date'],'STOCK_CONSULTATION',()=>{
-  const dt=X.invd.date, cle=dt.slice(5,7)+dt.slice(8,10), lim=dt.slice(8,10)+'/'+dt.slice(5,7);
+  const dt=X.invd.date, cle=dt.slice(5,7)+dt.slice(8,10), lim=dt.slice(8,10)+'/'+dt.slice(5,7), L=X.invd.last, vue=X.invd.vue;
   const apres=r=>X.mvt.filter(m=>m[4]===r&&(m[0].slice(3,5)+m[0].slice(0,2))>cle).reduce((a,m)=>a+m[5],0);
-  const rows=ARTS().filter(a=>a.q!==null).map(a=>{const th=a.q-apres(a.r), cp=X.invd.comptes[a.r]; return {a:a,th:th,cp:cp,ec:cp==null?null:cp-th}; });
-  const val=rows.reduce((s,x)=>s+x.th*x.a.cmup,0), ec=rows.filter(x=>x.ec);
+  const rows=ARTS().filter(a=>a.q!==null).map(a=>{const th=a.q-apres(a.r), cp=invdCompte(a.r); return {a:a,th:th,cp:cp,ec:cp==null?null:cp-th}; });
+  const val=rows.reduce((s,x)=>s+x.th*x.a.cmup,0), ec=rows.filter(x=>x.ec), comptes=rows.filter(x=>x.cp!=null).length;
+  const lect=X.invd.scans.map((s,i)=>[s,i]).filter(x=>!vue||x[0].r===vue);
+  const champ=(l,v)=>'<div class="tr"><span>'+l+'</span><b>'+v+'</b></div>';
   return '<div class="filters"><div class="f" style="flex-direction:row;align-items:center;gap:8px"><label>Situation au</label><input type="date" value="'+dt+'" max="'+DATE_SYS.iso+'" onchange="X.invd.date=this.value||X.invd.date;render()" style="width:160px"></div></div>'
-   +xgrid(xkpi('Valeur du stock au '+lim,F(val),'Ar','valorisation CMUP')+xkpi('Écarts de comptage',ec.length,'','sur '+Object.keys(X.invd.comptes).length+' articles comptés')
-     +xkpi('Valeur des écarts',F(ec.reduce((s,x)=>s+x.ec*x.a.cmup,0)),'Ar',''))+'<div style="height:16px"></div>'
+   +xgrid(xkpi('Valeur du stock au '+lim,F(val),'Ar','valorisation CMUP')+xkpi('Écarts de comptage',ec.length,'','sur '+comptes+' articles comptés')
+     +xkpi('Valeur des écarts',F(ec.reduce((s,x)=>s+x.ec*x.a.cmup,0)),'Ar','')+xkpi('Lectures du scanner',X.invd.scans.length,'',X.invd.scans.filter(s=>s.lot||s.serie).length+' avec lot ou n° de série'))
+   +'<div style="height:16px"></div>'
+   /* ── Scanner : la douchette envoie le code suivi de Entrée ── */
+   +xgrid(xcard('Comptage par scanner de codes-barres','<div class="f"><label>Code-barres scanné</label><input id="invd-scan" class="num" style="font-size:16px;letter-spacing:.08em" placeholder="Scannez un code-barres" autofocus onkeydown="if(event.key===\'Enter\')scanInvDate(this.value)"></div>'
+       +'<div class="mini" style="margin-top:6px">Le scanner détermine l\'article, le conditionnement, le lot (10), le n° de série (21), la péremption (17) et la quantité lue (30 / 37). Le comptage physique ne se saisit pas à la main.</div>'
+       +'<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap"><span class="mini" style="align-self:center">Exemples :</span>'
+       +INVD_EX.map(e=>'<button class="b b-s b-sm" title="'+esc(e[1])+'" onclick="scanInvDate(\''+e[1]+'\')">'+esc(e[0])+'</button>').join('')+'</div>','c6')
+     +xcard('Dernière lecture', !L ? '<div class="empty" style="padding:18px"><h4>En attente d\'un scan</h4><p>Chaque lecture s\'ajoute au comptage physique de l\'article.</p></div>'
+       : L.err ? '<div class="note note-d" style="margin:0"><div><b>'+esc(L.err)+'</b><br><span class="mono">'+esc(L.code)+'</span></div></div>'
+       : '<div class="tot" style="border:1px solid var(--line);border-radius:var(--r-lg)">'+champ('Article',esc(artDe(L.r).d))+champ('Conditionnement',esc(L.cond))
+         +champ('Lot',L.lot?esc(L.lot)+(L.inconnu?' '+xb('Lot inconnu','w'):''):'—')+champ('N° de série',L.serie?esc(L.serie):'—')+champ('Péremption',invdIso2fr(L.dlc))
+         +'<div class="tr big"><span>Quantité comptée</span><b>'+FQ(L.nb)+' × '+FQ(L.mult)+' = '+FQ(L.q)+'</b></div></div>','c6'))
+   +'<div style="height:16px"></div>'
    +xtable(['Référence','Désignation','>Stock reconstitué','>CMUP','>Valeur','>Comptage physique','>Écart','Justificatif',''],rows.map(x=>['<span class="mini">'+x.a.r+'</span>','<b>'+esc(x.a.d)+'</b>',FQ(x.th),F(x.a.cmup),F(x.th*x.a.cmup),
-     '<input class="num" style="width:90px" value="'+(x.cp==null?'':x.cp)+'" onchange="comptageDate(\''+x.a.r+'\',this.value)">',
+     x.cp==null?'<span class="mini">non scanné</span>':'<b>'+FQ(x.cp)+'</b>'+invdDetail(x.a.r),
      x.ec==null?'—':'<b style="color:'+(x.ec?'var(--danger)':'var(--ok)')+'">'+(x.ec>0?'+':'')+x.ec+'</b>',
-     x.ec?'<input placeholder="Motif obligatoire" style="width:170px" value="'+esc(X.invd.just[x.a.r]||'')+'" onchange="X.invd.just[\''+x.a.r+'\']=this.value">':'',can('STOCK_GESTION')?'<button class="b b-p b-sm"'+(x.cp==null?' disabled':'')+' onclick="regulariserInv(\''+x.a.r+'\')">Régulariser</button>':''])
-   ,'<span>Stock reconstitué à partir de l\'historique des mouvements</span>');
-},{sub:'Inventaire valorisé au CMUP reconstitué à une date passée'});
-function comptageDate(r,v){ if(v.trim()==='') delete X.invd.comptes[r]; else X.invd.comptes[r]=xnum(v); render(); }
+     x.ec?'<input placeholder="Motif obligatoire" style="width:170px" value="'+esc(X.invd.just[x.a.r]||'')+'" onchange="X.invd.just[\''+x.a.r+'\']=this.value">':'',
+     raBtn('list','Voir les lectures de l\'article',"X.invd.vue='"+x.a.r+"';render()",x.cp==null?' disabled':'')
+     +(can('STOCK_GESTION')?raBtn('undo','Régulariser',"regulariserInv('"+x.a.r+"')",x.cp==null?' disabled':''):'')])
+   ,'<span>Stock reconstitué à partir de l\'historique des mouvements</span>')
+   +'<div style="height:16px"></div>'
+   +xcard('Lectures du scanner'+(vue?' · '+esc(artDe(vue).d)+' <button class="b b-s b-sm" onclick="X.invd.vue=\'\';render()">Toutes les lectures</button>':''),
+     lect.length ? xtable(['Heure','Article','Conditionnement','Lot / N° de série','Péremption','>Qté lue','>Unités',''],lect.map(([s,i])=>['<span title="'+esc(s.u)+'">'+s.h+'</span>',
+       '<b>'+esc(artDe(s.r).d)+'</b><div class="mini mono">'+esc(s.code)+'</div>',esc(s.cond),
+       s.serie?'<span style="white-space:nowrap">série '+esc(s.serie)+'</span>':s.lot?'<span style="white-space:nowrap">'+esc(s.lot)+'</span>'+(s.inconnu?' '+xb('Lot inconnu','w'):''):'—',invdIso2fr(s.dlc),
+       FQ(s.nb),'<b>'+FQ(s.q)+'</b>',raBtn('trash','Supprimer la lecture','annulerScanInvDate('+i+')')]),'<span>'+lect.length+' lecture(s)</span>')
+     : xnote('Aucune lecture : scannez les articles à compter.','i'),'c12');
+},{sub:'Inventaire valorisé au CMUP reconstitué à une date passée · comptage par scanner de codes-barres'});
+function scanInvDate(code){ code=String(code||'').trim(); if(!code) return;
+  const x=typeof invResoudre==='function'?invResoudre(code):null, g=(x&&x.gs1)||{};
+  const refus=t=>{ X.invd.last={code:code,err:t}; render(); invdRefoc(); toast(t,code,'err'); };
+  if(!x||x.a.q===null) return refus('Code inconnu');
+  if(g.serie&&X.invd.scans.some(s=>s.r===x.a.r&&s.serie===g.serie)) return refus('N° de série '+g.serie+' déjà lu');
+  /* quantité lue (30 / 37) en conditionnements, sinon 1 ; un n° de série vaut une unité */
+  const nb=g.serie?1:(g.q||1), mult=g.serie?1:x.mult, lots=(X.shop&&X.shop.lt)||[];
+  const s={h:heureNow(),code:code,r:x.a.r,cond:x.type==='cond'?x.lib+' ×'+x.mult:'Unité',lot:g.lot||'',serie:g.serie||'',dlc:g.dlc||'',nb:nb,mult:mult,q:nb*mult,
+    inconnu:!!g.lot&&!lots.some(l=>l.ref===x.a.r&&l.lot===g.lot),u:ROLES[S.role].u};
+  X.invd.scans.unshift(s); X.invd.last=s; render(); invdRefoc(); }
+function annulerScanInvDate(i){ const s=X.invd.scans.splice(i,1)[0]; if(!s) return; if(X.invd.last===s) X.invd.last=null; render(); toast('Lecture supprimée',artDe(s.r).d+' · −'+FQ(s.q)); }
 function regulariserInv(r){
-  if(X.invd.comptes[r]==null){ toast('Aucun comptage','Saisissez le comptage physique de l\'article','warn'); return; }
+  const cp=invdCompte(r); if(cp==null){ toast('Aucun comptage','Scannez l\'article pour le compter','warn'); return; }
   const dt=X.invd.date, cle=dt.slice(5,7)+dt.slice(8,10), a=artDe(r);
-  const th=a.q-X.mvt.filter(m=>m[4]===r&&(m[0].slice(3,5)+m[0].slice(0,2))>cle).reduce((s,m)=>s+m[5],0), ec=X.invd.comptes[r]-th;   // écart avec le stock reconstitué à la date
+  const th=a.q-X.mvt.filter(m=>m[4]===r&&(m[0].slice(3,5)+m[0].slice(0,2))>cle).reduce((s,m)=>s+m[5],0), ec=cp-th;   // écart avec le stock reconstitué à la date
   if(ec&&!(X.invd.just[r]||'').trim()){ toast('Justificatif obligatoire','Écart sans justificatif · régularisation refusée','err'); return; }
   if(ec){ const n='INV-2026-'+('00'+(Math.max(0,...X.mvt.filter(m=>m[1]==='Inventaire').map(m=>parseInt(m[2].slice(-3),10)||0))+1)).slice(-3), s=DB.stkDep[r]&&DB.stkDep[r][DB.depot];
     a.q+=ec; if(s) s.re+=ec; X.mvt.unshift([heureNow(),'Inventaire',n,DB.depot,r,ec,ROLES[S.role].u]);
     toast('Écart régularisé',n+' · '+a.d+' · '+(ec>0?'+':'')+ec); }
   else toast('Comptage enregistré',a.d+' · conforme, aucun écart à régulariser');
-  delete X.invd.comptes[r]; delete X.invd.just[r]; render();
+  X.invd.scans=X.invd.scans.filter(s=>s.r!==r); if(X.invd.last&&X.invd.last.r===r) X.invd.last=null; if(X.invd.vue===r) X.invd.vue=''; delete X.invd.just[r]; render();
 }
 
 /* ═══ 3.9 Seuils et réapprovisionnement automatique ═══ */

@@ -77,9 +77,28 @@ window.cbArticle = r => String(extDe(r).cb||'').trim();
 /* code à simuler pour un article : son code-barres de fiche, sinon l'EAN de démonstration */
 const cbScan = a => cbArticle(a.r) || ean(a);
 
-/* ── Résolution d'un code scanné : article, EAN, QR (SOFTSHOP/ART/…, URL /a/, JSON) ou conditionnement ──
-   Renvoie {a, mult (unités par scan selon le type de code), lib, type:'article'|'cond'} */
+/* ── Code GS1 (étiquette GS1-128 ou DataMatrix lue par le scanner) ──
+   (01)/(02) GTIN de l'article ou du conditionnement, (10) lot, (21) n° de série, (17) péremption AAMMJJ,
+   (30)/(37) quantité lue. Forme lisible « (01)…(10)… » ou forme brute du scanner : champs de longueur fixe
+   enchaînés, champs variables terminés par le séparateur GS (ou « | » si le scanner ne le transmet pas).
+   Renvoie {gtin (13 chiffres), lot, serie, dlc (ISO), q} ou null si le code n'est pas un code GS1. */
+const GS1_FIXE = {'01':14,'02':14,'11':6,'15':6,'17':6};
+const GS1_CHAMP = {'01':'gtin','02':'gtin','10':'lot','21':'serie','17':'dlc','30':'q','37':'q'};
+function lireGs1(code){ const o={}; let m, s=code;
+  if(code[0]==='('){ const re=/\((\d{2})\)([^(]*)/g; while((m=re.exec(code))) if(GS1_CHAMP[m[1]]) o[GS1_CHAMP[m[1]]]=m[2].trim(); }
+  else if(/^0[12]\d{14}/.test(code)) while(s.length>2){ const ai=s.slice(0,2), n=GS1_FIXE[ai]; let v;
+    if(n){ v=s.slice(2,2+n); s=s.slice(2+n); } else { const g=s.search(/[\u001d|]/); v=g<0?s.slice(2):s.slice(2,g); s=g<0?'':s.slice(g+1); }
+    if(GS1_CHAMP[ai]) o[GS1_CHAMP[ai]]=v; else if(!n) break; }
+  if(!o.gtin) return null;
+  o.gtin=o.gtin.length===14&&o.gtin[0]==='0'?o.gtin.slice(1):o.gtin;
+  if(o.dlc) o.dlc=/^\d{6}$/.test(o.dlc)?'20'+o.dlc.slice(0,2)+'-'+o.dlc.slice(2,4)+'-'+o.dlc.slice(4,6):'';
+  if(o.q) o.q=xnum(o.q)||1;
+  return o; }
+
+/* ── Résolution d'un code scanné : article, EAN, GS1, QR (SOFTSHOP/ART/…, URL /a/, JSON) ou conditionnement ──
+   Renvoie {a, mult (unités par scan selon le type de code), lib, type:'article'|'cond', gs1 (code GS1 : lot, série, péremption, quantité)} */
 function resoudre(code){ code=String(code||'').trim(); if(!code) return null; let ref=code, m;
+  const g=lireGs1(code); if(g){ const r=resoudre(g.gtin); return r?Object.assign(r,{gs1:g}):null; }
   if(code[0]==='{'){ try{ ref=JSON.parse(code).ref||code; }catch(e){} }
   else if((m=code.match(/SOFTSHOP\/ART\/([^|?\s]+)/))) ref=m[1];
   else if((m=code.match(/\/a\/([^?|\s]+)/))) ref=m[1];
@@ -88,6 +107,8 @@ function resoudre(code){ code=String(code||'').trim(); if(!code) return null; le
   const a=ARTS().find(x=>x.r.toLowerCase()===ref.toLowerCase()||(cbArticle(x.r)&&cbArticle(x.r)===ref)||ean(x)===ref);
   return a?{a:a,mult:1,lib:'Unité',type:'article'}:null; }
 /* Libellé du paramètre appliqué à la quantité par scan */
+/* Résolution partagée avec Stocks › Inventaire à date (comptage par scanner) */
+window.invResoudre = resoudre;
 const qteSource = () => X.inv.qteMan ? 'saisie manuelle' : X.inv.qteSrc || 'automatique selon le code scanné';
 
 /* ── Actions : liste ── */
