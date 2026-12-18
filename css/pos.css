@@ -1,6 +1,9 @@
 /* ══════════════════════════════════════════════════════════════════════
    SOFTSHOP 2.0 — POINT DE VENTE (POS-01 à POS-18)
    Écran plein cadre tactile : sélection, panier, encaissement.
+   Disposition et couleurs du portail client (Passer une commande) :
+   bandeau marine, catalogue en cartes sur fond clair, panier et
+   encaissement en cartes blanches à droite.
    ══════════════════════════════════════════════════════════════════════ */
 
 /* ═══ Point de vente ═══ */
@@ -14,6 +17,19 @@
   color:#fff;
   border-bottom:0;
   height:64px;
+}
+.posh .lg{
+  width:36px;
+  height:36px;
+  flex:none;
+  border-radius:var(--r);
+  background:var(--gold-300);
+  color:var(--navy-950);
+  display:grid;
+  place-items:center;
+  font-family:var(--display);
+  font-weight:700;
+  font-size:14px;
 }
 .posh .ti{
   font-weight:600;
@@ -29,79 +45,240 @@
 .posb{
   flex:1;
   display:grid;
-  grid-template-columns:1fr 340px 300px;
-  gap:1px;
+  grid-template-columns:1fr 360px 300px;
+  gap:16px;
+  padding:16px;
   overflow:hidden;
-  background:var(--neutral-200);
+  background:var(--ground);
 }
 @media(max-width:1100px){.posb{grid-template-columns:1fr 320px}.poscash{display:none}}
-.posz{background:var(--surface);display:flex;flex-direction:column;overflow:hidden}
+/* Zones panier et encaissement : cartes blanches (carte « Mon panier » du portail). */
+.posz{
+  background:var(--surface);
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  border:1px solid var(--neutral-200);
+  border-radius:14px;
+  box-shadow:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.06);
+}
+/* Zone sélection : le catalogue est posé sur le fond de page, sans cadre. */
+.posz.possel{background:transparent;border:0;border-radius:0;box-shadow:none}
 .posz .zh{padding:12px 15px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+.possel .zh{padding:0 0 12px;border-bottom:0}
 .posz .zc{flex:1;overflow-y:auto;padding:14px}
-.tabs{display:flex;gap:6px}
+.possel .zc{padding:0 2px 8px}
+/* En-tête de carte : icône, titre, compteur. */
+.ph{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:14px 16px 10px;
+  font-family:var(--display);
+  font-size:15px;
+  color:var(--navy-950);
+}
+.ph .ic{flex:none;color:var(--navy-700)}
+.pnb{
+  background:var(--gold-300);
+  color:var(--navy-950);
+  border-radius:12px;
+  min-width:24px;
+  height:22px;
+  padding:0 7px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  font-size:12px;
+  font-weight:700;
+  font-family:var(--mono);
+}
+.poscart .zh{border-bottom:1px solid var(--line);padding-top:0;flex-wrap:wrap}
+.poscart .zh .b{gap:6px}
+
+/* ── Recherche (champ arrondi avec loupe) ── */
+.psrch{
+  flex:1;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:0 16px;
+  background:var(--surface);
+  border:1px solid var(--neutral-200);
+  border-radius:24px;
+  box-shadow:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.06);
+  color:var(--ink-3);
+}
+.psrch:focus-within{border-color:var(--navy-700);box-shadow:0 0 0 4px rgba(46,66,123,.1)}
+.psrch .fsearch{
+  flex:1;
+  max-width:none;
+  min-width:0;
+  height:44px;
+  border:0;
+  padding:0;
+  background:transparent;
+  box-shadow:none;
+}
+.psrch .fsearch:focus{outline:0;box-shadow:none}
+
+/* ── Familles : pastilles avec compteur ── */
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
 .tab{
-  padding:7px 13px;
-  border:1px solid var(--line);
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:6px 13px;
+  border:1px solid var(--neutral-200);
   background:var(--surface);
   cursor:pointer;
   font:inherit;
-  border-radius:var(--r);
-  font-size:14px;
+  border-radius:20px;
+  font-size:13px;
   font-weight:600;
   color:var(--neutral-700);
-  border-color:var(--neutral-200);
 }
 .tab:hover{
-  background:var(--neutral-100);
-  border-color:var(--neutral-200);
-  color:var(--neutral-700);
+  border-color:var(--navy-700);
+  color:var(--navy-700);
 }
 .tab.on{
   background:var(--navy-700);
   border-color:var(--navy-700);
   color:#fff;
 }
-.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:10px}
+.tab .nb{font-size:11.5px;font-weight:500;opacity:.75;font-family:var(--mono)}
+.tab.on .nb{opacity:.9}
+.pcpt{margin:0 0 12px;font-size:12px;color:var(--ink-3)}
+
+/* ── Vignettes articles en cartes ── */
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:14px}
 .tile{
   background:var(--surface);
-  border:1px solid var(--line);
-  padding:12px;
+  border:1px solid var(--neutral-200);
+  padding:0;
   cursor:pointer;
   text-align:left;
   font:inherit;
-  min-height:94px;
+  color:var(--ink);
   display:flex;
   flex-direction:column;
-  gap:4px;
-  border-radius:var(--r-lg);
-  border-color:var(--neutral-200);
+  position:relative;
+  overflow:hidden;
+  border-radius:14px;
+  transition:box-shadow .15s,transform .15s,border-color .15s;
 }
 .tile:hover{
-  border-color:var(--navy-700);
-  background:var(--accent-soft);
+  box-shadow:0 10px 24px rgba(16,24,40,.10);
+  transform:translateY(-2px);
 }
-.tile:active{transform:scale(.97)}
+.tile:active{transform:scale(.98)}
+.tile.sel{border-color:var(--navy-700);box-shadow:0 0 0 1px var(--navy-700)}
+/* Visuel de famille : fond pastel dégradé, icône centrée (même position sur toutes les cartes). */
+.pvis{
+  height:104px;
+  flex:none;
+  background:linear-gradient(145deg,var(--c1),#fff 140%);
+  color:var(--c2);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  position:relative;
+}
+.pvis svg{width:52px;height:52px;filter:drop-shadow(0 4px 6px rgba(0,0,0,.08))}
+.pvis .pu{
+  position:absolute;
+  right:10px;
+  bottom:8px;
+  background:rgba(255,255,255,.85);
+  color:var(--ink-2);
+  font-size:11px;
+  font-weight:700;
+  padding:2px 8px;
+  border-radius:10px;
+  text-transform:uppercase;
+  letter-spacing:.04em;
+}
+.pvis-s{width:36px;height:36px;border-radius:10px}
+.pvis-s svg{width:20px;height:20px;filter:none}
+.tile .inq{
+  position:absolute;
+  right:10px;
+  top:10px;
+  background:#fff;
+  color:var(--navy-700);
+  font-size:11px;
+  font-weight:700;
+  padding:3px 9px;
+  border-radius:10px;
+  box-shadow:0 1px 3px rgba(0,0,0,.08);
+}
+.tile .tb{padding:10px 12px 4px;display:flex;flex-direction:column;gap:2px;flex:1}
+.tile .f{
+  font-size:11px;
+  text-transform:uppercase;
+  letter-spacing:.07em;
+  color:var(--ink-3);
+  font-weight:700;
+}
 .tile .d{
   font-weight:600;
-  line-height:1.28;
-  flex:1;
+  line-height:1.3;
   font-size:14px;
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+  min-height:2.6em;
 }
-.tile .p{
-  font-family:var(--mono);
-  font-weight:600;
-  font-size:14px;
-  color:var(--navy-700);
-}
-.tile .s{
+.tile .r{
   font-family:var(--mono);
   color:var(--ink-3);
-  font-size:12px;
+  font-size:11.5px;
 }
-.tile.out{opacity:.5}
-.tile.out .s{color:var(--danger);font-weight:600}
+.tile .p{
+  font-family:var(--display);
+  font-weight:700;
+  font-size:18px;
+  color:var(--navy-950);
+  margin-top:6px;
+}
+.tile .s{
+  align-self:stretch;
+  margin-top:6px;
+  padding:3px 8px;
+  border-radius:var(--r);
+  font-size:12px;
+  font-weight:600;
+  color:var(--ok);
+  background:var(--ok-soft);
+  border:1px solid var(--ok-line);
+}
+.tile .s.sv{color:var(--ink-3);background:var(--surface-alt);border-color:var(--neutral-200)}
+.tile .add{
+  margin:8px 12px 12px;
+  height:38px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  border-radius:var(--r);
+  background:var(--navy-800);
+  color:#fff;
+  font-weight:700;
+  font-size:13.5px;
+}
+.tile:hover .add{background:var(--navy-900)}
+.tile.out .pvis{opacity:.5}
+.tile.out .s{color:var(--danger);background:var(--danger-soft);border-color:var(--danger-line)}
+.tile.out .add{background:var(--neutral-200);color:var(--neutral-600)}
+
+/* ── Panier ── */
 .cart{flex:1;overflow-y:auto}
-.cl{display:grid;grid-template-columns:1fr auto;gap:3px 10px;padding:10px 14px;border-bottom:1px solid var(--surface-3)}
+.cl{display:grid;grid-template-columns:1fr auto;gap:3px 10px;padding:12px 16px;border-bottom:1px solid var(--surface-3)}
+/* Ligne : vignette de famille dans une colonne fixe à gauche, alignée d'une ligne à l'autre. */
+.cl .ci{position:relative;padding-left:46px;min-height:36px}
+.cl .ci .pvis-s{position:absolute;left:0;top:0}
 .cl .d{
   font-weight:600;
   font-size:14px;
@@ -118,36 +295,37 @@
   font-variant-numeric:tabular-nums;
   font-size:14px;
 }
-.cl .qa{display:flex;gap:5px;align-items:center;margin-top:4px}
+.cl .qa{display:flex;gap:5px;align-items:center;margin-top:6px}
 .qb{
-  width:25px;
-  height:25px;
-  border:1px solid var(--line);
-  background:var(--surface);
+  width:28px;
+  height:28px;
+  border:1px solid var(--neutral-200);
+  background:var(--surface-alt);
   cursor:pointer;
-  font-size:14px;
+  font-size:15px;
   line-height:1;
-  color:var(--ink-2);
+  color:var(--ink);
   display:grid;
   place-items:center;
   border-radius:var(--r);
-  border-color:var(--neutral-200);
 }
-.qb:hover{
+.qb:hover:not(:disabled){
+  background:var(--navy-700);
   border-color:var(--navy-700);
-  color:var(--navy-700);
+  color:#fff;
 }
 .tot{padding:14px 16px;border-top:1px solid var(--line);background:var(--surface-alt)}
 .tr{
   display:flex;
   justify-content:space-between;
+  align-items:center;
   padding:3px 0;
   color:var(--ink-2);
   font-size:14px;
 }
 .tr.big{
   font-size:19px;
-  font-weight:600;
+  font-weight:700;
   padding-top:9px;
   margin-top:7px;
   border-top:1px solid var(--line);
@@ -155,23 +333,29 @@
   color:var(--navy-950);
 }
 .tr b{font-family:var(--mono);font-variant-numeric:tabular-nums;color:var(--ink)}
+
+/* ── Encaissement ── */
 .pays{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:14px}
+.poscash .pays{gap:10px;padding:4px 14px 14px}
 .pay{
   height:58px;
-  border:1px solid var(--line);
+  border:1px solid var(--neutral-200);
   background:var(--surface);
   cursor:pointer;
   font:inherit;
   font-weight:600;
+  color:var(--ink);
   display:flex;
   flex-direction:column;
   align-items:center;
   justify-content:center;
-  gap:3px;
-  border-radius:var(--r-lg);
+  gap:4px;
+  border-radius:12px;
   font-size:14px;
-  border-color:var(--neutral-200);
 }
+/* Modes de paiement de la caisse : icône au-dessus du libellé, à la même hauteur dans chaque carte. */
+.poscash .pay{height:84px;justify-content:flex-start;padding-top:12px;border-radius:12px}
+.pay .ic{flex:none;color:var(--navy-700);margin-bottom:2px}
 .pay:hover{
   border-color:var(--navy-700);
   background:var(--accent-soft);
@@ -183,6 +367,11 @@
   font-weight:400;
   font-size:12px;
 }
+/* Actions : icônes à gauche, alignées sur une même verticale. */
+.pacts{padding:0 14px;display:flex;flex-direction:column;gap:8px}
+.pact{width:100%;justify-content:flex-start;padding:0 16px;gap:12px;white-space:normal;text-align:left;line-height:1.25}
+.pact .ic{flex:none}
+.pact .pm{margin-left:auto;font-family:var(--mono);font-variant-numeric:tabular-nums}
 .poskeys{
   display:flex;
   gap:16px;
@@ -196,3 +385,20 @@
   font-size:12px;
 }
 .poskeys b{color:var(--ink-2)}
+
+/* Tablette : colonnes resserrées par responsive.css, cartes et boutons compactés. */
+@media(max-width:1100px){
+  .posb{gap:12px;padding:12px}
+  .tiles{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+  .poscash .pays{gap:8px;padding:4px 10px 10px}
+  .poscash .pay{height:auto;min-height:76px;padding:10px 4px;font-size:13px;line-height:1.2;text-align:center}
+  .pacts{padding:0 10px}
+  .pact{padding:0 12px;gap:10px;font-size:13px}
+  .pact .pm{display:none}
+}
+/* Sous 900 px l'encaissement passe sous le panier : modes de paiement sur une ligne pour laisser la hauteur au panier. */
+@media(max-width:900px){
+  .poscash .pay{min-height:0;height:46px;flex-direction:row;justify-content:center;padding:0 6px;gap:6px}
+  .poscash .pay .ic{margin-bottom:0}
+  .poscash .pay small{display:none}
+}

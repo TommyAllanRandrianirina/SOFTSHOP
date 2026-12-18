@@ -10,6 +10,39 @@ const typeMode = i => (MODES_PAIEMENT[i]||[])[2]||'';
 const labelRef = i => typeMode(i)==='Chèque'?'N° de chèque':typeMode(i)==='Carte bancaire'?'N° d\'autorisation':'Référence de paiement';
 /* Compteurs de la session affichés dans la barre d'état. */
 const CAISSE={tickets:42, encaisse:1284500, prochain:4822};
+/* Icônes de l'écran (tracés 24 × 24, trait) — même dessin que le portail client. */
+const ICP={
+  cart:'<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.6 12h11L21 7H6"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',
+  trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  cash:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10v4M18 10v4"/>',
+  phone:'<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>',
+  card:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
+  cheque:'<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 14h6M15 11l3 3M6 10h4"/>',
+  credit:'<path d="M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6"/>',
+  pause:'<circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/>',
+  check:'<path d="m5 12 5 5 9-10"/>',
+  box:'<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>'};
+const icP = (n, t) => '<svg class="ic" viewBox="0 0 24 24" width="'+(t||18)+'" height="'+(t||18)+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICP[n]+'</svg>';
+/* Icône de chaque type de mode de paiement (MODES_PAIEMENT[i][2]). */
+const ICO_MODE={'Espèces':'cash','Mobile money':'phone','Carte bancaire':'card','Chèque':'cheque','Crédit':'credit'};
+/* Visuel des vignettes, comme le catalogue du portail client : [fond, couleur de l'icône, tracé] par famille ;
+   une famille inconnue reçoit une couleur stable tirée de son nom. */
+const FAM_POS={
+  'Épicerie':['#fde68a','#d97706','<path d="M8 3h8l-1.5 3.5c3 1.5 4.5 4.5 4.5 8 0 4-3 6.5-7 6.5s-7-2.5-7-6.5c0-3.5 1.5-6.5 4.5-8z"/><path d="M9.5 6.5h5"/>'],
+  'Boissons':['#bfdbfe','#2563eb','<path d="M10 2.5h4v3l1.5 2.5V20a1.5 1.5 0 0 1-1.5 1.5h-4A1.5 1.5 0 0 1 8.5 20V8L10 5.5z"/><path d="M8.5 12h7"/>'],
+  'Hygiène':['#bbf7d0','#059669','<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"/>'],
+  'Papeterie':['#e9d5ff','#7c3aed','<rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M9 3v18M12 8h4M12 11.5h4"/>'],
+  'Services':['#c7d2fe','#4f46e5','<path d="M2 6h12v10H2zM14 10h4l4 3.5V16h-8"/><circle cx="6" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>']};
+const FAM_POS_AUTRES=[['#fecaca','#dc2626'],['#a5f3fc','#0891b2'],['#fed7aa','#ea580c']];
+function visuelPOS(c, petit, u){
+  let v=FAM_POS[c];
+  if(!v){ const h=[...String(c)].reduce((s,x)=>s+x.charCodeAt(0),0), k=FAM_POS_AUTRES[h%FAM_POS_AUTRES.length]; v=[k[0],k[1],ICP.box]; }
+  return '<span class="pvis'+(petit?' pvis-s':'')+'" style="--c1:'+v[0]+';--c2:'+v[1]+'">'
+    +'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+v[2]+'</svg>'
+    +(u?'<span class="pu">'+esc(u)+'</span>':'')+'</span>';
+}
 
 function openPOS(){ if(!can('VENTE_CREATION')){toast('Accès refusé','Permission VENTE_CREATION requise','err');return;} POS=true; renderPOS(); }
 function closePOS(){
@@ -57,11 +90,16 @@ function articlesPOS(){
 }
 function vignettes(){
   const arts=articlesPOS();
-  if(!arts.length) return '<div class="empty" style="padding:40px 20px"><h4>Aucun article</h4><p>Aucun article ne correspond à « '+esc(POSQ)+' ».</p></div>';
-  return '<div class="tiles">'
-    +arts.map(a=>'<button class="tile '+(a.q!==null&&a.q<=0?'out':'')+'" onclick="addCart(\''+a.r+'\')">'
-      +'<span class="d">'+esc(a.d)+'</span><span class="p">'+F(prixPOS(a.r).prix)+' Ar</span>'
-      +'<span class="s">'+(a.q===null?'service':(a.q<=0?'Rupture':'stock '+a.q+' '+a.u))+'</span></button>').join('')
+  if(!arts.length) return '<div class="empty" style="padding:40px 20px">'+icP('search',40).replace('class="ic"','class="ei"')+'<h4>Aucun article</h4><p>Aucun article ne correspond à « '+esc(POSQ)+' ».</p></div>';
+  /* Vignette en carte : visuel de la famille, désignation, prix, stock, bouton d'ajout (portail client). */
+  return '<p class="pcpt">'+arts.length+' article'+(arts.length>1?'s':'')+'</p><div class="tiles">'
+    +arts.map(a=>{ const out=a.q!==null&&a.q<=0, l=S.cart.find(x=>x.r===a.r);
+      return '<button class="tile'+(out?' out':'')+(l?' sel':'')+'" onclick="addCart(\''+a.r+'\')">'
+      +visuelPOS(a.c,0,a.u)+(l?'<span class="inq">'+l.q+' au panier</span>':'')
+      +'<span class="tb"><span class="f">'+esc(a.c)+'</span><span class="d">'+esc(a.d)+'</span><span class="r">'+a.r+'</span>'
+      +'<span class="p">'+F(prixPOS(a.r).prix)+' Ar</span>'
+      +'<span class="s'+(a.q===null?' sv':'')+'">'+(a.q===null?'Service':(out?'Rupture':F(a.q)+' '+a.u+' disponibles'))+'</span></span>'
+      +'<span class="add">'+icP('cart',16)+'Ajouter</span></button>'; }).join('')
     +'</div>';
 }
 
@@ -141,26 +179,28 @@ function renderPOS(){
   const ht=S.cart.reduce((a,l)=>a+l.q*l.pv,0), tva=Math.round(ht*.2);
   const nbA=S.cart.reduce((a,l)=>a+l.q,0);
   $('posRoot').innerHTML='<div class="pos">'
-  +'<div class="posh"><span class="ti">Point de vente</span>'
+  +'<div class="posh"><span class="lg" aria-hidden="true">SS</span><span class="ti">Point de vente</span>'
    +'<span class="mt">Analakely · Caisse 1 · Hery Rakoto · session ouverte depuis 3 h 12</span>'
    +'<span class="bg bg-o" style="margin-left:auto">Session ouverte</span>'
    +'<button class="b b-s b-sm" onclick="closePOS()">Quitter le point de vente</button></div>'
   +'<div class="posb">'
-   /* Zone 1 : sélection */
+   /* Zone 1 : sélection (catalogue du portail client : recherche, familles avec compteur, cartes) */
    +'<div class="posz possel"><div class="zh">'
-    +'<input class="fsearch" style="flex:1;height:36px" placeholder="Rechercher ou scanner un code-barres… (F3)" aria-label="Rechercher ou scanner un article" value="'+esc(POSQ)+'" oninput="posRecherche(this)" onkeydown="posEntree(event)" autofocus>'
-    +'</div><div class="zh" style="border-top:0;padding-top:0">'
-    +'<div class="tabs"><button class="tab '+(POSTAB==='fav'?'on':'')+'" onclick="POSTAB=\'fav\';POSQ=\'\';renderPOS()">Favoris</button>'
-    +cats.map(c=>'<button class="tab '+(POSTAB==='cat'&&POSCAT===c?'on':'')+'" onclick="POSTAB=\'cat\';POSCAT=\''+c+'\';POSQ=\'\';renderPOS()">'+c+'</button>').join('')
+    +'<label class="psrch">'+icP('search')
+    +'<input class="fsearch" placeholder="Rechercher ou scanner un code-barres… (F3)" aria-label="Rechercher ou scanner un article" value="'+esc(POSQ)+'" oninput="posRecherche(this)" onkeydown="posEntree(event)" autofocus></label>'
+    +'</div><div class="zh">'
+    +'<div class="tabs"><button class="tab '+(POSTAB==='fav'?'on':'')+'" onclick="POSTAB=\'fav\';POSQ=\'\';renderPOS()">Favoris <span class="nb">'+Math.min(6,DB.articles.length)+'</span></button>'
+    +cats.map(c=>'<button class="tab '+(POSTAB==='cat'&&POSCAT===c?'on':'')+'" onclick="POSTAB=\'cat\';POSCAT=\''+c+'\';POSQ=\'\';renderPOS()">'+c+' <span class="nb">'+DB.articles.filter(a=>a.c===c).length+'</span></button>').join('')
     +'</div></div>'
     +'<div class="zc">'+vignettes()+'</div></div>'
    /* Zone 2 : panier */
-   +'<div class="posz poscart"><div class="zh">'
-    +'<button class="b b-s b-sm" onclick="modal(\'client-rapide\')" style="flex:1;justify-content:center">'
+   +'<div class="posz poscart"><div class="ph">'+icP('cart')+'<b>Panier</b><span class="pnb">'+S.cart.length+'</span></div>'
+    +'<div class="zh">'
+    +'<button class="b b-s b-sm" onclick="modal(\'client-rapide\')" style="flex:1;justify-content:center">'+icP('user',16)
     +esc(S.client||'Client comptoir')+(S.client&&typeof grilleClient==='function'?' · '+esc((grilleClient(S.client)||{libelle:'tarif standard'}).libelle):'')+' (F2)</button>'
-    +(S.cart.length?'<button class="b b-g b-sm" onclick="clearCart()" title="Vider le panier">🗑</button>':'')+'</div>'
+    +(S.cart.length?'<button class="b b-g b-sm" onclick="clearCart()" title="Vider le panier" aria-label="Vider le panier">'+icP('trash')+'</button>':'')+'</div>'
     +'<div class="cart">'
-    +(S.cart.length?S.cart.map(l=>'<div class="cl"><div><div class="d">'+esc(l.d)+'</div>'
+    +(S.cart.length?S.cart.map(l=>'<div class="cl"><div class="ci">'+visuelPOS((DB.articles.find(a=>a.r===l.r)||{}).c,1)+'<div class="d">'+esc(l.d)+'</div>'
       +'<div class="q">'+F(l.pv)+' Ar × '+l.q+' '+l.u
         +(S.client?' · <span title="Prix issu de la fiche client" style="color:'+(l.src==='grille'?'var(--accent)':'var(--ink-3)')+'">'
           +(l.src==='grille'?'grille '+esc(l.grille):'tarif standard')+'</span>':'')+'</div>'
@@ -181,16 +221,18 @@ function renderPOS(){
      +'<button class="b b-g b-sm" onclick="modal(\'derogation\')">Remise globale (F5)</button></div>'
     +'</div></div>'
    /* Zone 3 : encaissement */
-   +'<div class="posz poscash"><div class="zh"><b style="font-size:13px">Encaissement</b></div>'
+   +'<div class="posz poscash"><div class="ph">'+icP('cash')+'<b>Encaissement</b></div>'
     +'<div class="pays">'
     +MODES_PAIEMENT.map((m,i)=>[m,i]).filter(x=>!['Virement','Crédit'].includes(x[0][2]))
       .map(([m,i])=>'<button class="pay" onclick="'+(S.cart.length?'modal(\'encaissement\');choisirMode('+i+')':'toast(\'Panier vide\',\'Ajoutez au moins un article\',\'warn\')')+'">'
-       +m[0]+'<small>'+m[1]+'</small></button>').join('')+'</div>'
-    +'<div style="padding:0 12px;display:flex;flex-direction:column;gap:8px">'
-    +'<button class="b b-s" style="width:100%;justify-content:center" onclick="'+(S.cart.length?'modal(\'derogation\')':'toast(\'Panier vide\',\'\',\'warn\')')+'">Vente à crédit</button>'
-    +'<button class="b b-s" style="width:100%;justify-content:center" onclick="mettreEnAttente()">Mettre en attente (F6)</button>'
-    +'<button class="b b-p b-lg" style="width:100%;justify-content:center" '
-     +(S.cart.length?'':'disabled title="Ajoutez au moins un article au panier" ')+'onclick="modal(\'encaissement\')">Encaisser (F8)</button>'
+       +icP(ICO_MODE[m[2]]||'cash',22)+m[0]+'<small>'+m[1]+'</small></button>').join('')+'</div>'
+    /* Actions : icônes alignées sur une même verticale (.pact). */
+    +'<div class="pacts">'
+    +'<button class="b b-s pact" onclick="'+(S.cart.length?'modal(\'derogation\')':'toast(\'Panier vide\',\'\',\'warn\')')+'">'+icP('credit')+'Vente à crédit</button>'
+    +'<button class="b b-s pact" onclick="mettreEnAttente()">'+icP('pause')+'Mettre en attente (F6)</button>'
+    +'<button class="b b-p b-lg pact" '
+     +(S.cart.length?'':'disabled title="Ajoutez au moins un article au panier" ')+'onclick="modal(\'encaissement\')">'+icP('check')+'Encaisser (F8)'
+     +(S.cart.length?'<span class="pm">'+F(ttcPanier())+' Ar</span>':'')+'</button>'
     +'</div>'
     +'<div style="margin-top:auto;padding:12px"><div class="note note-i" style="margin:0">'
      +'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>'
