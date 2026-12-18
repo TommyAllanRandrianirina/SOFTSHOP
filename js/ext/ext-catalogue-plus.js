@@ -101,7 +101,7 @@ var CAT_CATEGORIES = [
    de 1 niveau (pas de sous-catégorie) à CATG_NIV_MAX niveaux */
 const CATG_NIV_MAX = 5;
 var CATG_PARAM = {niveaux:3};
-const CATG_S = {q:'', actif:'', ferme:{}};
+const CATG_S = {q:'', actif:'', sel:[]};   /* sel : chemin sélectionné, un identifiant par colonne */
 var CATG_MODAL = {open:false, mode:'new', idx:-1, parent:''};
 window.catgGet      = function(id){ return CAT_CATEGORIES.find(function(c){ return c.id===id; }); };
 window.catgEnfants  = function(id){ return CAT_CATEGORIES.filter(function(c){ return (c.parent||null)===id; }); };
@@ -113,7 +113,13 @@ window.catgChemin   = function(c){ var t=[], p=c.parent && catgGet(c.parent); wh
 window.catgDescendant = function(c, anc){ var p=c.parent && catgGet(c.parent); while(p){ if(p.id===anc) return true; p = p.parent && catgGet(p.parent); } return false; };
 /* parcours en profondeur : chaque catégorie suivie de ses sous-catégories */
 window.catgArbre = function(){ var r=[]; (function f(pid){ catgEnfants(pid).forEach(function(c){ r.push(c); f(c.id); }); })(null); return r; };
-window.catgPlier = function(id){ CATG_S.ferme[id] = !CATG_S.ferme[id]; render(); };
+/* sélection d'une catégorie : sa colonne et les colonnes de ses parents restent ouvertes */
+window.catgSel = function(id){
+  var t=[], c=catgGet(id);
+  while(c){ t.unshift(c.id); c = c.parent && catgGet(c.parent); }
+  CATG_S.sel = t; CATG_S.q = ''; CATG_S.actif = ''; render();
+};
+window.catgOpenAjout = function(parent){ CATG_MODAL.open=true; CATG_MODAL.mode='new'; CATG_MODAL.idx=-1; CATG_MODAL.parent=parent||''; render(); };
 window.catgNiveaux = function(v){
   v = parseInt(v,10);
   var util = CAT_CATEGORIES.reduce(function(m,c){ return Math.max(m, catgNiveau(c)); }, 1);
@@ -122,8 +128,8 @@ window.catgNiveaux = function(v){
   toast('Arborescence','Catégories sur '+v+' niveau(x) pour '+(DB.societe||'la société'),'ok');
   render();
 };
-window.catgOpenNew  = function(){ CATG_MODAL.open=true; CATG_MODAL.mode='new'; CATG_MODAL.idx=-1; CATG_MODAL.parent=''; render(); };
-window.catgOpenSous = function(i){ var c=CAT_CATEGORIES[i]; if(!c) return; CATG_MODAL.open=true; CATG_MODAL.mode='new'; CATG_MODAL.idx=-1; CATG_MODAL.parent=c.id; render(); };
+window.catgOpenNew  = function(){ catgOpenAjout(''); };
+window.catgOpenSous = function(i){ var c=CAT_CATEGORIES[i]; if(c) catgOpenAjout(c.id); };
 window.catgOpenEdit = function(i){ CATG_MODAL.open=true; CATG_MODAL.mode='edit'; CATG_MODAL.idx=i; render(); };
 window.catgOpenView = function(i){ CATG_MODAL.open=true; CATG_MODAL.mode='view'; CATG_MODAL.idx=i; render(); };
 window.catgDelete = function(i){ var c=CAT_CATEGORIES[i]; if(c) catSupprimer(CAT_CATEGORIES, i, c.parent?'la sous-catégorie':'la catégorie', c.lib); };
@@ -141,7 +147,6 @@ window.catgSave = function(){
     if(CAT_CATEGORIES.some(function(c){ return c.id===id; })){ toast('Erreur','Cet identifiant existe déjà'); return; }
     if(pc && catgNiveau(pc) >= CATG_PARAM.niveaux){ toast('Erreur','Niveau maximum atteint ('+CATG_PARAM.niveaux+')'); return; }
     CAT_CATEGORIES.push({id:id, lib:lib, desc:desc, actif:actif, arts:0, parent:parent});
-    if(pc) CATG_S.ferme[pc.id] = false;
     toast('Nouvelle catégorie',(pc?'Sous-catégorie "'+lib+'" ajoutée dans "'+pc.lib+'"':'Catégorie "'+lib+'" ajoutée'));
   } else {
     var c = CAT_CATEGORIES[CATG_MODAL.idx];
@@ -151,13 +156,15 @@ window.catgSave = function(){
     toast('Modification','Catégorie "'+lib+'" mise à jour');
   }
   CATG_MODAL.open = false;
-  render();
+  catgSel(CATG_MODAL.mode==='new' ? id : c.id);
 };
 xscr('/catalogue/categories', 'Catégories', ['Catalogue', 'Catégories'], 'CATALOGUE_CONSULTATION', function(){
-  /* sans filtre : arborescence repliable ; avec filtre : résultats à plat, chemin rappelé */
+  /* sans filtre : une colonne par niveau ; avec filtre : résultats à plat, chemin rappelé */
   var filtre = !!(CATG_S.q || CATG_S.actif);
   var L = catgArbre();
-  if(!filtre) L = L.filter(function(c){ var p=c.parent && catgGet(c.parent); while(p){ if(CATG_S.ferme[p.id]) return false; p = p.parent && catgGet(p.parent); } return true; });
+  /* chemin sélectionné : s'arrête à la première catégorie disparue (suppression) */
+  var sel = []; CATG_S.sel.every(function(id){ var c=catgGet(id); if(c && (c.parent||null)===(sel.length?sel[sel.length-1].id:null)){ sel.push(c); return true; } return false; });
+  CATG_S.sel = sel.map(function(c){ return c.id; });
   if(CATG_S.q) L = L.filter(function(c){ return c.lib.toLowerCase().includes(CATG_S.q.toLowerCase()) || c.id.toLowerCase().includes(CATG_S.q.toLowerCase()); });
   if(CATG_S.actif==='oui') L = L.filter(function(c){ return c.actif; });
   if(CATG_S.actif==='non') L = L.filter(function(c){ return !c.actif; });
@@ -248,43 +255,88 @@ xscr('/catalogue/categories', 'Catégories', ['Catalogue', 'Catégories'], 'CATA
     +'<option value="non"'+(CATG_S.actif==="non"?' selected':'')+'>Inactives</option>'
     +'</select></div>'
     +'</div>';
-  var tbody = L.map(function(c){
-    var ri = CAT_CATEGORIES.indexOf(c);
-    var niv = catgNiveau(c), sous = catgEnfants(c.id).length, ch = catgChemin(c);
-    /* bouton de repli : même emplacement sur chaque ligne (case vide sans sous-catégorie) */
-    var pli = sous && !filtre
-      ? '<button class="ra" title="'+(CATG_S.ferme[c.id]?'Déplier':'Replier')+'" aria-label="'+(CATG_S.ferme[c.id]?'Déplier':'Replier')+'" aria-expanded="'+!CATG_S.ferme[c.id]+'" onclick="catgPlier(\''+c.id+'\')"'
-        +(CATG_S.ferme[c.id]?' style="transform:rotate(-90deg)"':'')+'>'+raSvg('down')+'</button>'
-      : '<span class="ra" style="visibility:hidden" aria-hidden="true"></span>';
+  var etat = function(c){ return c.actif ? '<span class="bg bg-o">Active</span>' : '<span class="bg bg-n">Inactive</span>'; };
+  var actions = function(c){
+    var ri = CAT_CATEGORIES.indexOf(c), niv = catgNiveau(c), sous = catgEnfants(c.id).length;
+    /* « + » toujours à la même place : grisé au dernier niveau */
     var ajout = niv < CATG_PARAM.niveaux
       ? raBtn('plus','Ajouter une sous-catégorie','event.stopPropagation();catgOpenSous('+ri+')')
       : '<button class="ra ra-off" title="Niveau maximum atteint ('+CATG_PARAM.niveaux+')" aria-label="Ajouter une sous-catégorie (impossible)" aria-disabled="true"'
         +' onclick="event.stopPropagation();toast(\'Niveau maximum atteint\',\'L\\\'arborescence de la société compte '+CATG_PARAM.niveaux+' niveau(x)\',\'warn\')">'+raSvg('plus')+'</button>';
-    return '<tr>'
-      +'<td style="width:1%;padding-right:0">'+pli+'</td>'
-      +'<td><span class="mono" style="font-size:11px;color:var(--ink-3)">'+esc(c.id)+'</span></td>'
-      +'<td><div style="padding-left:'+(filtre?0:(niv-1)*22)+'px">'
-      +(niv>1 && !filtre ? '<span style="color:var(--ink-3);margin-right:6px">↳</span>' : '')
-      +'<b>'+esc(c.lib)+'</b>'
-      +'<div style="font-size:11.5px;color:var(--ink-3)">'+esc([filtre ? ch : '', c.desc].filter(Boolean).join(' › '))+'</div></div></td>'
-      +'<td><span class="bg bg-n">Niv. '+niv+'</span></td>'
-      +'<td style="text-align:right"><b>'+catgArtsCumul(c)+'</b>'+(sous?'<div style="font-size:11px;color:var(--ink-3)">'+sous+' sous-cat.</div>':'')+'</td>'
-      +'<td>'+(c.actif ? '<span class="bg bg-o">Active</span>' : '<span class="bg bg-n">Inactive</span>')+'</td>'
-      +'<td class="act">'
-      +catActions({voir:'catgOpenView('+ri+')', modif:'catgOpenEdit('+ri+')', suppr:'catgDelete('+ri+')',
-          extra: CATG_PARAM.niveaux > 1 ? ajout : '',
-          bloque: sous ? sous+' sous-catégorie(s) rattachée(s) à cette catégorie'
-                : c.arts ? c.arts+' article(s) rattaché(s) à cette catégorie' : ''})
-      +'</td></tr>';
-  }).join('');
+    return catActions({voir:'catgOpenView('+ri+')', modif:'catgOpenEdit('+ri+')', suppr:'catgDelete('+ri+')',
+      extra: CATG_PARAM.niveaux > 1 ? ajout : '',
+      bloque: sous ? sous+' sous-catégorie(s) rattachée(s) à cette catégorie'
+            : c.arts ? c.arts+' article(s) rattaché(s) à cette catégorie' : ''});
+  };
+  var corps;
+  if(filtre){
+    /* résultats à plat ; un clic ouvre la catégorie dans les colonnes */
+    corps = '<div style="overflow-x:auto"><table class="tbl" style="width:100%">'
+      +'<thead><tr><th>Identifiant</th><th>Libellé / Description</th><th>Niveau</th><th style="text-align:right">Articles</th><th>État</th><th>Actions</th></tr></thead><tbody>'
+      +L.map(function(c){
+        var sous = catgEnfants(c.id).length;
+        return '<tr style="cursor:pointer" title="Afficher dans l\'arborescence" onclick="catgSel(\''+c.id+'\')">'
+          +'<td><span class="mono" style="font-size:11px;color:var(--ink-3)">'+esc(c.id)+'</span></td>'
+          +'<td><b>'+esc(c.lib)+'</b><div style="font-size:11.5px;color:var(--ink-3)">'+esc([catgChemin(c), c.desc].filter(Boolean).join(' › '))+'</div></td>'
+          +'<td><span class="bg bg-n">Niv. '+catgNiveau(c)+'</span></td>'
+          +'<td style="text-align:right"><b>'+catgArtsCumul(c)+'</b>'+(sous?'<div style="font-size:11px;color:var(--ink-3)">'+sous+' sous-cat.</div>':'')+'</td>'
+          +'<td>'+etat(c)+'</td>'
+          +'<td class="act">'+actions(c)+'</td></tr>';
+      }).join('')
+      +'</tbody></table></div>';
+  } else {
+    /* colonnes en cascade : colonne k = sous-catégories de la catégorie choisie en colonne k-1 */
+    var gere = can('CATALOGUE_GESTION');
+    var cols = [];
+    for(var k=0; k<CATG_PARAM.niveaux; k++){
+      var pere = k ? sel[k-1] : null;
+      var items = (k===0 || pere) ? catgEnfants(pere ? pere.id : null) : null;
+      var titre = k===0 ? 'Catégories' : pere ? esc(pere.lib) : 'Niveau '+(k+1);
+      cols.push('<div style="border-left:'+(k?'1px solid var(--line)':'0')+';min-width:230px;display:flex;flex-direction:column">'
+        +'<div style="padding:8px 12px;background:var(--neutral-100,#E9EBF0);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px">'
+          +'<span class="label-sm" style="margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+titre+'</span>'
+          +'<span style="font-size:11px;color:var(--ink-3);white-space:nowrap">Niv. '+(k+1)+(items?' · '+items.length:'')+'</span>'
+        +'</div>'
+        +(items === null
+          ? '<div style="padding:14px 12px;font-size:12px;color:var(--ink-3)">Sélectionnez une catégorie à gauche</div>'
+          : (gere ? '<div role="button" tabindex="0" onclick="catgOpenAjout(\''+(pere?pere.id:'')+'\')" style="padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer;font-size:13px;font-weight:600;color:var(--primary)">+ Ajouter un nouvel élément</div>' : '')
+            +items.map(function(c){
+              var on = sel[k] && sel[k].id===c.id, sous = catgEnfants(c.id).length;
+              return '<div role="button" tabindex="0" onclick="catgSel(\''+c.id+'\')" title="'+esc(c.desc)+'"'
+                +' style="padding:8px 10px 8px 12px;border-bottom:1px solid var(--line);cursor:pointer;display:grid;grid-template-columns:1fr auto 16px;gap:8px;align-items:center;'
+                +(on?'background:var(--accent-soft);box-shadow:inset 4px 0 0 var(--primary)':'')+(c.actif?'':';opacity:.6')+'">'
+                +'<div style="min-width:0"><b style="font-size:13px">'+esc(c.lib)+'</b>'+(c.actif?'':' <span class="bg bg-n" style="font-size:10px">Inactive</span>')
+                  +'<div style="font-size:11px;color:var(--ink-3)"><span class="mono">'+esc(c.id)+'</span> · '+esc(c.desc)+'</div></div>'
+                +'<div style="text-align:right;font-size:12px"><b>'+catgArtsCumul(c)+'</b><div style="font-size:10.5px;color:var(--ink-3)">art.</div></div>'
+                /* chevron : même verticale dans toute la colonne (vide sans sous-catégorie) */
+                +'<span style="width:16px;height:16px;color:var(--ink-3);transform:rotate(-90deg)">'+(sous ? raSvg('down') : '')+'</span>'
+              +'</div>';
+            }).join('')
+            +(items.length ? '' : '<div style="padding:14px 12px;font-size:12px;color:var(--ink-3)">Aucune sous-catégorie</div>'))
+      +'</div>');
+    }
+    /* fiche de la catégorie sélectionnée : toutes les informations et ses actions */
+    var cs = sel[sel.length-1], fiche;
+    if(cs){
+      var nsous = catgEnfants(cs.id).length;
+      fiche = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,auto));gap:10px 28px;align-items:start;flex:1">'
+        +'<div><div class="label-sm">IDENTIFIANT</div><span class="mono">'+esc(cs.id)+'</span></div>'
+        +'<div><div class="label-sm">LIBELLÉ / DESCRIPTION</div><b>'+esc(cs.lib)+'</b><div style="font-size:11.5px;color:var(--ink-3)">'+esc(cs.desc)+'</div></div>'
+        +'<div><div class="label-sm">CHEMIN</div>'+esc([catgChemin(cs), cs.lib].filter(Boolean).join(' › '))+'</div>'
+        +'<div><div class="label-sm">NIVEAU</div><span class="bg bg-n">Niv. '+catgNiveau(cs)+'</span></div>'
+        +'<div><div class="label-sm">ARTICLES</div><b>'+catgArtsCumul(cs)+'</b>'+(nsous?' <span style="font-size:11px;color:var(--ink-3)">dont '+cs.arts+' en direct · '+nsous+' sous-cat.</span>':'')+'</div>'
+        +'<div><div class="label-sm">ÉTAT</div>'+etat(cs)+'</div>'
+        +'</div>'
+        +'<div class="act" style="white-space:nowrap">'+actions(cs)+'</div>';
+    } else {
+      fiche = '<div style="font-size:12.5px;color:var(--ink-3)">Sélectionnez une catégorie pour afficher sa fiche et ses actions.</div>';
+    }
+    corps = '<div style="display:grid;grid-template-columns:repeat('+CATG_PARAM.niveaux+',minmax(230px,1fr));overflow-x:auto;min-height:320px">'+cols.join('')+'</div>'
+      +'<div style="padding:12px 14px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">'+fiche+'</div>';
+  }
   return '<div>'+modal+kpis+entete+filtres
     +'<div class="card" style="padding:0;overflow:hidden">'
-    +'<div style="overflow-x:auto">'
-    +'<table class="tbl" style="width:100%">'
-    +'<thead><tr><th style="width:1%;padding-right:0"></th><th>Identifiant</th><th>Libellé / Description</th><th>Niveau</th><th style="text-align:right">Articles</th><th>État</th><th>Actions</th></tr></thead>'
-    +'<tbody>'+tbody+'</tbody>'
-    +'</table>'
-    +'</div>'
+    +corps
     +'<div style="padding:8px 12px;font-size:12.5px;color:var(--ink-2);border-top:1px solid var(--line)">'
     +L.length+' catégorie(s) · '+L.filter(function(c){return c.actif;}).length+' active(s) · arborescence sur '+CATG_PARAM.niveaux+' niveau(x)'
     +'</div>'
