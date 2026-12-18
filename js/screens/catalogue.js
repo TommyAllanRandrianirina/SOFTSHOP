@@ -440,8 +440,9 @@ function htmlArtFiche(){
         +'<select class="inp" style="width:100%"'+dis+' onchange="artRempPrincipal(this.value)"><option value="">Aucun</option>'
         +DB.articles.filter(function(x){ return x.r!==a.r; }).map(function(x){ return '<option value="'+esc(x.r)+'"'+(ext.rempPrincipal===x.r?' selected':'')+'>'+esc(x.r+' — '+x.d)+'</option>'; }).join('')
         +'</select>'
-        +'<label style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--ink-3);margin-top:3px;cursor:'+(editable?'pointer':'default')+'">'
-          +'<input type="checkbox"'+(ext.rempOnglet?' checked':'')+dis+' onchange="artRempOnglet(this.checked)"> Onglet « Remplacement » : plusieurs articles de remplacement</label>'
+        /* cochée : l'onglet « Remplacement » apparaît (après Conditionnement) pour lister plusieurs articles */
+        +'<label title="Affiche l\'onglet « Remplacement » pour lister plusieurs articles de remplacement" style="display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:var(--ink-2);white-space:nowrap;cursor:'+(editable?'pointer':'default')+'">'
+          +'<input type="checkbox" style="accent-color:var(--primary);margin:0;width:14px;height:14px"'+(ext.rempOnglet?' checked':'')+dis+' onchange="artRempOnglet(this.checked)">Plusieurs articles de remplacement</label>'
       +'</div>'
     +'</div>'
     +'</div>'
