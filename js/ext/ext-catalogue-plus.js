@@ -80,43 +80,84 @@ const CAT_UNITES = [
 
 
 /* ─── CATÉGORIES (/catalogue/categories) ─────────────────────────── */
+/* parent : identifiant de la catégorie mère (null = catégorie principale) ;
+   arts : articles rattachés directement à la catégorie (sans ses sous-catégories) */
 var CAT_CATEGORIES = [
-  {id:'CAT-001', lib:'Épicerie',         desc:'Produits alimentaires courants',         actif:true,  arts:12},
-  {id:'CAT-002', lib:'Boissons',          desc:'Eaux, jus, sodas, boissons chaudes',    actif:true,  arts:8},
-  {id:'CAT-003', lib:'Produits laitiers', desc:'Lait, fromages, yaourts',               actif:true,  arts:5},
-  {id:'CAT-004', lib:'Hygiène & beauté',  desc:'Savons, shampoings, cosmétiques',       actif:true,  arts:9},
-  {id:'CAT-005', lib:'Fournitures',       desc:'Articles de bureau, scolaires',         actif:true,  arts:4},
-  {id:'CAT-006', lib:'Textile',           desc:'Vêtements et accessoires de mode',      actif:false, arts:2},
-  {id:'CAT-007', lib:'Informatique',      desc:'Matériel et accessoires informatiques', actif:true,  arts:0},
+  {id:'CAT-001', lib:'Épicerie',         desc:'Produits alimentaires courants',         actif:true,  arts:0,  parent:null},
+  {id:'CAT-008', lib:'Riz et céréales',   desc:'Riz, farines, maïs',                    actif:true,  arts:0,  parent:'CAT-001'},
+  {id:'CAT-011', lib:'Riz',               desc:'Riz blanc, riz parfumé',                actif:true,  arts:4,  parent:'CAT-008'},
+  {id:'CAT-012', lib:'Farines',           desc:'Farine de blé, de maïs',                actif:true,  arts:3,  parent:'CAT-008'},
+  {id:'CAT-009', lib:'Huiles et condiments', desc:'Huiles végétales, sel, sucre',       actif:true,  arts:5,  parent:'CAT-001'},
+  {id:'CAT-002', lib:'Boissons',          desc:'Eaux, jus, sodas, boissons chaudes',    actif:true,  arts:0,  parent:null},
+  {id:'CAT-010', lib:'Eaux et jus',       desc:'Eaux minérales, jus de fruits',         actif:true,  arts:5,  parent:'CAT-002'},
+  {id:'CAT-013', lib:'Boissons chaudes',  desc:'Café, thé, chocolat',                   actif:true,  arts:3,  parent:'CAT-002'},
+  {id:'CAT-003', lib:'Produits laitiers', desc:'Lait, fromages, yaourts',               actif:true,  arts:5,  parent:null},
+  {id:'CAT-004', lib:'Hygiène & beauté',  desc:'Savons, shampoings, cosmétiques',       actif:true,  arts:9,  parent:null},
+  {id:'CAT-005', lib:'Fournitures',       desc:'Articles de bureau, scolaires',         actif:true,  arts:4,  parent:null},
+  {id:'CAT-006', lib:'Textile',           desc:'Vêtements et accessoires de mode',      actif:false, arts:2,  parent:null},
+  {id:'CAT-007', lib:'Informatique',      desc:'Matériel et accessoires informatiques', actif:true,  arts:0,  parent:null},
 ];
-const CATG_S = {q:'', actif:''};
-var CATG_MODAL = {open:false, mode:'new', idx:-1};
-window.catgOpenNew  = function(){ CATG_MODAL.open=true; CATG_MODAL.mode='new'; CATG_MODAL.idx=-1; render(); };
+/* Arborescence propre à chaque société : Catégorie › Sous-catégorie › … › Article,
+   de 1 niveau (pas de sous-catégorie) à CATG_NIV_MAX niveaux */
+const CATG_NIV_MAX = 5;
+var CATG_PARAM = {niveaux:3};
+const CATG_S = {q:'', actif:'', ferme:{}};
+var CATG_MODAL = {open:false, mode:'new', idx:-1, parent:''};
+window.catgGet      = function(id){ return CAT_CATEGORIES.find(function(c){ return c.id===id; }); };
+window.catgEnfants  = function(id){ return CAT_CATEGORIES.filter(function(c){ return (c.parent||null)===id; }); };
+window.catgNiveau   = function(c){ var n=1, p=c; while(p && p.parent && (p=catgGet(p.parent))) n++; return n; };
+/* profondeur de la branche sous c (1 = sans sous-catégorie) */
+window.catgHauteur  = function(c){ return 1 + catgEnfants(c.id).reduce(function(m,e){ return Math.max(m, catgHauteur(e)); }, 0); };
+window.catgArtsCumul = function(c){ return c.arts + catgEnfants(c.id).reduce(function(a,e){ return a+catgArtsCumul(e); }, 0); };
+window.catgChemin   = function(c){ var t=[], p=c.parent && catgGet(c.parent); while(p){ t.unshift(p.lib); p = p.parent && catgGet(p.parent); } return t.join(' › '); };
+window.catgDescendant = function(c, anc){ var p=c.parent && catgGet(c.parent); while(p){ if(p.id===anc) return true; p = p.parent && catgGet(p.parent); } return false; };
+/* parcours en profondeur : chaque catégorie suivie de ses sous-catégories */
+window.catgArbre = function(){ var r=[]; (function f(pid){ catgEnfants(pid).forEach(function(c){ r.push(c); f(c.id); }); })(null); return r; };
+window.catgPlier = function(id){ CATG_S.ferme[id] = !CATG_S.ferme[id]; render(); };
+window.catgNiveaux = function(v){
+  v = parseInt(v,10);
+  var util = CAT_CATEGORIES.reduce(function(m,c){ return Math.max(m, catgNiveau(c)); }, 1);
+  if(v < util){ toast('Arborescence','Des sous-catégories existent jusqu\'au niveau '+util+' : réduisez-les avant de passer à '+v+' niveau(x)','warn'); render(); return; }
+  CATG_PARAM.niveaux = v;
+  toast('Arborescence','Catégories sur '+v+' niveau(x) pour '+(DB.societe||'la société'),'ok');
+  render();
+};
+window.catgOpenNew  = function(){ CATG_MODAL.open=true; CATG_MODAL.mode='new'; CATG_MODAL.idx=-1; CATG_MODAL.parent=''; render(); };
+window.catgOpenSous = function(i){ var c=CAT_CATEGORIES[i]; if(!c) return; CATG_MODAL.open=true; CATG_MODAL.mode='new'; CATG_MODAL.idx=-1; CATG_MODAL.parent=c.id; render(); };
 window.catgOpenEdit = function(i){ CATG_MODAL.open=true; CATG_MODAL.mode='edit'; CATG_MODAL.idx=i; render(); };
 window.catgOpenView = function(i){ CATG_MODAL.open=true; CATG_MODAL.mode='view'; CATG_MODAL.idx=i; render(); };
-window.catgDelete = function(i){ var c=CAT_CATEGORIES[i]; if(c) catSupprimer(CAT_CATEGORIES, i, 'la catégorie', c.lib); };
+window.catgDelete = function(i){ var c=CAT_CATEGORIES[i]; if(c) catSupprimer(CAT_CATEGORIES, i, c.parent?'la sous-catégorie':'la catégorie', c.lib); };
 window.catgCloseModal = function(){ CATG_MODAL.open=false; render(); };
 window.catgSave = function(){
   var id    = document.getElementById('catg-modal-id')    ? document.getElementById('catg-modal-id').value.trim()    : '';
   var lib   = document.getElementById('catg-modal-lib')   ? document.getElementById('catg-modal-lib').value.trim()   : '';
   var desc  = document.getElementById('catg-modal-desc')  ? document.getElementById('catg-modal-desc').value.trim()  : '';
   var actif = document.getElementById('catg-modal-actif') ? document.getElementById('catg-modal-actif').checked : true;
+  var parent = document.getElementById('catg-modal-parent') ? document.getElementById('catg-modal-parent').value || null : null;
   if(!lib){ toast('Erreur','Le libellé est obligatoire'); return; }
+  var pc = parent ? catgGet(parent) : null;
   if(CATG_MODAL.mode === 'new'){
     if(!id){ toast('Erreur','L\'identifiant est obligatoire'); return; }
     if(CAT_CATEGORIES.some(function(c){ return c.id===id; })){ toast('Erreur','Cet identifiant existe déjà'); return; }
-    CAT_CATEGORIES.push({id:id, lib:lib, desc:desc, actif:actif, arts:0});
-    toast('Nouvelle catégorie','Catégorie "'+lib+'" ajoutée');
+    if(pc && catgNiveau(pc) >= CATG_PARAM.niveaux){ toast('Erreur','Niveau maximum atteint ('+CATG_PARAM.niveaux+')'); return; }
+    CAT_CATEGORIES.push({id:id, lib:lib, desc:desc, actif:actif, arts:0, parent:parent});
+    if(pc) CATG_S.ferme[pc.id] = false;
+    toast('Nouvelle catégorie',(pc?'Sous-catégorie "'+lib+'" ajoutée dans "'+pc.lib+'"':'Catégorie "'+lib+'" ajoutée'));
   } else {
     var c = CAT_CATEGORIES[CATG_MODAL.idx];
-    c.lib=lib; c.desc=desc; c.actif=actif;
+    if(pc && (pc.id===c.id || catgDescendant(pc, c.id))){ toast('Erreur','Une catégorie ne peut pas être rangée dans sa propre branche'); return; }
+    if((pc ? catgNiveau(pc) : 0) + catgHauteur(c) > CATG_PARAM.niveaux){ toast('Erreur','Ce déplacement dépasse les '+CATG_PARAM.niveaux+' niveaux de l\'arborescence'); return; }
+    c.lib=lib; c.desc=desc; c.actif=actif; c.parent=parent;
     toast('Modification','Catégorie "'+lib+'" mise à jour');
   }
   CATG_MODAL.open = false;
   render();
 };
 xscr('/catalogue/categories', 'Catégories', ['Catalogue', 'Catégories'], 'CATALOGUE_CONSULTATION', function(){
-  var L = CAT_CATEGORIES.slice();
+  /* sans filtre : arborescence repliable ; avec filtre : résultats à plat, chemin rappelé */
+  var filtre = !!(CATG_S.q || CATG_S.actif);
+  var L = catgArbre();
+  if(!filtre) L = L.filter(function(c){ var p=c.parent && catgGet(c.parent); while(p){ if(CATG_S.ferme[p.id]) return false; p = p.parent && catgGet(p.parent); } return true; });
   if(CATG_S.q) L = L.filter(function(c){ return c.lib.toLowerCase().includes(CATG_S.q.toLowerCase()) || c.id.toLowerCase().includes(CATG_S.q.toLowerCase()); });
   if(CATG_S.actif==='oui') L = L.filter(function(c){ return c.actif; });
   if(CATG_S.actif==='non') L = L.filter(function(c){ return !c.actif; });
@@ -125,10 +166,16 @@ xscr('/catalogue/categories', 'Catégories', ['Catalogue', 'Catégories'], 'CATA
     var isView = CATG_MODAL.mode==='view';
     var isEdit = CATG_MODAL.mode==='edit' || isView;
     var cur = isEdit ? CAT_CATEGORIES[CATG_MODAL.idx] : null;
+    var par = cur ? (cur.parent||'') : CATG_MODAL.parent;
+    /* parents possibles : niveau libre sous eux, hors de la branche de la catégorie modifiée */
+    var parents = catgArbre().filter(function(p){
+      if(cur && (p.id===cur.id || catgDescendant(p, cur.id))) return false;
+      return catgNiveau(p) + (cur ? catgHauteur(cur) : 1) <= CATG_PARAM.niveaux;
+    });
     modal = '<div style="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;display:flex;align-items:center;justify-content:center">'
       +'<div class="card" style="width:460px;max-width:95vw;padding:0;overflow:hidden">'
         +'<div style="padding:14px 16px;background:var(--primary);color:var(--inv);display:flex;align-items:center;justify-content:space-between">'
-          +'<b style="font-size:15px">'+(isView?'Catégorie '+esc(cur.id):isEdit?'Modifier la catégorie':'Nouvelle catégorie')+'</b>'
+          +'<b style="font-size:15px">'+(isView?'Catégorie '+esc(cur.id):isEdit?'Modifier la catégorie':par?'Nouvelle sous-catégorie':'Nouvelle catégorie')+'</b>'
           +'<button onclick="catgCloseModal()" style="background:none;border:none;color:var(--inv);cursor:pointer;font-size:18px;line-height:1">&#x2715;</button>'
         +'</div>'
         +'<div style="padding:16px;display:flex;flex-direction:column;gap:12px">'
@@ -139,6 +186,16 @@ xscr('/catalogue/categories', 'Catégories', ['Catalogue', 'Catégories'], 'CATA
               +'<div style="font-size:11px;color:var(--ink-3);margin-top:3px">Code unique, ex : CAT-001, CAT-010</div>'
             +'</div>'
           )
+          +(CATG_PARAM.niveaux > 1 ?
+            '<div>'
+              +'<label class="label-sm">CATÉGORIE PARENTE</label>'
+              +'<select id="catg-modal-parent" class="inp" style="width:100%">'
+              +'<option value="">— Aucune (catégorie principale) —</option>'
+              +parents.map(function(p){ return '<option value="'+esc(p.id)+'"'+(par===p.id?' selected':'')+'>'+'\u00A0\u00A0'.repeat(catgNiveau(p)-1)+esc(p.lib)+' ('+esc(p.id)+')</option>'; }).join('')
+              +'</select>'
+              +'<div style="font-size:11px;color:var(--ink-3);margin-top:3px">Arborescence sur '+CATG_PARAM.niveaux+' niveaux : Catégorie › Sous-catégorie › … › Article</div>'
+            +'</div>'
+          : '')
           +'<div>'
             +'<label class="label-sm">LIBELLÉ *</label>'
             +'<input id="catg-modal-lib" class="inp" style="width:100%" placeholder="ex : Épicerie" '+(cur?'value="'+esc(cur.lib)+'"':'')+'>'
@@ -173,7 +230,13 @@ xscr('/catalogue/categories', 'Catégories', ['Catalogue', 'Catégories'], 'CATA
     +'<h3 style="margin:0;font-size:17px;font-weight:700">Catégories d\'articles</h3>'
     +'<span style="background:var(--primary);color:var(--inv);font-size:11px;font-weight:700;padding:2px 8px;border-radius:12px">'+CAT_CATEGORIES.length+'</span>'
     +'</div>'
+    +'<div style="display:flex;align-items:center;gap:10px">'
+    +'<label class="label-sm" style="margin:0" title="Nombre de niveaux de l\'arborescence pour la société">ARBORESCENCE</label>'
+    +'<select class="inp" style="width:auto" onchange="catgNiveaux(this.value)"'+(can('CATALOGUE_GESTION')?'':' disabled')+'>'
+    +[1,2,3,4,5].slice(0,CATG_NIV_MAX).map(function(n){ return '<option value="'+n+'"'+(CATG_PARAM.niveaux===n?' selected':'')+'>'+(n===1?'1 niveau (sans sous-catégorie)':n+' niveaux')+'</option>'; }).join('')
+    +'</select>'
     +(can('CATALOGUE_GESTION') ? '<button class="b b-p" onclick="catgOpenNew()">+ Nouvelle catégorie</button>' : '')
+    +'</div>'
     +'</div>';
   var filtres = '<div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px">'
     +'<div style="flex:1;min-width:200px"><label class="label-sm">RECHERCHE</label>'
@@ -187,26 +250,43 @@ xscr('/catalogue/categories', 'Catégories', ['Catalogue', 'Catégories'], 'CATA
     +'</div>';
   var tbody = L.map(function(c){
     var ri = CAT_CATEGORIES.indexOf(c);
+    var niv = catgNiveau(c), sous = catgEnfants(c.id).length, ch = catgChemin(c);
+    /* bouton de repli : même emplacement sur chaque ligne (case vide sans sous-catégorie) */
+    var pli = sous && !filtre
+      ? '<button class="ra" title="'+(CATG_S.ferme[c.id]?'Déplier':'Replier')+'" aria-label="'+(CATG_S.ferme[c.id]?'Déplier':'Replier')+'" aria-expanded="'+!CATG_S.ferme[c.id]+'" onclick="catgPlier(\''+c.id+'\')"'
+        +(CATG_S.ferme[c.id]?' style="transform:rotate(-90deg)"':'')+'>'+raSvg('down')+'</button>'
+      : '<span class="ra" style="visibility:hidden" aria-hidden="true"></span>';
+    var ajout = niv < CATG_PARAM.niveaux
+      ? raBtn('plus','Ajouter une sous-catégorie','event.stopPropagation();catgOpenSous('+ri+')')
+      : '<button class="ra ra-off" title="Niveau maximum atteint ('+CATG_PARAM.niveaux+')" aria-label="Ajouter une sous-catégorie (impossible)" aria-disabled="true"'
+        +' onclick="event.stopPropagation();toast(\'Niveau maximum atteint\',\'L\\\'arborescence de la société compte '+CATG_PARAM.niveaux+' niveau(x)\',\'warn\')">'+raSvg('plus')+'</button>';
     return '<tr>'
+      +'<td style="width:1%;padding-right:0">'+pli+'</td>'
       +'<td><span class="mono" style="font-size:11px;color:var(--ink-3)">'+esc(c.id)+'</span></td>'
-      +'<td><b>'+esc(c.lib)+'</b><div style="font-size:11.5px;color:var(--ink-3)">'+esc(c.desc)+'</div></td>'
-      +'<td style="text-align:right"><b>'+c.arts+'</b></td>'
+      +'<td><div style="padding-left:'+(filtre?0:(niv-1)*22)+'px">'
+      +(niv>1 && !filtre ? '<span style="color:var(--ink-3);margin-right:6px">↳</span>' : '')
+      +'<b>'+esc(c.lib)+'</b>'
+      +'<div style="font-size:11.5px;color:var(--ink-3)">'+esc([filtre ? ch : '', c.desc].filter(Boolean).join(' › '))+'</div></div></td>'
+      +'<td><span class="bg bg-n">Niv. '+niv+'</span></td>'
+      +'<td style="text-align:right"><b>'+catgArtsCumul(c)+'</b>'+(sous?'<div style="font-size:11px;color:var(--ink-3)">'+sous+' sous-cat.</div>':'')+'</td>'
       +'<td>'+(c.actif ? '<span class="bg bg-o">Active</span>' : '<span class="bg bg-n">Inactive</span>')+'</td>'
       +'<td class="act">'
       +catActions({voir:'catgOpenView('+ri+')', modif:'catgOpenEdit('+ri+')', suppr:'catgDelete('+ri+')',
-          bloque: c.arts ? c.arts+' article(s) rattaché(s) à cette catégorie' : ''})
+          extra: CATG_PARAM.niveaux > 1 ? ajout : '',
+          bloque: sous ? sous+' sous-catégorie(s) rattachée(s) à cette catégorie'
+                : c.arts ? c.arts+' article(s) rattaché(s) à cette catégorie' : ''})
       +'</td></tr>';
   }).join('');
   return '<div>'+modal+kpis+entete+filtres
     +'<div class="card" style="padding:0;overflow:hidden">'
     +'<div style="overflow-x:auto">'
     +'<table class="tbl" style="width:100%">'
-    +'<thead><tr><th>Identifiant</th><th>Libellé / Description</th><th style="text-align:right">Articles</th><th>État</th><th>Actions</th></tr></thead>'
+    +'<thead><tr><th style="width:1%;padding-right:0"></th><th>Identifiant</th><th>Libellé / Description</th><th>Niveau</th><th style="text-align:right">Articles</th><th>État</th><th>Actions</th></tr></thead>'
     +'<tbody>'+tbody+'</tbody>'
     +'</table>'
     +'</div>'
     +'<div style="padding:8px 12px;font-size:12.5px;color:var(--ink-2);border-top:1px solid var(--line)">'
-    +L.length+' catégorie(s) · '+L.filter(function(c){return c.actif;}).length+' active(s)'
+    +L.length+' catégorie(s) · '+L.filter(function(c){return c.actif;}).length+' active(s) · arborescence sur '+CATG_PARAM.niveaux+' niveau(x)'
     +'</div>'
     +'</div></div>';
 });
