@@ -314,3 +314,19 @@ main{padding:22px 24px 30px;flex:1;outline:none;max-width:1500px;width:100%}
 .pc-stk.w{background:#fff6e6;color:#a15c00}.pc-stk.ko{background:#fdecec;color:var(--bad)}
 .pc-qte button:disabled{opacity:.35;cursor:not-allowed;background:#f3f5f9;color:var(--ink)}
 .pc-resa{display:flex;gap:6px;align-items:flex-start;margin-top:10px}
+
+/* ── Payer en ligne : moyens de paiement (icônes alignées sur une même verticale), sélection, récapitulatif ── */
+.py-ic{display:inline-flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;border-radius:10px;background:color-mix(in srgb,var(--py) 12%,#fff);color:var(--py);border:1px solid color-mix(in srgb,var(--py) 30%,#fff)}
+.py-l{display:inline-flex;align-items:center;gap:8px}.py-l .py-ic{width:28px;height:28px;border-radius:8px}
+.py-moyens{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column}
+.py-moyens li{display:grid;grid-template-columns:40px 1fr;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid #eef1f5}
+.py-moyens li>span:last-child{display:flex;flex-direction:column}
+.py-choix{display:flex;flex-direction:column;gap:8px;margin:8px 0 14px}
+.py-opt{display:grid;grid-template-columns:18px 40px 1fr auto;gap:12px;align-items:center;border:1px solid var(--line2);border-radius:10px;padding:10px 12px;cursor:pointer}
+.py-opt:hover{border-color:var(--brand)}.py-opt.on{border-color:var(--brand);background:#f5f7ff;box-shadow:0 0 0 2px rgba(46,66,123,.12)}
+.py-opt input{margin:0}.py-opt-t{display:flex;flex-direction:column;min-width:0}
+.py-tot{display:flex;justify-content:space-between;align-items:center;padding:10px 4px;font-size:15px}.py-tot b{font-size:19px}
+.py-mt{width:130px;text-align:right}
+.tbl tr[data-cl="sel"] td{background:#f5f7ff}
+.py-att{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:8px 0 14px}
+@media (max-width:640px){.py-opt{grid-template-columns:18px 40px 1fr}.py-opt>.mini:last-child{display:none}.py-mt{width:110px}}
