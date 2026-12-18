@@ -20,7 +20,8 @@ Object.assign(P.IC, {
   card:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4M15 15h3"/>',
   bank:'<path d="M3 10 12 4l9 6M4.5 10v8M9.5 10v8M14.5 10v8M19.5 10v8M3 20.5h18"/>',
   recu:'<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="m9 11 2 2 4-4"/>'});
-P.CL.ok.push('Payé');
+P.CL.ok.push('Payé','Affecté');
+if(!P.CL.bad.includes('Rejeté')) P.CL.bad.push('Rejeté');
 P.CL.info.push('En attente d\'affectation');
 P.CL.warn.push('Virement attendu');
 if(!P.MODULES.some(x=>x.k==='paiement')) P.MODULES.splice(P.MODULES.findIndex(x=>x.k==='reglements'), 0, {k:'paiement', l:'Payer en ligne', ic:'wallet'});
@@ -48,7 +49,10 @@ const pastille = (m, s) => '<span class="py-ic" style="--py:'+m[3]+'">'+P.ic(m[2
 /* ── Documents payables ── */
 const multi = () => P.S.comptes.length>1;
 const nouvelId = pre => pre+'-'+Date.now().toString(36).toUpperCase().slice(-6);
-const enCours = n => (P.B.paiements||[]).filter(p=>p.statut!=='Affecté').reduce((s,p)=>s+((p.docs.find(d=>d.n===n)||{}).m||0),0);
+/* État renvoyé par SoftShop (Règlements › Paiements en ligne) : Affecté avec le n° de règlement, ou Rejeté */
+const ackPy = p => { const k=P.ackShop()[p.n]; return k && k.type==='paiement' ? k : null; };
+P.etatPy = p => { const k=ackPy(p); return k && (k.etat==='Affecté'||k.etat==='Rejeté') ? k.etat : p.statut; };
+const enCours = n => (P.B.paiements||[]).filter(p=>!['Affecté','Rejeté'].includes(P.etatPy(p))).reduce((s,p)=>s+((p.docs.find(d=>d.n===n)||{}).m||0),0);
 const aPayerFac = () => P.D('factures').filter(f=>f.reste>0).map(f=>({n:f.n, type:'Facture', compte:f.compte, soc:f.soc, date:f.date, echeance:f.echeance, total:f.ttc, du:Math.max(0, f.reste-enCours(f.n)), statut:f.statut})).filter(x=>x.du>0);
 const aPayerCmd = () => P.D('commandes').filter(c=>!['Annulée','Transmise'].includes(c.statut) && c.soc).map(c=>{ const fac=(c.factures||[]).reduce((s,n)=>s+((P.ERP.factures.find(f=>f.n===n)||{}).ttc||0),0);
   return {n:c.n, type:'Commande', compte:c.compte, soc:c.soc, date:c.date, echeance:null, total:c.ttc, du:Math.max(0, c.ttc-fac-enCours(c.n)), statut:c.statut}; }).filter(x=>x.du>0);
@@ -80,8 +84,8 @@ P.ECR['/paiement'] = () => {
   let corps;
   if(og==='hist') corps=P.table('pyh', H, [].concat([{k:'n', l:'N° de paiement', f:r=>'<b>'+r.n+'</b>'},{k:'le', l:'Date', s:r=>r.ts},{k:'moyen', l:'Moyen', v:r=>moyen(r.moyen)[1], f:r=>'<span class="py-l">'+pastille(moyen(r.moyen),16)+E(moyen(r.moyen)[1])+'</span>'},{k:'ref', l:'Référence opérateur', f:r=>'<span class="mono">'+E(r.ref)+'</span>'}],
       multi()?[{k:'compte', l:'Compte', v:r=>P.compte(r.compte).nom}]:[], [{k:'docs', l:'Documents payés', v:r=>r.docs.map(d=>d.n).join(', '), f:r=>r.docs.map(d=>P.lienDoc(d.n)).join('<br>')},{k:'montant', l:'Montant', a:'r', f:r=>'<b>'+P.m(r.montant)+'</b>', x:r=>r.montant},
-      {k:'statut', l:'État', f:r=>P.badge(r.statut), v:r=>r.statut},{l:'', f:r=>'<button class="btn-ic" title="Reçu de paiement" aria-label="Reçu '+r.n+'" onclick="event.stopPropagation();P.recuPy(\''+r.n+'\')">'+P.ic('recu',17)+'</button>', x:false, tri:false}]),
-    {filtres:[{k:'moyen', l:'Moyen', v:r=>moyen(r.moyen)[1]},{k:'statut', l:'État', v:r=>r.statut}], export:'paiements-en-ligne', tri:{k:'le',dir:-1}, clic:r=>"P.recuPy('"+r.n+"')", vide:'Aucun paiement en ligne pour l\'instant.'});
+      {k:'statut', l:'État', f:r=>{ const k=ackPy(r); return P.badge(P.etatPy(r))+(k&&k.rg?'<div class="mini">Règlement '+E(k.rg)+'</div>':'')+(k&&k.motif?'<div class="mini">'+E(k.motif)+'</div>':''); }, v:r=>P.etatPy(r)},{l:'', f:r=>'<button class="btn-ic" title="Reçu de paiement" aria-label="Reçu '+r.n+'" onclick="event.stopPropagation();P.recuPy(\''+r.n+'\')">'+P.ic('recu',17)+'</button>', x:false, tri:false}]),
+    {filtres:[{k:'moyen', l:'Moyen', v:r=>moyen(r.moyen)[1]},{k:'statut', l:'État', v:r=>P.etatPy(r)}], export:'paiements-en-ligne', tri:{k:'le',dir:-1}, clic:r=>"P.recuPy('"+r.n+"')", vide:'Aucun paiement en ligne pour l\'instant.'});
   else { const D=og==='cmd'?C:F;
     corps=P.table(og==='cmd'?'pyc':'pyf', D, colsDoc(og==='cmd'), {filtres:multi()&&P.S.compteSel==='*'?[{k:'compte', l:'Compte', v:r=>P.compte(r.compte).nom}]:[], tri:{k:og==='cmd'?'date':'echeance', dir:1}, ligneCl:r=>P.PY.sel[r.n]!=null?'sel':'',
       ph:og==='cmd'?'N° de commande…':'N° de facture…', vide:og==='cmd'?'Aucune commande en attente de facturation.':'Aucune facture à régler : votre compte est à jour.'})
@@ -139,7 +143,7 @@ P.confirmerPy = () => { const t=P.PY.tx, u=P.S.user, m=moyen(t.moyen), now=new D
 const recuHtml = p => { const soc=P.societe(p.soc), c=P.compte(p.compte), m=moyen(p.moyen);
   return '<div class="a4"><div class="dh"><div class="soc"><div class="logo">'+E(P.B.marque.logo)+'</div><div><b>'+E(soc.nom)+'</b><br>'+E(soc.adr)+'<br>Tél. '+E(soc.tel)+' · '+E(soc.mail)+'<br>NIF '+E(soc.nif)+' · STAT '+E(soc.stat)+'</div></div>'
     +'<div class="tit"><h1>REÇU DE PAIEMENT</h1><div class="no">'+E(p.n)+'</div><div>Date : '+E(p.le)+'</div></div></div>'
-    +'<div class="blocs"><div class="bl"><h4>Client</h4><b>'+E(c.nom)+'</b><br>Compte '+E(c.id)+'<br>Payé par '+E(p.userNom)+'</div><div class="bl"><h4>Moyen de paiement</h4><b>'+E(m[1])+'</b><br>'+(p.tel?'N° '+E(p.tel)+'<br>':'')+(p.banque?E(p.banque)+'<br>':'')+'Référence '+E(p.ref)+'</div><div class="bl"><h4>État</h4>'+E(p.statut)+'</div></div>'
+    +'<div class="blocs"><div class="bl"><h4>Client</h4><b>'+E(c.nom)+'</b><br>Compte '+E(c.id)+'<br>Payé par '+E(p.userNom)+'</div><div class="bl"><h4>Moyen de paiement</h4><b>'+E(m[1])+'</b><br>'+(p.tel?'N° '+E(p.tel)+'<br>':'')+(p.banque?E(p.banque)+'<br>':'')+'Référence '+E(p.ref)+'</div><div class="bl"><h4>État</h4>'+E(P.etatPy(p))+((ackPy(p)||{}).rg?'<br>Règlement '+E(ackPy(p).rg):'')+'</div></div>'
     +'<table><thead><tr><th>Document</th><th>Type</th><th class="r">Montant payé</th></tr></thead><tbody>'+p.docs.map(d=>'<tr><td>'+E(d.n)+'</td><td>'+E(d.type)+'</td><td class="r">'+P.m(d.m)+'</td></tr>').join('')+'</tbody></table>'
     +'<div class="tot"><div class="g"><span>Total payé</span><span>'+P.m(p.montant)+'</span></div></div>'
     +'<div class="pied">Paiement effectué sur l\'espace client '+E(P.B.marque.nom)+'. Il sera affecté à vos factures par '+E(soc.nom)+' et apparaîtra dans « Mes règlements ».</div></div>'; };

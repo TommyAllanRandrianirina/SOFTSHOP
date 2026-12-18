@@ -612,6 +612,8 @@ function listeHtml(ty){
       +xkpi('Montant '+(ty==='C'?'encaissé':'décaissé'),MT(tot),'Ar','Tous modes confondus')
       +xkpi('Non affecté',MT(na),'Ar',ty==='C'?'Acomptes clients':'Avances fournisseurs')
       +xkpi('Factures ouvertes',MT(reste),'Ar',ouv.length+' facture(s) · <a href="#" onclick="event.preventDefault();rgSuivi(\''+ty+'\')" style="color:var(--accent)">suivi</a>'))
+    /* Paiements du portail client en attente de validation (Règlements › Paiements en ligne) */
+    +(ty==='C' && (X.mm||[]).some(r=>r.src==='Portail' && r.lie==='À valider') ? (pel=>xnote('<b>'+pel.length+' paiement(s) en ligne du portail client</b> à valider ('+MT(pel.reduce((s,r)=>s+r.m,0))+' Ar) · <a href="#" onclick="event.preventDefault();go(\'/reglements/mobile-money\')" style="color:var(--accent)">Paiements en ligne</a>','w'))(X.mm.filter(r=>r.src==='Portail' && r.lie==='À valider')) : '')
     +'<div class="filters">'
       +'<div class="f"><label>Recherche</label><input type="search" value="'+esc(f.q)+'" placeholder="N°, '+T.lib.toLowerCase()+', référence, facture…" onchange="rgFiltre(\''+ty+'\',\'q\',this.value)"></div>'
       +'<div class="f"><label>'+T.lib+'</label>'+xsel([['','Tous']].concat(tiersListe(ty).map(t=>[t.c,t.n])), f.tc, "rgFiltre('"+ty+"','tc',this.value)", '200px')+'</div>'
@@ -685,17 +687,60 @@ xscr('/reglements/fiche','Règlement',['Règlements','Fiche'],'REGLEMENT_GESTION
 SCR['/ventes/reglements'] = SCR['/reglements/encaissements'];
 SCR['/achats/reglements'] = SCR['/reglements/decaissements'];
 
-/* ═══ Mobile Money : traçabilité des règlements par opérateur (déplacé de Paramétrage) ═══ */
+/* ═══ Paiements en ligne : Mobile Money, carte et virement (ex-« Traçabilité Mobile Money », déplacé de Paramétrage) ═══
+   Deux origines : saisie manuelle d'un règlement mobile (src « Saisie ») et paiements faits par le client sur le portail
+   (Payer en ligne, reçus par ext-portail.js : src « Portail »). Un paiement du portail est « À valider » :
+   « Valider » ouvre la saisie du règlement pré-remplie (client, mode, opérateur, référence, montant, affectation
+   aux factures payées ; commande seule : acompte) ; à la validation, le règlement ENC est créé et le paiement passe
+   « Affecté ». « Rejeter » : paiement non reçu sur le compte. L'état est renvoyé au portail (accusés de ext-portail.js). */
 X.mm = [
-  {d:'14/08/2026',mode:'MVola',op:'Telma',tel:'034 12 345 67',tx:'MV240814A1B2',m:492000,fa:'BLV-2026-000318',lie:'Lié'},
-  {d:'13/08/2026',mode:'Orange Money',op:'Orange',tel:'032 45 678 90',tx:'OM240813C3D4',m:1520000,fa:'FV-2026-000141',lie:'Lié'},
-  {d:'13/08/2026',mode:'Airtel Money',op:'Airtel',tel:'033 22 111 44',tx:'AM240813E5F6',m:640000,fa:'',lie:'À rapprocher'}
-];
-xscr('/reglements/mobile-money','Traçabilité Mobile Money',['Règlements','Mobile Money'],'REGLEMENT_GESTION',()=>
-  xnote('Chaque règlement enregistre le <b>mode, l\'opérateur, le numéro Mobile, le numéro de transaction, le montant et la date</b>. Il est lié à la facture sous réserve d\'un matériel de liaison compatible. <b>API opérateur</b> pour l\'intégration directe : <b>à étudier</b>.','w')
-  +xtable(['Date','Mode','Opérateur','Numéro Mobile','#Transaction','>Montant','Facture / BL','Liaison'],X.mm.map((r,i)=>[r.d,r.mode,r.op,r.tel,r.tx,F(r.m),r.fa?'<span class="mono">'+r.fa+'</span>':xsel([['','— à lier —']].concat(X.liv.map(l=>l.n)),'','lierMm('+i+',this.value)','170px'),xb(r.lie,r.lie==='Lié'?'o':'w')]),
-   '<span>Total <b>'+F(X.mm.reduce((a,r)=>a+r.m,0))+' Ar</b> · '+X.mm.filter(r=>r.lie!=='Lié').length+' à rapprocher</span>'),
-  {sub:'Règlements par Mobile Money : opérateur, numéro, transaction, montant, date',acts:()=>xbtn('Nouveau règlement mobile',"modal('mm-new')",'p')});
+  {src:'Saisie',d:'14/08/2026',mode:'MVola',op:'Telma',tel:'034 12 345 67',tx:'MV240814A1B2',m:492000,fa:'BLV-2026-000318',lie:'Lié'},
+  {src:'Saisie',d:'13/08/2026',mode:'Orange Money',op:'Orange',tel:'032 45 678 90',tx:'OM240813C3D4',m:1520000,fa:'FV-2026-000141',lie:'Lié'},
+  {src:'Saisie',d:'13/08/2026',mode:'Airtel Money',op:'Airtel',tel:'033 22 111 44',tx:'AM240813E5F6',m:640000,fa:'',lie:'À rapprocher'}
+].concat(X.mm||[]);   /* entrées de démonstration ajoutées avant (ext-donnees.js) */
+/* Moyen du portail → mode de paiement (Paramétrage › Modes de paiement) et opérateur */
+const PEL_MODE = {mvola:['Mobile money','MVola'], orange:['Mobile money','Orange Money'], airtel:['Mobile money','Airtel Money'], carte:['Carte bancaire',''], virement:['Virement','']};
+const PEL_B = {'Lié':'o','Affecté':'o','À rapprocher':'w','À valider':'w','Rejeté':'n'};
+const aTraiter = r => r.lie==='À valider' || r.lie==='À rapprocher';
+const FPL = X.mmF = X.mmF || {src:'', etat:''};
+W.mmFiltre = (k,v) => { FPL[k]=v; render(); };
+xscr('/reglements/mobile-money','Paiements en ligne',['Règlements','Paiements en ligne'],'REGLEMENT_GESTION',()=>{
+  const L=X.mm.filter(r=>(!FPL.src || (r.src||'Saisie')===FPL.src) && (!FPL.etat || r.lie===FPL.etat)), av=X.mm.filter(aTraiter), por=X.mm.filter(r=>r.src==='Portail');
+  return xgrid(xkpi('À traiter',av.length,'',MT(av.reduce((s,r)=>s+r.m,0))+' Ar à valider ou rapprocher')
+      +xkpi('Reçus du portail client',por.length,'',MT(por.reduce((s,r)=>s+r.m,0))+' Ar')
+      +xkpi('Affectés aux factures',MT(X.mm.filter(r=>r.lie==='Affecté'||r.lie==='Lié').reduce((s,r)=>s+r.m,0)),'Ar','règlements créés ou liés')
+      +xkpi('Rejetés',X.mm.filter(r=>r.lie==='Rejeté').length,'','paiements non reçus'))
+    +xnote('Les paiements faits sur le <b>portail client</b> (Mobile Money, carte bancaire, virement) arrivent ici <b>à valider</b> : vérifiez la réception sur le relevé de l\'opérateur ou de la banque, puis <b>Valider</b> crée le règlement client et l\'affecte aux factures payées. Le client voit l\'état dans son espace.','i')
+    +'<div class="filters"><div class="f"><label>Origine</label>'+xsel([['','Toutes'],['Portail','Portail client'],['Saisie','Saisie manuelle']], FPL.src, "mmFiltre('src',this.value)", '160px')+'</div>'
+      +'<div class="f"><label>État</label>'+xsel([['','Tous']].concat(Object.keys(PEL_B).map(e=>[e,e])), FPL.etat, "mmFiltre('etat',this.value)", '150px')+'</div></div>'
+    +'<div class="rg-tab">'+xtable(['Date','Client · origine','Mode · opérateur','Compte débité','#Transaction','>Montant','Documents payés','État',''], L.map(r=>{ const i=X.mm.indexOf(r), por=r.src==='Portail';
+        return [esc(r.d), por?'<b>'+esc(r.cl)+'</b><div class="mini">Portail · '+esc(r.par||'')+'</div>':'<span class="mini">Saisie manuelle</span>',
+          esc(r.mode)+(r.op?'<div class="mini">'+esc(r.op)+'</div>':''), esc(r.tel||r.banque||'—')+(por&&r.moyen==='carte'?'<div class="mini">Carte · banque émettrice</div>':''),
+          '<span class="mono">'+esc(r.tx)+'</span>'+(por?'<div class="mini mono">'+esc(r.id)+'</div>':''), '<b>'+F(r.m)+'</b>',
+          r.fa?'<span class="mini mono">'+esc(r.fa)+'</span>':xsel([['','— à lier —']].concat(X.liv.map(l=>l.n)),'','lierMm('+i+',this.value)','170px'),
+          xb(r.lie,PEL_B[r.lie]||'w')+(r.rg?'<div class="mini"><a href="#" onclick="event.preventDefault();rgVoir(\''+r.rg+'\')" style="color:var(--accent)">'+esc(r.rg)+'</a></div>':'')+(r.motif?'<div class="mini">'+esc(r.motif)+'</div>':''),
+          por&&r.lie==='À valider'&&can('REGLEMENT_GESTION')?'<span style="white-space:nowrap">'+xbtn('Valider',"mmValider('"+r.id+"')",'p',1)+' '+xbtn('Rejeter',"mmRejeter('"+r.id+"')",'s',1)+'</span>':'']; }),
+      '<span>'+L.length+' paiement(s) · total <b>'+F(L.reduce((a,r)=>a+r.m,0))+' Ar</b> · '+L.filter(aTraiter).length+' à traiter</span>')+'</div>'; },
+  {sub:'Paiements du portail client et règlements Mobile Money : opérateur, compte débité, transaction, montant, affectation',acts:()=>xbtn('Nouveau règlement mobile',"modal('mm-new')",'p')});
+/* Valider un paiement du portail : saisie du règlement pré-remplie, affectée aux factures payées par le client */
+W.mmValider = id => { const p=X.mm.find(x=>x.id===id); if(!p || p.lie!=='À valider') return;
+  const fac=(p.docs||[]).map(d=>d.n).filter(n=>DB.docs.some(x=>x.n===n && x.ty===TYPE.C.fac && (+x.rr||0)>0)), cmd=(p.docs||[]).map(d=>d.n).find(n=>estCommande(docDe(n)));
+  if(!fac.length && cmd && p.docs.length===1){ rgAcompte(cmd); if(!X.rgS || X.rgS.acompteDe!==cmd) return; }
+  else nouvelleSaisie('C', p.tc, fac.length?fac:null, true);
+  const S_=X.rgS, md=PEL_MODE[p.moyen]||[MODES()[0].lib,''], df=defautsMode(md[0]);
+  if(MODES().some(m=>m.lib===md[0])){ S_.mode=md[0]; S_.cpt=df.cpt; S_.jnl=df.jnl; S_.op=md[1]; }
+  S_.refb=p.tx; S_.montant=p.m; S_.obs='Paiement en ligne '+p.id+' · portail client · '+(p.par||'')+(p.tel?' · '+p.tel:'')+(p.banque?' · '+p.banque:'');
+  /* Affectation : montant payé par le client sur chaque facture, échéances les plus anciennes d'abord */
+  S_.aff={}; (p.docs||[]).filter(d=>fac.includes(d.n)).forEach(d=>{ let reste=+d.m||0; S_.ech.filter(e=>e.n===d.n).forEach(e=>{ const v=Math.min(e.rr, reste); if(v>0){ S_.aff[cle(e)]=v; reste-=v; } }); });
+  S_.affManuel=true; S_.pel=p.id; S_.retour='/reglements/mobile-money'; go('/reglements/saisie');
+  toast('Paiement '+p.id, 'Règlement pré-rempli : vérifiez puis validez'+(fac.length<(p.docs||[]).length?' · documents hors SoftShop non affectés':''),'ok'); };
+W.mmRejeter = id => { const p=X.mm.find(x=>x.id===id); if(!p) return; p.lie='Rejeté'; p.motif='Paiement non reçu sur le compte'; render(); if(W.publierPortail) W.publierPortail();
+  toast('Paiement rejeté', p.id+' · le client en est informé sur le portail','warn'); };
+/* Règlement validé depuis un paiement du portail : paiement « Affecté » et renvoyé au portail */
+const rgValiderPel = W.rgValider;
+W.rgValider = imprimer => { const S_=X.rgS, id=S_&&S_.pel, n=S_&&S_.n; rgValiderPel(imprimer);
+  if(!id || X.rgS || !DB.reglements.some(r=>r.ref===n)) return; const p=X.mm.find(x=>x.id===id); if(p){ p.lie='Affecté'; p.rg=n; p.motif=''; }
+  render(); if(W.publierPortail) W.publierPortail(); };
 function lierMm(i,v){ if(!v) return; X.mm[i].fa=v; X.mm[i].lie='Lié'; render(); toast('Règlement lié',X.mm[i].tx+' → '+v); }
 xmodal('mm-new',()=>({s:'m',t:'Règlement Mobile Money',b:'<div class="frow fr2"><div class="f"><label>Mode <span class="req">*</span></label>'+xsel(['MVola','Orange Money','Airtel Money'],'MVola','')+'</div>'+fld('Numéro Mobile','',{req:1,ph:'034 12 345 67',k:'mt'})+'</div>'
   +'<div class="frow fr2">'+fld('N° de transaction','',{req:1,k:'mx'})+fld('Montant (Ar)','',{num:1,req:1,k:'mm'})+'</div>',f:xpied(1,'creerMm()','Enregistrer')}));
@@ -713,7 +758,7 @@ if(!NAV.some(n=>n.id==='regl')){
   const at=NAV.findIndex(n=>n.id==='treso');
   NAV.splice(at<0?NAV.length:at+1, 0, {id:'regl', lb:'Règlements', ic:'regl', dc:'--d-regl', r:'/reglements/encaissements', perm:'REGLEMENT_GESTION', sub:[
     ['Règlements clients','/reglements/encaissements'],['Règlements fournisseurs','/reglements/decaissements'],
-    ['Nouveau règlement','/reglements/saisie'],['Suivi des factures','/reglements/factures'],['Mobile Money','/reglements/mobile-money']]});
+    ['Nouveau règlement','/reglements/saisie'],['Suivi des factures','/reglements/factures'],['Paiements en ligne','/reglements/mobile-money']]});
   /* Les règlements ne sont plus dans les menus Ventes et Achats : uniquement dans le menu « Règlements » */
   NAV.forEach(g=>{ if(g.sub) g.sub = g.sub.filter(s=>!['/ventes/reglements','/achats/reglements'].includes(s[1])); });
 }

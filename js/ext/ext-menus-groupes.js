@@ -5,7 +5,7 @@
      Pilotage     : Tableaux de bord · Équipe et rapports
      Portail PDV  : Vente au comptoir · Libre-service · Portail et paramètres
      Logistique   : Livraisons · Entrepôt · Référentiels de livraison
-     Règlements   : Règlements · (Clôture POS · Encaissement itinérant) · Mobile Money
+     Règlements   : Règlements · (Clôture POS · Encaissement itinérant) · Paiements en ligne
      Tiers        : Fichiers tiers · Recouvrement
      Catalogue    : Articles et prix · Classement · Étiquettes
      Comptabilité : Plan et journaux · Taxes et devises · Comptabilisation
