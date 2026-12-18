@@ -432,8 +432,16 @@ function htmlArtFiche(){
         +'<input id="art-cb" class="inp" style="width:100%"'+ro+' value="'+esc(ext.cb||'')+'" placeholder="EAN-13 / Code interne" onchange="if(window.artCbChange) artCbChange(this.value)">'
         +'<div style="font-size:11px;color:var(--ink-3);margin-top:3px">Unique : ni un autre article, ni un conditionnement ne peut l\'utiliser</div>'
       +'</div>'
-      +'<div style="grid-column:1/-1"><label class="label-sm">DÉSIGNATION *</label>'
+      +'<div><label class="label-sm">DÉSIGNATION *</label>'
         +'<input class="inp" style="width:100%"'+ro+' value="'+esc(a.d)+'" placeholder="Dénomination commerciale" onchange="artIdSet(\'d\',this.value)">'
+      +'</div>'
+      /* Article de remplacement principal (ART_EXT[réf].rempPrincipal) : proposé en caisse et dans les documents de vente si l'article est en rupture */
+      +'<div><label class="label-sm">ARTICLE DE REMPLACEMENT</label>'
+        +'<select class="inp" style="width:100%"'+dis+' onchange="artRempPrincipal(this.value)"><option value="">Aucun</option>'
+        +DB.articles.filter(function(x){ return x.r!==a.r; }).map(function(x){ return '<option value="'+esc(x.r)+'"'+(ext.rempPrincipal===x.r?' selected':'')+'>'+esc(x.r+' — '+x.d)+'</option>'; }).join('')
+        +'</select>'
+        +'<label style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--ink-3);margin-top:3px;cursor:'+(editable?'pointer':'default')+'">'
+          +'<input type="checkbox"'+(ext.rempOnglet?' checked':'')+dis+' onchange="artRempOnglet(this.checked)"> Onglet « Remplacement » : plusieurs articles de remplacement</label>'
       +'</div>'
     +'</div>'
     +'</div>'
@@ -807,6 +815,60 @@ function htmlArtFiche(){
     +(editable ? '<div style="margin-top:10px"><button class="b b-s" onclick="artCondOpenModal()">+ Ajouter un conditionnement</button></div>' : '')
     +'</div>';
 
+  /* ── Remplacement : article principal puis autres articles de remplacement (onglet activé sur la fiche) ── */
+  var rempLines = artRempListe(a.r, ext);
+  var rempCount = rempLines.length;
+  var rempTh = function(lib, al){ return '<th style="padding:7px 6px;text-align:'+(al||'left')+';font-weight:600;color:var(--ink-2);white-space:normal">'+lib+'</th>'; };
+  var rempTbody = rempLines.length === 0
+    ? '<tr><td colspan="'+(editable?11:10)+'" style="padding:12px 10px;text-align:center;color:var(--ink-3);font-style:italic;">Aucun article de remplacement défini</td></tr>'
+    : rempLines.map(function(x,i){
+        var inf = artRempInfo(x.r, a), q = '\''+esc(x.r)+'\'', ed = editable && !x.depuis;
+        return '<tr style="border-bottom:1px solid var(--line)'+(artRempValide(x)?'':';opacity:.55')+'" title="'+(artRempValide(x)?'':'Hors période de validité')+'">'
+          +'<td style="padding:7px 6px;color:var(--ink-3);font-size:12px;text-align:center">'+(i+1)+'</td>'
+          /* colonne fixe : l'étoile du principal reste alignée sur une même verticale */
+          +'<td style="padding:7px 0;width:22px;text-align:center">'+artRempEtoile(x)+'</td>'
+          +'<td style="padding:7px 6px;color:var(--ink-2);white-space:nowrap">'+esc(x.r)+'</td>'
+          +'<td style="padding:7px 6px;font-weight:500">'+esc(inf.d)+(x.depuis?'<div style="font-size:11px;color:var(--ink-3);font-weight:400">Réciproque, défini sur la fiche '+esc(x.depuis)+'</div>':'')+'</td>'
+          +'<td style="padding:7px 6px">'+(ed
+            ? '<select class="inp" style="width:124px" onchange="artRempVal('+q+',\'sens\',this.value)">'
+              +'<option value="unique"'+(x.sens!=='reciproque'?' selected':'')+'>Sens unique</option>'
+              +'<option value="reciproque"'+(x.sens==='reciproque'?' selected':'')+'>Réciproque</option></select>'
+            : (x.sens==='reciproque'?'Réciproque':'Sens unique'))+'</td>'
+          +'<td style="padding:7px 6px;text-align:right">'+inf.stock+'</td>'
+          +'<td style="padding:7px 6px;text-align:right">'+inf.pv+'</td>'
+          +'<td style="padding:7px 6px;text-align:right;white-space:nowrap">'+inf.ecart+'</td>'
+          +'<td style="padding:7px 6px">'+(ed ? '<input type="date" class="inp" style="width:130px" value="'+esc(x.debut||'')+'" onchange="artRempVal('+q+',\'debut\',this.value)">' : esc(artRempDate(x.debut)))+'</td>'
+          +'<td style="padding:7px 6px">'+(ed ? '<input type="date" class="inp" style="width:130px" value="'+esc(x.fin||'')+'" onchange="artRempVal('+q+',\'fin\',this.value)">' : esc(artRempDate(x.fin)))+'</td>'
+          +(editable ? '<td style="padding:7px 6px;text-align:center;white-space:nowrap">'+(ed
+            /* gabarit .ra : bouton « principal » grisé (et non retiré) sur la ligne principale, la corbeille reste sur la même verticale */
+            ? raBtn('star', x.principal?'Article de remplacement principal':'Définir comme principal','artRempDefPrincipal('+q+')', x.principal?' disabled':'')
+              +raBtn('trash','Retirer','artRempDel('+q+')')
+            : '')+'</td>' : '')
+          +'</tr>';
+      }).join('');
+  var secRemp = '<div style="padding:14px">'
+    +'<div style="background:var(--bg-2);border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:12.5px;color:var(--ink-2);display:flex;align-items:center;gap:8px">'
+      +'<span style="color:var(--primary);display:inline-flex">'+artRempIco('swap',15)+'</span>'
+      +'Proposés en caisse et dans les documents de vente quand l\'article est en rupture de stock, dans l\'ordre ci-dessous et pendant leur période de validité.'
+    +'</div>'
+    +'<table style="width:100%;border-collapse:collapse;font-size:13px">'
+      +'<thead><tr style="border-bottom:2px solid var(--bd)">'
+        +'<th style="padding:7px 6px;text-align:center;font-weight:600;color:var(--ink-3);width:36px">Rang</th><th style="width:22px"></th>'
+        +rempTh('Code')+rempTh('Désignation')+rempTh('Sens')+rempTh('Stock disponible','right')+rempTh('Prix de vente','right')+rempTh('Écart de prix','right')
+        +rempTh('Début de validité')+rempTh('Fin de validité')
+        +(editable ? '<th style="padding:7px 6px;width:84px"></th>' : '')
+      +'</tr></thead>'
+      +'<tbody>'+rempTbody+'</tbody>'
+    +'</table>'
+    +(editable ? '<div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">'
+      +'<select id="art-remp-add" class="inp" style="flex:1 1 260px;max-width:420px"><option value="">— Article de remplacement —</option>'
+      +DB.articles.filter(function(x){ return x.r!==a.r && !rempLines.some(function(y){ return y.r===x.r; }); }).map(function(x){ return '<option value="'+esc(x.r)+'">'+esc(x.r+' — '+x.d)+'</option>'; }).join('')
+      +'</select>'
+      +'<select id="art-remp-sens" class="inp" style="width:150px"><option value="unique">Sens unique</option><option value="reciproque">Réciproque</option></select>'
+      +'<button class="b b-s" onclick="artRempAjout()">+ Ajouter un article de remplacement</button>'
+    +'</div>' : '')
+    +'</div>';
+
   /* ── Icônes ── */
   var icoIdent = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>';
   var icoClass = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>';
@@ -822,7 +884,8 @@ function htmlArtFiche(){
   var tabIsTaxe = ART.tab === 'taxe';
   var tabIsLogi = ART.tab === 'logistique';
   var tabIsComp = ART.tab === 'composition' && isPack;
-  var tabFiche = !tabIsCond && !tabIsTaxe && !tabIsLogi && !tabIsComp;
+  var tabIsRemp = ART.tab === 'remplacement' && !!ext.rempOnglet;
+  var tabFiche = !tabIsCond && !tabIsTaxe && !tabIsLogi && !tabIsComp && !tabIsRemp;
   var tabBtnStyle = function(active){ return 'padding:9px 20px;border:none;background:transparent;cursor:pointer;font-size:14px;font-weight:'+(active?'700':'400')+';color:'+(active?'var(--primary)':'var(--ink-2)')+';border-bottom:2px solid '+(active?'var(--primary)':'transparent')+';margin-bottom:-2px'; };
   var tabNav = '<div style="display:flex;gap:0;border-bottom:2px solid var(--line);margin-bottom:14px">'
     +'<button onclick="artTab(\'fiche\')" style="'+tabBtnStyle(tabFiche)+'">Fiche article</button>'
@@ -832,6 +895,9 @@ function htmlArtFiche(){
     +'<button onclick="artTab(\'conditionnement\')" style="'+tabBtnStyle(tabIsCond)+'">Conditionnement'
       +(condCount ? ' <span style="background:var(--primary);color:#fff;font-size:11px;font-weight:700;padding:1px 6px;border-radius:10px;margin-left:4px">'+condCount+'</span>' : '')
     +'</button>'
+    +(ext.rempOnglet ? '<button onclick="artTab(\'remplacement\')" style="'+tabBtnStyle(tabIsRemp)+'">Remplacement'
+      +(rempCount ? ' <span style="background:var(--primary);color:#fff;font-size:11px;font-weight:700;padding:1px 6px;border-radius:10px;margin-left:4px">'+rempCount+'</span>' : '')
+      +'</button>' : '')
     +'<button onclick="artTab(\'logistique\')" style="'+tabBtnStyle(tabIsLogi)+'">Tarif</button>'
     +'<button onclick="artTab(\'taxe\')" style="'+tabBtnStyle(tabIsTaxe)+'">Taxe et comptabilité</button>'
     +'</div>';
@@ -1112,6 +1178,7 @@ function htmlArtFiche(){
 
   return '<div>'+modalFourn+modalCpta+modalCond+titre+tabNav
     +(tabIsCond ? secCond
+      : tabIsRemp ? '<div class="card pad0">'+secRemp+'</div>'
       : tabIsTaxe ? '<div class="card pad0">'+secTaxe+'</div>'
       : tabIsLogi ? '<div class="card pad0">'+secTarif+'</div>'
       : tabIsComp ? secCompo : ficheCards)
@@ -1424,6 +1491,116 @@ window.artCondDel = function(i){
   if(!window.ART_EXT_CUR || !window.ART_EXT_CUR.conditionnements) return;
   window.ART_EXT_CUR.conditionnements.splice(i,1);
   render();
+};
+
+/* ─── Articles de remplacement ────────────────────────────────────
+   ART_EXT[réf].remplacements : [{r, sens:'unique'|'reciproque', debut, fin}] (dates AAAA-MM-JJ, facultatives)
+   ART_EXT[réf].rempPrincipal : article de remplacement principal (champ à côté de la désignation)
+   ART_EXT[réf].rempOnglet    : onglet « Remplacement » activé ; sinon seul l'article principal est retenu
+   Un lien « Réciproque » vaut aussi dans l'autre sens, sans être recopié sur l'autre fiche.
+   Proposés quand l'article est en rupture : caisse (pos.js, addCart) et documents de vente (ext-docs-vente.js, docvArt). */
+/* Icônes reprises du gabarit des boutons d'action (boutons-action.js : raSvg) ; repère du principal centré dans sa colonne */
+function artRempIco(n, px){ return '<span style="display:inline-flex;width:'+px+'px;height:'+px+'px;vertical-align:middle;flex-shrink:0">'+raSvg(n).replace('<svg ','<svg width="100%" height="100%" ')+'</span>'; }
+function artRempEtoile(x){ return x.principal ? '<span title="Article de remplacement principal" style="color:var(--primary)">'+artRempIco('star',14)+'</span>' : ''; }
+/* Liens propres à une fiche : tous si l'onglet est activé, sinon le principal seul */
+function artRempPropres(ext){
+  if(!ext || !ext.remplacements) return [];
+  return ext.rempOnglet ? ext.remplacements : ext.remplacements.filter(function(x){ return x.r===ext.rempPrincipal; });
+}
+/* Liste ordonnée : principal, autres articles de la fiche, puis liens réciproques définis sur d'autres fiches (x.depuis) */
+window.artRempListe = function(r, ext){
+  ext = ext || (typeof ART_EXT!=='undefined' ? ART_EXT[r] : null);
+  var pp = ext ? ext.rempPrincipal : '', existe = function(k){ return DB.articles.some(function(y){ return y.r===k; }); };
+  var propres = artRempPropres(ext).filter(function(x){ return existe(x.r); }).map(function(x){ return Object.assign({principal:x.r===pp}, x); });
+  propres.sort(function(x,y){ return y.principal - x.principal; });
+  var recip = [];
+  if(r && typeof ART_EXT!=='undefined') Object.keys(ART_EXT).forEach(function(k){
+    if(k===r || !existe(k) || propres.some(function(x){ return x.r===k; })) return;
+    var x = artRempPropres(ART_EXT[k]).find(function(y){ return y.r===r && y.sens==='reciproque'; });
+    if(x) recip.push({r:k, sens:'reciproque', debut:x.debut, fin:x.fin, depuis:k, principal:false});
+  });
+  return propres.concat(recip);
+};
+/* Période de validité (bornes facultatives) comparée à la date du jour */
+function artRempValide(x){ var j = DATE_SYS.iso; return (!x.debut || x.debut<=j) && (!x.fin || x.fin>=j); }
+function artRempDate(d){ return d ? d.split('-').reverse().join('/') : '—'; }
+/* Stock, prix et écart de prix d'un article de remplacement par rapport à l'article d'origine */
+function artRempInfo(r, base){
+  var a = DB.articles.find(function(x){ return x.r===r; }) || {d:r, q:null, pv:0, u:''}, e = (a.pv||0)-((base && base.pv)||0);
+  return {a:a, d:a.d,
+    stock: a.q===null ? '<span style="color:var(--ink-3)">Service</span>' : a.q<=0 ? '<span style="color:var(--danger);font-weight:600">Rupture</span>' : F(a.q)+' '+esc(a.u||''),
+    pv: F(a.pv||0)+' Ar',
+    ecart: !(base && base.pv>0) ? '—' : e===0 ? '<span style="color:var(--ink-3)">=</span>'
+      : '<span style="color:'+(e>0?'var(--danger)':'var(--ok)')+'">'+(e>0?'+':'−')+F(Math.abs(e))+' Ar<div style="font-size:11px">'+(e>0?'+':'−')+Math.abs(Math.round(e/base.pv*100))+' %</div></span>'};
+}
+/* Champ de la fiche : choix du principal, ajouté en tête de liste s'il n'y figure pas */
+window.artRempPrincipal = function(v){
+  var ext = artExtCourant(); if(!ext.remplacements) ext.remplacements = [];
+  ext.rempPrincipal = v;
+  if(v && !ext.remplacements.some(function(x){ return x.r===v; })) ext.remplacements.unshift({r:v, sens:'unique', debut:'', fin:''});
+  render();
+};
+window.artRempOnglet = function(on){
+  artExtCourant().rempOnglet = !!on;
+  if(!on && ART.tab==='remplacement') ART.tab = 'fiche';
+  render();
+};
+/* Ajout depuis l'onglet : ni l'article lui-même, ni un article déjà présent */
+window.artRempAjout = function(){
+  var s = document.getElementById('art-remp-add'), sens = document.getElementById('art-remp-sens'), v = s ? s.value : '';
+  var ext = artExtCourant(), cle = ART.mode==='new' ? '' : ART.cur;
+  if(!v){ toast('Article requis','Choisissez l\'article de remplacement','err'); return; }
+  if(v===cle){ toast('Article refusé','Un article ne peut pas se remplacer lui-même','err'); return; }
+  if(artRempListe(cle, ext).some(function(x){ return x.r===v; })){ toast('Déjà présent', v+' figure déjà dans les articles de remplacement','warn'); return; }
+  if(!ext.remplacements) ext.remplacements = [];
+  ext.remplacements.push({r:v, sens:sens ? sens.value : 'unique', debut:'', fin:''});
+  if(!ext.rempPrincipal) ext.rempPrincipal = v;
+  render();
+};
+window.artRempVal = function(r, k, v){
+  var x = (artExtCourant().remplacements||[]).find(function(y){ return y.r===r; }); if(!x) return;
+  x[k] = v;
+  if(x.debut && x.fin && x.fin<x.debut) toast('Période incohérente','La fin de validité précède le début : l\'article ne sera jamais proposé','warn');
+  render();
+};
+window.artRempDefPrincipal = function(r){ artExtCourant().rempPrincipal = r; render(); };
+window.artRempDel = function(r){
+  var ext = artExtCourant();
+  ext.remplacements = (ext.remplacements||[]).filter(function(x){ return x.r!==r; });
+  if(ext.rempPrincipal===r) ext.rempPrincipal = ext.remplacements.length ? ext.remplacements[0].r : '';
+  render();
+};
+/* Rupture de stock : fenêtre des articles de remplacement valides ; false si rien à proposer (comportement d'origine).
+   ctx : 'pos' (caisse) ou 'dv' (ligne de saisie d'un document de vente) */
+window.artRempProposer = function(r, ctx){
+  var a = DB.articles.find(function(x){ return x.r===r; });
+  if(!a || a.q===null || a.q>0 || !artRempListe(r).filter(artRempValide).length) return false;
+  MODALS['art-remplacement'] = artRempModal;   /* MODALS : modals.js, chargé après ce fichier */
+  modal('art-remplacement', {r:r, ctx:ctx});
+  return true;
+};
+function artRempModal(o){
+  var a = DB.articles.find(function(x){ return x.r===o.r; }), l = artRempListe(o.r).filter(artRempValide);
+  return {s:'l', t:'Article en rupture — '+a.d, b:
+    '<div class="note note-w" style="margin-bottom:12px"><div><b>'+esc(a.r+' — '+a.d)+'</b> est en rupture de stock ('+F(a.q)+' '+esc(a.u||'')+'). '
+      +(o.ctx==='pos' ? 'Choisissez un article de remplacement ; en fermant, rien n\'est ajouté au panier.' : 'Choisissez un article de remplacement ou fermez pour garder l\'article sur la ligne.')+'</div></div>'
+    +'<div class="tw"><table><thead><tr><th style="width:44px">Rang</th><th style="width:22px"></th><th style="min-width:180px">Article</th><th class="n" style="white-space:normal">Stock disponible</th><th class="n" style="white-space:normal">Prix de vente</th><th class="n" style="white-space:normal">Écart de prix</th><th>Validité</th><th></th></tr></thead><tbody>'
+    +l.map(function(x,i){ var inf = artRempInfo(x.r, a), dispo = inf.a.q===null || inf.a.q>0;
+      return '<tr><td style="text-align:center">'+(i+1)+'</td>'
+        +'<td style="text-align:center">'+artRempEtoile(x)+'</td>'
+        +'<td><span class="mono" style="white-space:nowrap">'+esc(x.r)+'</span><div>'+esc(inf.d)+'</div><div class="mini">'+(x.sens==='reciproque'?'Réciproque':'Sens unique')+'</div></td>'
+        +'<td class="n">'+inf.stock+'</td><td class="n">'+inf.pv+'</td><td class="n" style="white-space:nowrap">'+inf.ecart+'</td>'
+        +'<td style="white-space:nowrap">'+(x.debut||x.fin ? esc(artRempDate(x.debut)+' → '+artRempDate(x.fin)) : 'Permanente')+'</td>'
+        +'<td>'+raBtn('check', dispo?'Remplacer par cet article':'Également en rupture', 'artRempChoisir(\''+esc(x.r)+'\',\''+o.ctx+'\')', dispo?'':' disabled')+'</td></tr>';
+    }).join('')
+    +'</tbody></table></div>',
+    f:'<div class="sp"><button class="b b-s" onclick="closeModal()">Fermer</button></div>'};
+}
+window.artRempChoisir = function(r, ctx){
+  closeModal();
+  if(ctx==='pos'){ addCart(r); return; }
+  var s = document.getElementById('dv-add-a');   /* ligne de saisie du document de vente : article remplacé, prix recalculés */
+  if(s){ s.value = r; docvArt(); }
 };
 
 /* ── État modal catégorie comptable ── */
