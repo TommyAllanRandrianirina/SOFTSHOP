@@ -5,7 +5,7 @@
      Pilotage     : Tableaux de bord · Équipe et rapports
      Portail PDV  : Vente au comptoir · Libre-service · Portail et paramètres
      Logistique   : Livraisons · Entrepôt · Référentiels de livraison
-     Règlements   : Règlements · (Clôture POS · Encaissement itinérant) · Paiements en ligne
+     Règlements   : Règlements · (Clôture POS, avec Paiements en ligne · Encaissement itinérant)
      Tiers        : Fichiers tiers · Recouvrement
      Catalogue    : Articles et prix · Classement · Étiquettes
      Comptabilité : Plan et journaux · Taxes et devises · Comptabilisation
@@ -67,7 +67,7 @@
     stocks: { simples:{'/stocks/lots':'lot'} },
     regl: { groupes:[
       ['Règlements', ['/reglements/saisie','/reglements/encaissements','/reglements/decaissements','/reglements/factures'], 'regl'] ],
-      simples:{'/reglements/mobile-money':'mobile'} },
+      simples:{} },   /* Paiements en ligne : dans le sous-menu Clôture POS (ext-menus.js) */
     tiers: { groupes:[
       ['Fichiers tiers', ['/tiers/clients','/tiers/fournisseurs','/tiers/liaisons'], 'tiers'],
       ['Recouvrement', ['/tiers/encours','/tiers/relances','/tiers/relances-auto'], 'relance'] ] },

@@ -710,7 +710,7 @@ xscr('/reglements/mobile-money','Paiements en ligne',['Règlements','Paiements e
       +xkpi('Reçus du portail client',por.length,'',MT(por.reduce((s,r)=>s+r.m,0))+' Ar')
       +xkpi('Affectés aux factures',MT(X.mm.filter(r=>r.lie==='Affecté'||r.lie==='Lié').reduce((s,r)=>s+r.m,0)),'Ar','règlements créés ou liés')
       +xkpi('Rejetés',X.mm.filter(r=>r.lie==='Rejeté').length,'','paiements non reçus'))
-    +xnote('Les paiements faits sur le <b>portail client</b> (Mobile Money, carte bancaire, virement) arrivent ici <b>à valider</b> : vérifiez la réception sur le relevé de l\'opérateur ou de la banque, puis <b>Valider</b> crée le règlement client et l\'affecte aux factures payées. Le client voit l\'état dans son espace.','i')
+    +xnote('Les paiements faits sur le <b>portail client</b> (Mobile Money, carte bancaire, virement) arrivent ici <b>à valider</b> : vérifiez la réception sur le relevé de l\'opérateur ou de la banque, puis <b>Valider</b> crée le règlement client, l\'affecte aux factures payées et l\'inscrit au <b>journal de caisse</b> de la session en cours. Le client voit l\'état dans son espace.','i')
     +'<div class="filters"><div class="f"><label>Origine</label>'+xsel([['','Toutes'],['Portail','Portail client'],['Saisie','Saisie manuelle']], FPL.src, "mmFiltre('src',this.value)", '160px')+'</div>'
       +'<div class="f"><label>État</label>'+xsel([['','Tous']].concat(Object.keys(PEL_B).map(e=>[e,e])), FPL.etat, "mmFiltre('etat',this.value)", '150px')+'</div></div>'
     +'<div class="rg-tab">'+xtable(['Date','Client · origine','Mode · opérateur','Compte débité','#Transaction','>Montant','Documents payés','État',''], L.map(r=>{ const i=X.mm.indexOf(r), por=r.src==='Portail';
@@ -739,7 +739,7 @@ W.mmRejeter = id => { const p=X.mm.find(x=>x.id===id); if(!p) return; p.lie='Rej
 /* Règlement validé depuis un paiement du portail : paiement « Affecté » et renvoyé au portail */
 const rgValiderPel = W.rgValider;
 W.rgValider = imprimer => { const S_=X.rgS, id=S_&&S_.pel, n=S_&&S_.n; rgValiderPel(imprimer);
-  if(!id || X.rgS || !DB.reglements.some(r=>r.ref===n)) return; const p=X.mm.find(x=>x.id===id); if(p){ p.lie='Affecté'; p.rg=n; p.motif=''; }
+  if(!id || X.rgS || !DB.reglements.some(r=>r.ref===n)) return; const p=X.mm.find(x=>x.id===id); if(p){ p.lie='Affecté'; p.rg=n; p.motif=''; p.h=new Date().toTimeString().slice(0,5); }
   render(); if(W.publierPortail) W.publierPortail(); };
 function lierMm(i,v){ if(!v) return; X.mm[i].fa=v; X.mm[i].lie='Lié'; render(); toast('Règlement lié',X.mm[i].tx+' → '+v); }
 xmodal('mm-new',()=>({s:'m',t:'Règlement Mobile Money',b:'<div class="frow fr2"><div class="f"><label>Mode <span class="req">*</span></label>'+xsel(['MVola','Orange Money','Airtel Money'],'MVola','')+'</div>'+fld('Numéro Mobile','',{req:1,ph:'034 12 345 67',k:'mt'})+'</div>'

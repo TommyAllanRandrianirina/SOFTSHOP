@@ -303,6 +303,11 @@ xscr('/tresorerie/journal', 'Journal de caisse', ['Trésorerie', 'Journal de cai
       h:m.h, type:'Mouvement', lib:m.mo+' ('+esc(m.u)+')',
       entree:m.e?m.m:0, sortie:m.e?0:m.m
     })),
+    /* Paiements en ligne du portail client encaissés (Règlements › Clôture POS › Paiements en ligne) : session en cours */
+    ...(sesRef===DB.session.num ? (X.mm||[]).filter(r=>r.src==='Portail' && r.lie==='Affecté').map(r=>({
+      h:r.h||'—', type:'Paiement en ligne', lib:r.rg+' · '+r.cl+' · '+r.mode+(r.op&&r.moyen!=='virement'?' ('+r.op+')':'')+' · '+r.id,
+      entree:r.m, sortie:0
+    })) : []),
     {h:'19:00', type:'Encaissements', lib:'Total encaissements espèces (31 tickets)', entree:948000, sortie:0},
     {h:'19:00', type:'Encaissements', lib:'Mobile money / Carte (11 tickets)', entree:336500, sortie:0},
   ];
