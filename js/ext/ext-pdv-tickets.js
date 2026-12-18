@@ -155,7 +155,10 @@ xscr('/point-de-vente/tickets','Tickets du jour',['Point de vente','Tickets du j
 const TK_COL=40;
 const tkTxt=v=>String(v==null?'':v).replace(/[\u00A0\u202F]/g,' ').replace(/[›»]/g,'>').replace(/[‘’]/g,'\'').replace(/[–—]/g,'-');
 const tkCentre=t=>{ t=tkTxt(t).slice(0,TK_COL); return ' '.repeat(Math.floor((TK_COL-t.length)/2))+t; };
-const tkLigne=(g,d)=>{ g=tkTxt(g); d=tkTxt(d); return g.slice(0,TK_COL-d.length-1).padEnd(TK_COL-d.length)+d; };
+/* Montants jusqu'aux dizaines de milliards : « 10 000 000 000 Ar » (17 caractères), cadrés à droite.
+   Libellé et montant trop longs pour une ligne : le montant passe à la ligne suivante, jamais tronqué. */
+const tkLigne=(g,d)=>{ g=tkTxt(g); d=tkTxt(d);
+  return g.length+1+d.length<=TK_COL ? g.padEnd(TK_COL-d.length)+d : g.slice(0,TK_COL)+'\n'+d.slice(-TK_COL).padStart(TK_COL); };
 const tkSep='-'.repeat(TK_COL);
 window.tkLignes=ref=>{
   const tk=TKJ_DATA.find(t=>t.n===ref); if(!tk) return null;
@@ -173,7 +176,7 @@ window.tkLignes=ref=>{
   if(tk.rendu) L.push(tkLigne('Monnaie rendue',F(tk.rendu)+' Ar'));
   if(tk.ref) L.push(tkLigne('Référence',tk.ref));
   L.push('', tkCentre('Merci de votre visite !'), tkCentre(tk.arts.reduce((s,a)=>s+a.q,0)+' article(s)'));
-  return L;
+  return L.join('\n').split('\n');
 };
 /* Impression directe : fenêtre au format du ticket, dialogue d'impression du poste */
 window.tkImprimer=ref=>{
