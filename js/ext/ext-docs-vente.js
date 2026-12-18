@@ -432,30 +432,8 @@ const DOC_INFO = {
   BRF:{d:'Retour de marchandise au fournisseur',ic:'<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-4"/>'},
   FA: {d:'Dette fournisseur à régler',          ic:'<path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 1 .7V2l-1 .7-3-2-3 2-3-2-3 2-3-2z"/><path d="M8 8h8M8 12h8M8 16h5"/>'}
 };
-const choixTypes = (nom, T, sel) => '<style>'
-  +'.tdoc-g{display:flex;flex-direction:column;gap:8px;margin-top:6px}'
-  +'.tdoc{position:relative;display:flex;align-items:center;gap:14px;padding:10px 14px;border:1.5px solid var(--line);border-radius:12px;cursor:pointer;background:var(--surface,#fff);transition:border-color .15s,background .15s}'
-  +'.tdoc:hover{border-color:var(--neutral-300,#B9BEC8);background:var(--neutral-50,#F6F7F9)}'
-  +'.tdoc input{position:absolute;opacity:0;pointer-events:none}'
-  +'.tdoc-ic{flex:0 0 38px;height:38px;border-radius:10px;display:grid;place-items:center;background:var(--neutral-100,#E9EBF0);color:var(--navy-700,#2E427B)}'
-  +'.tdoc-ic svg{width:19px;height:19px}'
-  +'.tdoc-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;line-height:1.3}'
-  +'.tdoc-t b{font-size:13.5px}.tdoc-t small{font-size:12px;color:var(--ink-3)}'
-  +'.tdoc-c{flex:0 0 46px;text-align:center;font:600 10.5px/1 var(--mono,monospace);padding:4px 0;border-radius:6px;background:var(--neutral-100,#E9EBF0);color:var(--neutral-600,#5B606D)}'
-  +'.tdoc-o{flex:0 0 20px;height:20px;border-radius:50%;border:2px solid var(--neutral-300,#B9BEC8);display:grid;place-items:center;color:#fff}'
-  +'.tdoc-o svg{width:12px;height:12px;opacity:0}'
-  +'.tdoc:has(input:checked){border-color:var(--navy-700,#2E427B);background:#EEF2FB;box-shadow:0 0 0 3px rgba(46,66,123,.12)}'
-  +'.tdoc:has(input:checked) .tdoc-ic,.tdoc:has(input:checked) .tdoc-c{background:var(--navy-700,#2E427B);color:#fff}'
-  +'.tdoc:has(input:checked) .tdoc-o{background:var(--navy-700,#2E427B);border-color:var(--navy-700,#2E427B)}'
-  +'.tdoc:has(input:checked) .tdoc-o svg{opacity:1}'
-  +'.tdoc:has(input:focus-visible){outline:2px solid var(--navy-700,#2E427B);outline-offset:2px}'
-  +'</style><div class="tdoc-g" role="radiogroup">'
-  +Object.keys(T).map(ty=>{ const I=DOC_INFO[ty]||{d:'',ic:''};
-    return '<label class="tdoc"><input type="radio" name="'+nom+'" value="'+ty+'"'+(ty===sel?' checked':'')+'>'
-      +'<span class="tdoc-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+I.ic+'</svg></span>'
-      +'<span class="tdoc-t"><b>'+esc(T[ty].l)+'</b><small>'+esc(I.d)+'</small></span><span class="tdoc-c">'+ty+'</span>'
-      +'<span class="tdoc-o"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg></span></label>'; }).join('')
-  +'</div>';
+const choixTypes = (nom, T, sel) => xchoix(nom, Object.keys(T).map(ty=>({v:ty, l:T[ty].l, d:(DOC_INFO[ty]||{}).d, ic:(DOC_INFO[ty]||{}).ic, c:ty})), sel);
+W.DOC_INFO = DOC_INFO;   /* repris par la fenêtre « Nouveau document » des raccourcis de l'accueil (modals.js) */
 /* « Nouveau » de Tous les documents : choix du type, puis écran de saisie du brouillon */
 MODALS['nouveau-doc-vente'] = () => ({s:'m', t:'Nouveau document de vente', b:
   '<div class="f"><label>Type de document <span class="req">*</span></label>'

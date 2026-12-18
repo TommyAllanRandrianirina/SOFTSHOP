@@ -744,15 +744,18 @@ W.rgValider = imprimer => { const S_=X.rgS, id=S_&&S_.pel, n=S_&&S_.n; rgValider
 function lierMm(i,v){ if(!v) return; X.mm[i].fa=v; X.mm[i].lie='Lié'; render(); toast('Règlement lié',X.mm[i].tx+' → '+v); }
 /* Nouveau paiement saisi à la main : tous les modes de paiement en ligne (Mobile Money, carte bancaire, virement).
    Le compte débité dépend du mode : numéro Mobile, 4 derniers chiffres de la carte, banque du client. */
-const MM_MODES = {'MVola':['mvola','Telma'], 'Orange Money':['orange','Orange'], 'Airtel Money':['airtel','Airtel'], 'Carte bancaire':['carte','Visa / Mastercard'], 'Virement':['virement','']};
+/* mode : [moyen, opérateur, code, rôle, icône] */
+const IC_TEL='<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>', IC_CB='<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>', IC_BQ='<path d="M3 10h18L12 4z"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/>';
+const MM_MODES = {'MVola':['mvola','Telma','MV','Mobile Money Telma · 034 / 038',IC_TEL], 'Orange Money':['orange','Orange','OM','Mobile Money Orange · 032 / 037',IC_TEL], 'Airtel Money':['airtel','Airtel','AM','Mobile Money Airtel · 033',IC_TEL],
+  'Carte bancaire':['carte','Visa / Mastercard','CB','Visa, Mastercard · paiement 3-D Secure',IC_CB], 'Virement':['virement','','VIR','Virement depuis la banque du client',IC_BQ]};
 const MM_CPT = {mobile:['Numéro Mobile','034 12 345 67'], carte:['4 derniers chiffres de la carte','1234'], virement:['Banque du client','BNI Madagascar']};
 const mmCpt = mode => MM_CPT[{carte:'carte', virement:'virement'}[MM_MODES[mode][0]]||'mobile'];
 W.mmModeNew = mode => { const m=document.querySelector('#overlay .mod'), c=mmCpt(mode), i=m.querySelector('[data-k=mt]');
   i.closest('.f').querySelector('label').innerHTML=c[0]+' <span class="req">*</span>'; i.placeholder=c[1]; i.value='';
   m.querySelector('[data-k=mx]').closest('.f').querySelector('label').innerHTML=(mode==='Virement'?'Référence du virement':mode==='Carte bancaire'?'N° d\'autorisation':'N° de transaction')+' <span class="req">*</span>'; };
-xmodal('mm-new',()=>({s:'m',t:'Nouveau paiement en ligne',b:'<div class="frow fr2">'+fld('Mode de paiement','',{req:1,k:'mo',sel:Object.keys(MM_MODES),val:'MVola',chg:'mmModeNew(this.value)'})+fld('Numéro Mobile','',{req:1,ph:'034 12 345 67',k:'mt'})+'</div>'
-  +'<div class="frow fr2">'+fld('N° de transaction','',{req:1,k:'mx'})+fld('Montant (Ar)','',{num:1,req:1,k:'mm'})+'</div>',f:xpied(1,'creerMm()','Enregistrer')}));
-function creerMm(){ const m=document.querySelector('#overlay .mod'), g=k=>m.querySelector('[data-k='+k+']').value.trim(), mode=g('mo'), M=MM_MODES[mode], mt=xnum(g('mm')), c=g('mt');
+xmodal('mm-new',()=>({s:'m',t:'Nouveau paiement en ligne',b:'<div class="f"><label>Mode de paiement <span class="req">*</span></label>'+xchoix('mm-mo', Object.keys(MM_MODES).map(k=>({v:k, l:k, d:MM_MODES[k][3], ic:MM_MODES[k][4], c:MM_MODES[k][2]})), 'MVola', 'mmModeNew(this.value)')+'</div>'
+  +'<div class="frow fr3" style="margin-top:12px">'+fld('Numéro Mobile','',{req:1,ph:'034 12 345 67',k:'mt'})+fld('N° de transaction','',{req:1,k:'mx'})+fld('Montant (Ar)','',{num:1,req:1,k:'mm'})+'</div>',f:xpied(1,'creerMm()','Enregistrer')}));
+function creerMm(){ const m=document.querySelector('#overlay .mod'), g=k=>m.querySelector('[data-k='+k+']').value.trim(), mode=xchoixVal('mm-mo'), M=MM_MODES[mode], mt=xnum(g('mm')), c=g('mt');
   if(M[0]==='carte' ? !/^\d{4}$/.test(c) : M[0]==='virement' ? c.length<2 : !/^0(32|33|34|37|38)[ ]?\d{2}[ ]?\d{3}[ ]?\d{2}$/.test(c)){ toast('Compte débité invalide', mmCpt(mode)[0]+' · exemple : '+mmCpt(mode)[1],'err'); return; }
   if(!g('mx')||mt<=0){ toast('Saisie incomplète','Référence et montant obligatoires','err'); return; }
   if(X.mm.some(r=>r.tx===g('mx'))){ toast('Référence déjà enregistrée','Le numéro '+g('mx')+' existe déjà (doublon)','err'); return; }

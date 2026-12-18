@@ -22,6 +22,35 @@ function xtable(heads, rows, foot){
     +'</tbody></table>'+(foot?'<div class="tfoot">'+foot+'</div>':'')+'</div>';
 }
 const xb = (t,k) => '<span class="bg bg-'+(k||'n')+'">'+esc(t)+'</span>';       // n i w o d
+/* Choix d'une option en cartes, au lieu d'une liste déroulante (fenêtres « Nouveau ») : une ligne par option
+   (icône, libellé et rôle, code, case ronde) ; colonnes alignées d'une ligne à l'autre ; la ligne choisie est surlignée
+   (bordure, fond et pastille marine, coche). opts : [{v, l, d, ic, c}] (rôle d, icône ic : tracé SVG 24×24, code c facultatifs) ;
+   chg : code exécuté au changement (this.value = option choisie). Valeur lue par xchoixVal(nom). */
+const XCHOIX_IC = '<circle cx="12" cy="12" r="3"/>';
+const XCHOIX_CSS = '.tdoc-g{display:flex;flex-direction:column;gap:8px;margin-top:6px}'
+  +'.tdoc{position:relative;display:flex;align-items:center;gap:14px;padding:10px 14px;border:1.5px solid var(--line);border-radius:12px;cursor:pointer;background:var(--surface,#fff);transition:border-color .15s,background .15s}'
+  +'.tdoc:hover{border-color:var(--neutral-300,#B9BEC8);background:var(--neutral-50,#F6F7F9)}'
+  +'.tdoc input{position:absolute;opacity:0;pointer-events:none}'
+  +'.tdoc-ic{flex:0 0 38px;height:38px;border-radius:10px;display:grid;place-items:center;background:var(--neutral-100,#E9EBF0);color:var(--navy-700,#2E427B)}'
+  +'.tdoc-ic svg{width:19px;height:19px}'
+  +'.tdoc-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;line-height:1.3}'
+  +'.tdoc-t b{font-size:13.5px}.tdoc-t small{font-size:12px;color:var(--ink-3)}'
+  +'.tdoc-c{flex:0 0 46px;text-align:center;font:600 10.5px/1 var(--mono,monospace);padding:4px 0;border-radius:6px;background:var(--neutral-100,#E9EBF0);color:var(--neutral-600,#5B606D)}'
+  +'.tdoc-o{flex:0 0 20px;height:20px;border-radius:50%;border:2px solid var(--neutral-300,#B9BEC8);display:grid;place-items:center;color:#fff}'
+  +'.tdoc-o svg{width:12px;height:12px;opacity:0}'
+  +'.tdoc:has(input:checked){border-color:var(--navy-700,#2E427B);background:#EEF2FB;box-shadow:0 0 0 3px rgba(46,66,123,.12)}'
+  +'.tdoc:has(input:checked) .tdoc-ic,.tdoc:has(input:checked) .tdoc-c{background:var(--navy-700,#2E427B);color:#fff}'
+  +'.tdoc:has(input:checked) .tdoc-o{background:var(--navy-700,#2E427B);border-color:var(--navy-700,#2E427B)}'
+  +'.tdoc:has(input:checked) .tdoc-o svg{opacity:1}'
+  +'.tdoc:has(input:focus-visible){outline:2px solid var(--navy-700,#2E427B);outline-offset:2px}';
+function xchoix(nom, opts, sel, chg){
+  if(!document.getElementById('xchoix-css')){ const st=document.createElement('style'); st.id='xchoix-css'; st.textContent=XCHOIX_CSS; document.head.appendChild(st); }
+  return '<div class="tdoc-g" role="radiogroup">'+opts.map(o=>'<label class="tdoc"><input type="radio" name="'+nom+'" value="'+esc(o.v)+'"'+(String(o.v)===String(sel)?' checked':'')+(chg?' onchange="'+chg+'"':'')+'>'
+      +'<span class="tdoc-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(o.ic||XCHOIX_IC)+'</svg></span>'
+      +'<span class="tdoc-t"><b>'+esc(o.l)+'</b>'+(o.d?'<small>'+esc(o.d)+'</small>':'')+'</span>'+(o.c?'<span class="tdoc-c">'+esc(o.c)+'</span>':'')
+      +'<span class="tdoc-o"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg></span></label>').join('')
+    +'</div>'; }
+const xchoixVal = nom => { const e=document.querySelector('input[name="'+nom+'"]:checked'); return e?e.value:''; };
 const xnote = (t,k) => '<div class="note note-'+(k||'i')+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg><div>'+t+'</div></div>';
 const xkpi = (l,v,u,sub) => '<div class="card c3 kpi"><div class="l">'+l+'</div><div class="v">'+v+(u?' <span class="u">'+u+'</span>':'')+'</div>'+(sub?'<div class="cmp">'+sub+'</div>':'')+'</div>';
 const xcard = (t,body,cls,right) => '<div class="card '+(cls||'c12')+'"><div class="ch"><h3>'+t+'</h3>'+(right||'')+'</div>'+body+'</div>';

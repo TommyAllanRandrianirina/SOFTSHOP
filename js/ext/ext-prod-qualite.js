@@ -27,7 +27,11 @@ PX.cqSaisieOk = () => { const D=PR.cqv, v=String(D.val).replace(',','.'), e=PX.c
   else toast('Contrôle conforme',c.id+' · '+c.crit+(c.lot&&PX.cqLot(c.lot).every(x=>x.res==='Conforme')?' · lot '+c.lot+' prêt à libérer':'')); };
 PX.cqNouv = of => { PR.cqn={type:of?'En cours':'Produit fini',of:of||'',lot:'',op:'',crit:'',min:'',max:'',u:''}; modal('pr-cqn'); };
 xmodal('pr-cqn',()=>{ const D=PR.cqn, s=k=>'X.prod.cqn.'+k+'=this.value', o=D.of&&ofDe(D.of);
-  return {s:'m',t:'Nouveau contrôle qualité',b:'<div class="frow fr3">'+U.f('Type',U.sel(['Réception','En cours','Produit fini'],D.type,s('type')),1)+U.f('OF',U.sel([['','—']].concat(X.of.filter(x=>!['Brouillon','Annulé'].includes(x.st)).map(x=>[x.n,x.n+' · '+nomDe(x).pf])),D.of,s('of')+';renderOverlay()'))
+  return {s:'m',t:'Nouveau contrôle qualité',b:U.f('Type de contrôle',xchoix('cq-ty',[
+      {v:'Réception',d:'Matière reçue du fournisseur',ic:'<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>'},
+      {v:'En cours',d:'Opération d\'un ordre de fabrication',ic:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.8 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.8-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.8H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.8-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.8 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.8H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'},
+      {v:'Produit fini',d:'Lot fabriqué avant libération',ic:'<path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/>'}].map(t=>Object.assign({l:t.v},t)),D.type,s('type')),1)
+    +'<div class="frow fr2" style="margin-top:12px">'+U.f('OF',U.sel([['','—']].concat(X.of.filter(x=>!['Brouillon','Annulé'].includes(x.st)).map(x=>[x.n,x.n+' · '+nomDe(x).pf])),D.of,s('of')+';renderOverlay()'))
     +U.f('Lot',U.sel([['','—']].concat(lotsOK().map(l=>[l.lot,l.lot+' · '+art(l.r).d])),D.lot,s('lot')))+'</div>'
    +(o?U.f('Opération',U.sel([''].concat(o.snap.ops.map(p=>p.n+' · '+p.d)),D.op,s('op'))):'')
    +'<div class="frow fr3" style="grid-template-columns:2fr 1fr 1fr 1fr">'+U.f('Critère',U.in(D.crit,s('crit'),{ph:'ex. Poids net'}),1)+U.f('Minimum',U.in(D.min,s('min')))+U.f('Maximum',U.in(D.max,s('max')))+U.f('Unité',U.in(D.u,s('u')))+'</div>',

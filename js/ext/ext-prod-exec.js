@@ -23,7 +23,9 @@ xmodal('pr-ofnew',()=>{ const D=PR.ofd, N=X.nom[D.nom], s=k=>'X.prod.ofd.'+k+'=t
     +U.f('Quantité à produire ('+N.u+')','<input class="num" value="'+FQ(D.q)+'" oninput="PX.ofdQ(this.value)" data-k="ofq">',1)+'</div>'
    +'<div class="frow fr3">'+U.f('Date de début','<input type="date" value="'+D.deb+'" onchange="'+s('deb')+'">',1)+U.f('Date de fin','<input type="date" value="'+D.fin+'" onchange="'+s('fin')+'">',1)+U.f('Priorité',U.sel(['Haute','Normale','Basse'],D.prio,s('prio')))+'</div>'
    +'<div class="frow fr3">'+U.f('Atelier',U.sel(PR.ateliers.map(a=>[a.c,a.n]),D.at,s('at')))+U.f('Dépôt de réception',U.sel(PR.depots,D.dep,s('dep')))+U.f('Lot cible',U.in(D.lot,s('lot'),{ph:'Automatique'}))+'</div>'
-   +'<div class="frow fr2">'+U.f('Demande d\'origine',U.sel(['Manuel'].concat(X.mrp.cpf.filter(c=>c.st==='Validée').map(c=>'Commande '+c.n+' · '+c.cl)),D.orig,s('orig'),'100%'))+U.f('Statut à la création',U.sel([['Brouillon','Brouillon (modifiable)'],['Planifié','Planifié (approuvé et daté)']],D.st,s('st')))+'</div>'
+   +'<div class="frow fr2">'+U.f('Demande d\'origine',U.sel(['Manuel'].concat(X.mrp.cpf.filter(c=>c.st==='Validée').map(c=>'Commande '+c.n+' · '+c.cl)),D.orig,s('orig'),'100%'))+'</div>'
+   +U.f('Statut à la création',xchoix('of-st',[{v:'Brouillon',l:'Brouillon',d:'Modifiable, à planifier plus tard',ic:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'},
+      {v:'Planifié',l:'Planifié',d:'Approuvé et daté : réserve les matières',ic:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M9 15l2 2 4-4"/>'}],D.st,s('st')))
    +'<div class="ch" style="margin-top:10px"><h3>Simulation matières · nomenclature v'+N.v+' figée dans l\'OF</h3></div><div id="ofd-sim">'+simTable(D.nom,D.q)+'</div>',
    f:xpied(1,'PX.ofCreer()','Créer l\'ordre')}; });
 PX.ofCreer = () => { const D=PR.ofd, a=dn(PX.iso2fr(D.deb)), b=dn(PX.iso2fr(D.fin));

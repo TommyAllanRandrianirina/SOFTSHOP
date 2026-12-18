@@ -195,8 +195,16 @@ const equipe = s => { const d=Object.keys(X.orga).filter(n=>X.orga[n]===s); retu
 W.tchSupSet = s => { X.tchSup=s; render(); };
 W.tchSt = (id,s) => { X.tch.find(t=>t.id===id).st=s; render(); ok('Tâche mise à jour',s); };
 W.tchRappel = id => { const t=X.tch.find(x=>x.id===id); ok('Rappel envoyé',t.col+' · '+t.t); };
-xmodal('tch-new',()=>({s:'m',t:'Nouvelle tâche pour l’équipe',b:'<div class="frow fr2">'+fld('Collaborateur','',{sel:equipe(X.tchSup),k:'tcc'})+fld('Type','',{sel:['Livraison','Commercial','Recouvrement','Achat','Dépôt'],k:'tct'})+'</div><div class="frow fr2">'+fld('Tâche','',{req:1,k:'tcl'})+fld('Échéance','',{k:'tce',ph:'jj/mm'})+'</div>',f:xpied(1,'tchCreer()','Créer')}));
-W.tchCreer = () => { if(!v('tcl')) return ko('Intitulé obligatoire'); X.tch.push({id:tId++,col:v('tcc'),t:v('tcl'),ty:v('tct'),ech:v('tce')||'—',st:'À faire'}); xfin(['Tâche créée',v('tcc')]); };
+/* Type de tâche : choix en cartes (xchoix, ext-core.js) */
+const TCH_TYPES = [
+  {v:'Livraison', d:'Tournée, livraison ou enlèvement', ic:'<path d="M1 4h14v12H1zM15 9h4l3 3v4h-7"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="18.5" cy="18.5" r="2"/>'},
+  {v:'Commercial', d:'Visite, relance ou prospection client', ic:'<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>'},
+  {v:'Recouvrement', d:'Encaissement d\'une facture échue', ic:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>'},
+  {v:'Achat', d:'Demande, commande ou suivi fournisseur', ic:'<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a2 2 0 0 0 2 1.6h8.6a2 2 0 0 0 2-1.6L22 7H6"/>'},
+  {v:'Dépôt', d:'Rangement, inventaire ou transfert', ic:'<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>'}].map(t=>Object.assign({l:t.v}, t));
+xmodal('tch-new',()=>({s:'m',t:'Nouvelle tâche pour l’équipe',b:'<div class="f"><label>Type de tâche <span class="req">*</span></label>'+xchoix('tch-ty', TCH_TYPES, 'Livraison')+'</div>'
+  +'<div class="frow fr3" style="margin-top:12px">'+fld('Collaborateur','',{sel:equipe(X.tchSup),k:'tcc'})+fld('Tâche','',{req:1,k:'tcl'})+fld('Échéance','',{k:'tce',ph:'jj/mm'})+'</div>',f:xpied(1,'tchCreer()','Créer')}));
+W.tchCreer = () => { if(!v('tcl')) return ko('Intitulé obligatoire'); X.tch.push({id:tId++,col:v('tcc'),t:v('tcl'),ty:xchoixVal('tch-ty'),ech:v('tce')||'—',st:'À faire'}); xfin(['Tâche créée',v('tcc')]); };
 xscr('/pilotage/taches-equipe','Tâches de l’équipe',['Pilotage','Tâches de l’équipe'],'RAPPORTS_CONSULTATION',()=>{
   const eq=equipe(X.tchSup), L=X.tch.filter(t=>eq.indexOf(t.col)>=0), cnt=s=>L.filter(t=>t.st===s).length;
   return xnote('Chaque supérieur voit les tâches de <b>tous ses collaborateurs</b> (équipe directe et indirecte), avec les retards à relancer.','i')
