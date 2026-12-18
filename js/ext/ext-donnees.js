@@ -173,7 +173,7 @@
     {r:'ART-03003',fr:'Confiture de fraise 250 g',mg:'Confiture frezy 250 g',en:'Strawberry jam 250 g'},
     {r:'ART-03005',fr:'Jus de litchi 1 L',mg:'',en:'Lychee juice 1 L'});
   X.cb.art.push({code:'00103',d:'Jambon de Paris (au kg)',pu:46000,type:'poids'},{code:'00202',d:'Pâté de campagne (prix imprimé)',pu:0,type:'prix'});
-  X.mm.push(
+  (X.mm=X.mm||[]).push(   /* X.mm est créé par ext-reglements.js, chargé après : entrées reprises */
     {d:'14/08/2026',mode:'MVola',op:'Telma',tel:'034 11 450 50',tx:'MV240814F7A1',m:420000,fa:'BLV-2026-000333',lie:'Lié'},
     {d:'14/08/2026',mode:'Orange Money',op:'Orange',tel:'032 11 417 17',tx:'OM240814G8B2',m:530000,fa:'',lie:'À rapprocher'},
     {d:'12/08/2026',mode:'MVola',op:'Telma',tel:'034 11 468 68',tx:'MV240812H9C3',m:520000,fa:'BLV-2026-000310',lie:'Lié'},

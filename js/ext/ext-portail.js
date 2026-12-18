@@ -11,7 +11,9 @@
       • « commande » : commande passée par le client → commande client (BCV) créée en BROUILLON,
         alerte « Portail client : nouvelle commande » dans les notifications du Shop ;
       • « reception » : confirmation des quantités reçues sur un BL → même effet que
-        Logistique › Réception client (BL réceptionné, anomalie si écart, alerte).
+        Logistique › Réception client (BL réceptionné, anomalie si écart, alerte) ;
+      • « paiement » : paiement en ligne du client (Mobile Money, carte, virement) → Règlements › Paiements en ligne
+        (X.mm, « À valider »), alerte ; son état (Affecté avec le n° de règlement, Rejeté) revient au portail par les accusés.
       La maquette Shop ne conserve pas ses données au rechargement : la file est rejouée à chaque
       ouverture (mêmes numéros grâce aux accusés), puis suivie en direct (événement « storage »).
    ══════════════════════════════════════════════════════════════════ */
@@ -115,7 +117,9 @@
     return {programme:{nom:P.nom||'Programme fidélité', code:P.code||'', actif:P.actif!==false, debut:P.debut, fin:P.fin, validite:P.validite, seuil:P.seuil, conv:P.conv}, comptes:comptes, bons:bons}; }
   /* L'état des commandes reçues du portail est reporté dans les accusés (validation, suppression…) */
   const majAccuses = () => { const ack=lireJ(ACK,{}); let m=false;
-    Object.keys(ack).forEach(id=>{ const a=ack[id]; if(a.type!=='commande'||!a.n) return; const d=DB.docs.find(x=>x.n===a.n&&x.portail===id), et=d?d.el:'Supprimé';
+    Object.keys(ack).forEach(id=>{ const a=ack[id];
+      if(a.type==='paiement'){ const p=(X.mm||[]).find(x=>x.id===id); if(p && (a.etat!==p.lie || (a.rg||'')!==(p.rg||''))){ a.etat=p.lie; a.rg=p.rg||''; a.motif=p.motif||''; m=true; } return; }
+      if(a.type!=='commande'||!a.n) return; const d=DB.docs.find(x=>x.n===a.n&&x.portail===id), et=d?d.el:'Supprimé';
       if(a.etat!==et){ a.etat=et; if(d){ a.ht=+d.ht||0; a.ttc=+d.ttc||0; } m=true; } });
     if(m) ecrireJ(ACK, ack); };
   W.publierPortail = () => { try{ majAccuses(); libererCommandes(); localStorage.setItem(CLE, JSON.stringify(instantane())); return true; }catch(e){ return false; } };
@@ -145,6 +149,19 @@
     DB.alertes.unshift({l:motifs?3:2, t:motifs?'Portail client : commande soumise à accord commercial':'Portail client : nouvelle commande', m:n+' · '+cl.n+' · '+F(d.ttc)+' Ar TTC · passée par '+a.userNom+(motifs?' · '+motifs:'')+' · brouillon à valider', a:prev?'reçue le '+(prev.traite||''):'à l\'instant', r:'/document/'+n, u:prev?0:1});
     return {ok:true, type:'commande', n:n, etat:d.el, ht:+d.ht||0, ttc:+d.ttc||0, client:cl.n, msg:'Commande client '+n+' créée en brouillon'};
   }
+  /* Paiement en ligne : à valider dans Règlements › Paiements en ligne (ext-reglements.js). Au rejeu de la file,
+     l'état « Affecté » n'est repris que si le règlement existe encore (la maquette ne conserve pas ses documents) */
+  function appliquerPaiement(a, prev){
+    const cl = clients().find(c=>c.c===a.compte); if(!cl) return {ok:false, type:'paiement', msg:'Client '+a.compte+' inconnu dans SoftShop'};
+    X.mm = X.mm || [];
+    if(!X.mm.some(x=>x.id===a.id)){ const rg = prev && prev.rg && DB.reglements.some(r=>r.ref===prev.rg) ? prev.rg : '';
+      const M = {mvola:['MVola','Telma'], orange:['Orange Money','Orange'], airtel:['Airtel Money','Airtel'], carte:['Carte bancaire','Visa / Mastercard'], virement:['Virement',a.banque||'']}[a.moyen] || [a.moyen,''];
+      X.mm.unshift({id:a.id, src:'Portail', d:String(a.le||AUJ).slice(0,10), mode:M[0], op:M[1], moyen:a.moyen, tel:a.tel||'', banque:a.banque||'', tx:a.ref||a.id, m:+a.montant||0,
+        tc:cl.c, cl:cl.n, docs:a.docs||[], par:a.userNom||'', fa:(a.docs||[]).map(d=>d.n).join(', '), lie:rg?'Affecté':prev&&prev.etat==='Rejeté'?'Rejeté':'À valider', rg:rg, motif:prev&&prev.etat==='Rejeté'?prev.motif||'':''});
+      if(!prev) DB.alertes.unshift({l:2, t:'Portail client : paiement en ligne à valider', m:a.id+' · '+cl.n+' · '+M[0]+' · '+F(a.montant)+' Ar · '+(a.docs||[]).map(d=>d.n).join(', '), a:'à l\'instant', r:'/reglements/mobile-money', u:1}); }
+    const p = X.mm.find(x=>x.id===a.id);
+    return {ok:true, type:'paiement', etat:p.lie, rg:p.rg||'', motif:p.motif||'', montant:p.m, client:cl.n, msg:a.id+' · '+cl.n+' · '+F(p.m)+' Ar · à valider dans Règlements › Paiements en ligne'};
+  }
   function appliquerReception(a, prev){
     const l=(X.liv||[]).find(x=>x.n===a.bl); if(!l) return {ok:false, type:'reception', bl:a.bl, msg:'Bon de livraison '+a.bl+' introuvable dans la logistique SoftShop'};
     if(codeClient(l.cl)!==a.compte) return {ok:false, type:'reception', bl:a.bl, msg:'Ce bon de livraison n\'appartient pas au compte '+a.compte};
@@ -166,13 +183,13 @@
   W.traiterPortail = (silencieux) => {
     const L=lireJ(INBOX,[]), ack=lireJ(ACK,{}), nv=[];
     L.forEach(a=>{ if(faits.has(a.id)) return; faits.add(a.id); const prev=ack[a.id];
-      let r; try{ r = a.type==='commande' ? appliquerCommande(a, prev) : a.type==='reception' ? appliquerReception(a, prev) : null; }catch(e){ r={ok:false, type:a.type, msg:'Erreur de traitement : '+e.message}; }
+      let r; try{ r = a.type==='commande' ? appliquerCommande(a, prev) : a.type==='reception' ? appliquerReception(a, prev) : a.type==='paiement' ? appliquerPaiement(a, prev) : null; }catch(e){ r={ok:false, type:a.type, msg:'Erreur de traitement : '+e.message}; }
       if(!r) return; if(!prev){ r.traite=maintenant(); nv.push(r); } else r.traite=prev.traite||r.traite;
       ack[a.id]=r; });
     ecrireJ(ACK, ack);
     if(nv.length && !silencieux){ if(typeof render==='function') render();
-      nv.forEach(r=>{ if(typeof toast==='function') toast(r.type==='commande'?'Nouvelle commande du portail client':'Réception confirmée sur le portail client',
-        r.ok?(r.type==='commande'?r.n+' · '+r.client+' · '+F(r.ttc)+' Ar TTC · créée en brouillon':r.bl+' · '+r.msg):r.msg, r.ok?(r.anom?'warn':'ok'):'err'); }); }
+      nv.forEach(r=>{ if(typeof toast==='function') toast(r.type==='commande'?'Nouvelle commande du portail client':r.type==='paiement'?'Paiement en ligne du portail client':'Réception confirmée sur le portail client',
+        r.ok?(r.type==='commande'?r.n+' · '+r.client+' · '+F(r.ttc)+' Ar TTC · créée en brouillon':r.type==='paiement'?r.msg:r.bl+' · '+r.msg):r.msg, r.ok?(r.anom||r.type==='paiement'?'warn':'ok'):'err'); }); }
     W.publierPortail(); return nv;
   };
   W.addEventListener('storage', e=>{ if(e.key===INBOX) W.traiterPortail(); else if(e.key===PANIERS) W.syncPaniers(); });
