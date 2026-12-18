@@ -721,7 +721,7 @@ xscr('/reglements/mobile-money','Paiements en ligne',['Règlements','Paiements e
           xb(r.lie,PEL_B[r.lie]||'w')+(r.rg?'<div class="mini"><a href="#" onclick="event.preventDefault();rgVoir(\''+r.rg+'\')" style="color:var(--accent)">'+esc(r.rg)+'</a></div>':'')+(r.motif?'<div class="mini">'+esc(r.motif)+'</div>':''),
           por&&r.lie==='À valider'&&can('REGLEMENT_GESTION')?'<span style="white-space:nowrap">'+xbtn('Valider',"mmValider('"+r.id+"')",'p',1)+' '+xbtn('Rejeter',"mmRejeter('"+r.id+"')",'s',1)+'</span>':'']; }),
       '<span>'+L.length+' paiement(s) · total <b>'+F(L.reduce((a,r)=>a+r.m,0))+' Ar</b> · '+L.filter(aTraiter).length+' à traiter</span>')+'</div>'; },
-  {sub:'Paiements du portail client et règlements Mobile Money : opérateur, compte débité, transaction, montant, affectation',acts:()=>xbtn('Nouveau règlement mobile',"modal('mm-new')",'p')});
+  {sub:'Paiements du portail client et paiements saisis (Mobile Money, carte bancaire, virement) : opérateur, compte débité, transaction, montant, affectation',acts:()=>xbtn('Nouveau paiement',"modal('mm-new')",'p')});
 /* Valider un paiement du portail : saisie du règlement pré-remplie, affectée aux factures payées par le client */
 W.mmValider = id => { const p=X.mm.find(x=>x.id===id); if(!p || p.lie!=='À valider') return;
   const fac=(p.docs||[]).map(d=>d.n).filter(n=>DB.docs.some(x=>x.n===n && x.ty===TYPE.C.fac && (+x.rr||0)>0)), cmd=(p.docs||[]).map(d=>d.n).find(n=>estCommande(docDe(n)));
@@ -742,13 +742,22 @@ W.rgValider = imprimer => { const S_=X.rgS, id=S_&&S_.pel, n=S_&&S_.n; rgValider
   if(!id || X.rgS || !DB.reglements.some(r=>r.ref===n)) return; const p=X.mm.find(x=>x.id===id); if(p){ p.lie='Affecté'; p.rg=n; p.motif=''; p.h=new Date().toTimeString().slice(0,5); }
   render(); if(W.publierPortail) W.publierPortail(); };
 function lierMm(i,v){ if(!v) return; X.mm[i].fa=v; X.mm[i].lie='Lié'; render(); toast('Règlement lié',X.mm[i].tx+' → '+v); }
-xmodal('mm-new',()=>({s:'m',t:'Règlement Mobile Money',b:'<div class="frow fr2"><div class="f"><label>Mode <span class="req">*</span></label>'+xsel(['MVola','Orange Money','Airtel Money'],'MVola','')+'</div>'+fld('Numéro Mobile','',{req:1,ph:'034 12 345 67',k:'mt'})+'</div>'
+/* Nouveau paiement saisi à la main : tous les modes de paiement en ligne (Mobile Money, carte bancaire, virement).
+   Le compte débité dépend du mode : numéro Mobile, 4 derniers chiffres de la carte, banque du client. */
+const MM_MODES = {'MVola':['mvola','Telma'], 'Orange Money':['orange','Orange'], 'Airtel Money':['airtel','Airtel'], 'Carte bancaire':['carte','Visa / Mastercard'], 'Virement':['virement','']};
+const MM_CPT = {mobile:['Numéro Mobile','034 12 345 67'], carte:['4 derniers chiffres de la carte','1234'], virement:['Banque du client','BNI Madagascar']};
+const mmCpt = mode => MM_CPT[{carte:'carte', virement:'virement'}[MM_MODES[mode][0]]||'mobile'];
+W.mmModeNew = mode => { const m=document.querySelector('#overlay .mod'), c=mmCpt(mode), i=m.querySelector('[data-k=mt]');
+  i.closest('.f').querySelector('label').innerHTML=c[0]+' <span class="req">*</span>'; i.placeholder=c[1]; i.value='';
+  m.querySelector('[data-k=mx]').closest('.f').querySelector('label').innerHTML=(mode==='Virement'?'Référence du virement':mode==='Carte bancaire'?'N° d\'autorisation':'N° de transaction')+' <span class="req">*</span>'; };
+xmodal('mm-new',()=>({s:'m',t:'Nouveau paiement en ligne',b:'<div class="frow fr2">'+fld('Mode de paiement','',{req:1,k:'mo',sel:Object.keys(MM_MODES),val:'MVola',chg:'mmModeNew(this.value)'})+fld('Numéro Mobile','',{req:1,ph:'034 12 345 67',k:'mt'})+'</div>'
   +'<div class="frow fr2">'+fld('N° de transaction','',{req:1,k:'mx'})+fld('Montant (Ar)','',{num:1,req:1,k:'mm'})+'</div>',f:xpied(1,'creerMm()','Enregistrer')}));
-function creerMm(){ const m=document.querySelector('#overlay .mod'), g=k=>m.querySelector('[data-k='+k+']').value.trim(), mode=m.querySelector('select').value, mt=xnum(g('mm'));
-  if(!/^0(32|33|34|37|38)[ ]?\d{2}[ ]?\d{3}[ ]?\d{2}$/.test(g('mt'))){ toast('Numéro invalide','Format attendu : 034 12 345 67','err'); return; }
-  if(!g('mx')||mt<=0){ toast('Saisie incomplète','Transaction et montant obligatoires','err'); return; }
-  if(X.mm.some(r=>r.tx===g('mx'))){ toast('Transaction déjà enregistrée','Le numéro '+g('mx')+' existe déjà (doublon)','err'); return; }
-  X.mm.unshift({d:aujourdhui,mode:mode,op:{'MVola':'Telma','Orange Money':'Orange','Airtel Money':'Airtel'}[mode],tel:g('mt'),tx:g('mx'),m:mt,fa:'',lie:'À rapprocher'}); xfin(['Règlement enregistré','À rapprocher d\'une facture']); }
+function creerMm(){ const m=document.querySelector('#overlay .mod'), g=k=>m.querySelector('[data-k='+k+']').value.trim(), mode=g('mo'), M=MM_MODES[mode], mt=xnum(g('mm')), c=g('mt');
+  if(M[0]==='carte' ? !/^\d{4}$/.test(c) : M[0]==='virement' ? c.length<2 : !/^0(32|33|34|37|38)[ ]?\d{2}[ ]?\d{3}[ ]?\d{2}$/.test(c)){ toast('Compte débité invalide', mmCpt(mode)[0]+' · exemple : '+mmCpt(mode)[1],'err'); return; }
+  if(!g('mx')||mt<=0){ toast('Saisie incomplète','Référence et montant obligatoires','err'); return; }
+  if(X.mm.some(r=>r.tx===g('mx'))){ toast('Référence déjà enregistrée','Le numéro '+g('mx')+' existe déjà (doublon)','err'); return; }
+  X.mm.unshift({src:'Saisie',d:aujourdhui,mode:mode,op:M[1],moyen:M[0],tel:M[0]==='virement'?'':M[0]==='carte'?'Carte •••• '+c:c,banque:M[0]==='virement'?c:'',tx:g('mx'),m:mt,fa:'',lie:'À rapprocher'}); xfin(['Paiement enregistré','À rapprocher d\'une facture']); }
+W.lierMm = lierMm; W.creerMm = creerMm;   /* appelés par les boutons (onclick) : le fichier est dans une fonction */
 SCR['/parametrage/mobile-money'] = SCR['/reglements/mobile-money'];   /* anciens liens */
 
 /* Menu « Règlements » (après Trésorerie) */
