@@ -48,16 +48,17 @@
       simples: {},
       lib: {}
     },
-    /* Règlements : Clôture POS (cycle de caisse du point de vente, repris de l'ancien menu Trésorerie) et
+    /* Règlements : Clôture POS (cycle de caisse du point de vente, repris de l'ancien menu Trésorerie), dont les paiements en ligne
+       du portail client (ext-reglements.js), et
        Encaissement itinérant (livreurs, recouvreurs) avec sa clôture de caisse */
     regl: {
       groupes: [
         ['Clôture POS', ['/tresorerie/sessions','/tresorerie/etat-de-caisse','/tresorerie/mouvements','/tresorerie/controle',
-                         '/tresorerie/fermeture','/tresorerie/cloture','/tresorerie/journal'], 'caisse'],
+                         '/tresorerie/fermeture','/tresorerie/cloture','/tresorerie/journal','/reglements/mobile-money'], 'caisse'],
         ['Encaissement itinérant', ['/logistique/encaissements','/logistique/recouvrement','/reglements/caisse-itinerante'], 'itin']
       ],
       simples: {},
-      lib: {'/logistique/encaissements':'Encaissement livreur', '/logistique/recouvrement':'Recouvrement', '/reglements/caisse-itinerante':'Clôture caisse itinérante'}
+      lib: {'/reglements/mobile-money':'Paiements en ligne', '/logistique/encaissements':'Encaissement livreur', '/logistique/recouvrement':'Recouvrement', '/reglements/caisse-itinerante':'Clôture caisse itinérante'}
     },
     /* Paramétrage : sous-menus définis dans ext-core.js (PARAM_GROUPES), à côté des entrées qu'ils regroupent */
     param: {
