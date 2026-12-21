@@ -8,8 +8,10 @@
       (préparation WMS, tournée, chargement, sortie, réception).
    2. Échanges du portail vers le Shop : localStorage['softshop.portail.inbox.v1'] (file des actions
       du client) et localStorage['softshop.portail.ack.v1'] (accusés de traitement du Shop) :
-      • « commande » : commande passée par le client → commande client (BCV) créée en BROUILLON,
-        alerte « Portail client : nouvelle commande » dans les notifications du Shop ;
+      • « commande » : commande passée par le client → reçue dans Point de vente › Ventes en attente
+        (aucune pièce créée, stock du panier réservé), alerte « Portail client : nouvelle commande » ;
+        « Valider et récupérer » y crée la commande client (BCV) validée, « Refuser » l'écarte
+        (accusé « Supprimé » : « Commande non prise en charge » sur le portail) ;
       • « reception » : confirmation des quantités reçues sur un BL → même effet que
         Logistique › Réception client (BL réceptionné, anomalie si écart, alerte) ;
       • « paiement » : paiement en ligne du client (Mobile Money, carte, virement) → Règlements › Paiements en ligne
@@ -126,8 +128,29 @@
 
   /* ══ Actions reçues du portail ══ */
   const A = () => W.DV_API;
-  function appliquerCommande(a, prev){
-    if(prev && prev.etat==='Supprimé') return prev;                       /* brouillon supprimé dans le Shop : non recréé */
+  /* Commandes du portail en attente de validation (Point de vente › Ventes en attente) : {a:action, recu}.
+     Sans accusé tant qu'elles attendent : le portail les affiche « Transmise ». */
+  const VA = X.vaPortail = X.vaPortail || [];
+  /* Contrôle de crédit fait sur le portail (non bloquant) : motifs de l'accord du service commercial */
+  const motifsCredit = k => k ? [k.nbEchu?k.nbEchu+' échéance(s) échue(s) : '+F(k.echu)+' Ar':'', k.dep?'dépassement du plafond ('+F(k.plafond)+' Ar) : '+F(k.dep)+' Ar':''].filter(Boolean).join(' · ') : '';
+  function appliquerCommande(a, prev, silencieux){
+    if(prev && prev.etat==='Supprimé') return prev;                       /* commande refusée (ou brouillon supprimé) dans le Shop : non recréée */
+    if(!prev || !prev.n) return mettreEnAttente(a, silencieux);
+    return creerCommande(a, prev);
+  }
+  function mettreEnAttente(a, silencieux){
+    const cl = clients().find(c=>c.c===a.compte); if(!cl) return {ok:false, type:'commande', msg:'Client '+a.compte+' inconnu dans SoftShop'};
+    if(VA.some(v=>v.a.id===a.id)) return null;
+    VA.unshift({a:a, recu:maintenant()});
+    /* Le stock réservé par le panier passe sur la vente en attente */
+    W.syncPaniers(); liberer('PAN:'+cl.c); delete appliques[cl.c];
+    (a.lignes||[]).forEach(x=>{ if(x.ref && x.q>0) reserver(x.ref, +x.q, 'ATT:'+a.id, 'Vente en attente '+a.id+' · portail · '+cl.n, 'Validation'); });
+    const k=a.controle, motifs=motifsCredit(k);
+    DB.alertes.unshift({l:motifs?3:2, t:motifs?'Portail client : commande soumise à accord commercial':'Portail client : nouvelle commande', m:a.id+' · '+cl.n+' · '+F(a.ttc||0)+' Ar TTC · passée par '+a.userNom+(motifs?' · '+motifs:'')+' · à valider dans Ventes en attente', a:silencieux?'portail':'à l\'instant', r:'/point-de-vente/attente', u:silencieux?0:1});
+    if(!silencieux && typeof toast==='function') toast('Nouvelle commande du portail client', a.id+' · '+cl.n+' · '+F(a.ttc||0)+' Ar TTC · dans Point de vente › Ventes en attente', motifs?'warn':'ok');
+    return null;                                                          /* pas d'accusé : en attente */
+  }
+  function creerCommande(a, prev){
     const cl = clients().find(c=>c.c===a.compte); if(!cl) return {ok:false, type:'commande', msg:'Client '+a.compte+' inconnu dans SoftShop'};
     let n = prev && prev.n; if(!n || DB.docs.some(x=>x.n===n && x.portail!==a.id)) n = A() ? A().prochainNo('BCV') : 'BCV-2026-9'+String(Date.now()).slice(-5);
     if(DB.docs.some(x=>x.n===n)) return Object.assign({}, prev, {ok:true});
@@ -136,19 +159,35 @@
       e:val?2:1, el:val?prev.etat:'Brouillon', rel:0, cr:'Portail client', site:'Analakely', saisie:true, lignes:[], portail:a.id, obs:a.obs||'', dl:a.dateSouhaitee||'',
       origine:'Portail client · '+a.userNom+' ('+a.user+') · '+(a.etabNom||'')};
     if(A()){ d.gr=A().grDefaut(d); d.catCpt=A().cptDefaut(d); }
-    (a.lignes||[]).forEach(x=>{ let l=null; try{ l = A() ? A().calcPrev(d, {r:x.ref, c:'', nb:x.q, pu:null, rem:null}).l : null; }catch(e){ l=null; }
+    (a.lignes||[]).forEach(x=>{ let l=null; try{ l = A() ? A().calcPrev(d, {r:x.ref, c:'', q:x.q, pu:null, rem:null}).l : null; }catch(e){ l=null; }
       d.lignes.push(l && l.a ? l : {a:x.ref, q:x.q, pu:x.pu||art(x.ref).pv||0, rem:0}); });
     try{ if(A()) A().recalc(d); }catch(e){ d.ht=(a.lignes||[]).reduce((s,x)=>s+x.q*(x.pu||0),0); d.ttc=Math.round(d.ht*1.2); }
     DB.docs.unshift(d);
     /* Le stock réservé par le panier passe sur la commande */
-    W.syncPaniers(); liberer('PAN:'+cl.c); delete appliques[cl.c];
+    W.syncPaniers(); liberer('PAN:'+cl.c); delete appliques[cl.c]; liberer('ATT:'+a.id);
     d.lignes.forEach(l=>{ if(l.a && l.q>0) reserver(l.a, +l.q, 'CMD:'+n, 'Commande '+n+' · portail · '+cl.n, 'Livraison'); });
     /* Contrôle de crédit fait sur le portail (non bloquant) : la commande attend l'accord du service commercial */
-    const k=a.controle, motifs = k ? [k.nbEchu?k.nbEchu+' échéance(s) échue(s) : '+F(k.echu)+' Ar':'', k.dep?'dépassement du plafond ('+F(k.plafond)+' Ar) : '+F(k.dep)+' Ar':''].filter(Boolean).join(' · ') : '';
+    const k=a.controle, motifs=motifsCredit(k);
     if(motifs){ d.accordCom = {motifs:motifs, echu:k.echu||0, dep:k.dep||0}; d.obs = 'Soumise à l\'accord du service commercial — '+motifs+(d.obs?' · '+d.obs:''); }
-    DB.alertes.unshift({l:motifs?3:2, t:motifs?'Portail client : commande soumise à accord commercial':'Portail client : nouvelle commande', m:n+' · '+cl.n+' · '+F(d.ttc)+' Ar TTC · passée par '+a.userNom+(motifs?' · '+motifs:'')+' · brouillon à valider', a:prev?'reçue le '+(prev.traite||''):'à l\'instant', r:'/document/'+n, u:prev?0:1});
-    return {ok:true, type:'commande', n:n, etat:d.el, ht:+d.ht||0, ttc:+d.ttc||0, client:cl.n, msg:'Commande client '+n+' créée en brouillon'};
+    return {ok:true, type:'commande', n:n, etat:d.el, ht:+d.ht||0, ttc:+d.ttc||0, client:cl.n, msg:'Commande client '+n+' créée'};
   }
+  /* Ventes en attente : validation (commande client créée puis validée par les contrôles des documents de vente) ou refus */
+  const ecrireAccuse = (id, r) => { const ack=lireJ(ACK,{}); r.traite=maintenant(); ack[id]=r; ecrireJ(ACK, ack); };
+  W.PORTAIL_VA = {
+    liste: () => VA,
+    valider: id => { const i=VA.findIndex(v=>v.a.id===id); if(i<0) return null;
+      const r=creerCommande(VA[i].a, null); if(!r.ok){ toast('Validation impossible', r.msg, 'err'); return null; }
+      VA.splice(i,1); if(W.docvValider) W.docvValider(r.n);
+      const d=DB.docs.find(x=>x.n===r.n); r.etat=d?d.el:r.etat; ecrireAccuse(id, r); W.publierPortail(); return r.n; },
+    refuser: (id, motif) => { const i=VA.findIndex(v=>v.a.id===id); if(i<0) return false; VA.splice(i,1); liberer('ATT:'+id);
+      ecrireAccuse(id, {ok:false, type:'commande', etat:'Supprimé', msg:'Commande '+id+' refusée par SoftShop'+(motif?' : '+motif:'')}); W.publierPortail(); return true; }
+  };
+  /* Démonstration : deux commandes SOFTMARKET reçues du portail, en attente de validation */
+  [{id:'PC-DEMO01', compte:'CLI-000142', etabNom:'Siège', refCli:'BC-TANA-0815', user:'tana.achats', userNom:'Fara Rabe', le:AUJ.slice(0,10)+' 08:12', obs:'Livraison avant midi',
+     lignes:[{ref:'ART-00412', q:3, pu:118000},{ref:'ART-01230', q:48, pu:2400}], ttc:Math.round((3*118000+48*2400)*1.2), controle:null},
+   {id:'PC-DEMO02', compte:'CLI-000205', etabNom:'Restaurant', refCli:'', user:'jardin.econome', userNom:'Lova Randria', le:AUJ.slice(0,10)+' 09:27', obs:'',
+     lignes:[{ref:'ART-00087', q:4, pu:34500},{ref:'ART-00920', q:12, pu:18900}], ttc:Math.round((4*34500+12*18900)*1.2), controle:{nbEchu:1, echu:540000, plafond:0, dep:0}}
+  ].forEach(a=>{ try{ mettreEnAttente(Object.assign({type:'commande'}, a), true); }catch(e){ /* données de démonstration facultatives */ } });
   /* Paiement en ligne : à valider dans Règlements › Paiements en ligne (ext-reglements.js). Au rejeu de la file,
      l'état « Affecté » n'est repris que si le règlement existe encore (la maquette ne conserve pas ses documents) */
   function appliquerPaiement(a, prev){
@@ -181,15 +220,16 @@
   }
   const faits = new Set();
   W.traiterPortail = (silencieux) => {
-    const L=lireJ(INBOX,[]), ack=lireJ(ACK,{}), nv=[];
+    const L=lireJ(INBOX,[]), ack=lireJ(ACK,{}), nv=[], nVA=VA.length;
     L.forEach(a=>{ if(faits.has(a.id)) return; faits.add(a.id); const prev=ack[a.id];
-      let r; try{ r = a.type==='commande' ? appliquerCommande(a, prev) : a.type==='reception' ? appliquerReception(a, prev) : a.type==='paiement' ? appliquerPaiement(a, prev) : null; }catch(e){ r={ok:false, type:a.type, msg:'Erreur de traitement : '+e.message}; }
+      let r; try{ r = a.type==='commande' ? appliquerCommande(a, prev, silencieux) : a.type==='reception' ? appliquerReception(a, prev) : a.type==='paiement' ? appliquerPaiement(a, prev) : null; }catch(e){ r={ok:false, type:a.type, msg:'Erreur de traitement : '+e.message}; }
       if(!r) return; if(!prev){ r.traite=maintenant(); nv.push(r); } else r.traite=prev.traite||r.traite;
       ack[a.id]=r; });
     ecrireJ(ACK, ack);
+    if(VA.length!==nVA && !nv.length && !silencieux && typeof render==='function') render();   /* nouvelle vente en attente */
     if(nv.length && !silencieux){ if(typeof render==='function') render();
       nv.forEach(r=>{ if(typeof toast==='function') toast(r.type==='commande'?'Nouvelle commande du portail client':r.type==='paiement'?'Paiement en ligne du portail client':'Réception confirmée sur le portail client',
-        r.ok?(r.type==='commande'?r.n+' · '+r.client+' · '+F(r.ttc)+' Ar TTC · créée en brouillon':r.type==='paiement'?r.msg:r.bl+' · '+r.msg):r.msg, r.ok?(r.anom||r.type==='paiement'?'warn':'ok'):'err'); }); }
+        r.ok?(r.type==='commande'?r.n+' · '+r.client+' · '+F(r.ttc)+' Ar TTC':r.type==='paiement'?r.msg:r.bl+' · '+r.msg):r.msg, r.ok?(r.anom||r.type==='paiement'?'warn':'ok'):'err'); }); }
     W.publierPortail(); return nv;
   };
   W.addEventListener('storage', e=>{ if(e.key===INBOX) W.traiterPortail(); else if(e.key===PANIERS) W.syncPaniers(); });

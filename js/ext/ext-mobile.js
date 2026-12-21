@@ -43,7 +43,8 @@ const modM = () => { const L=modsUser(); return L.find(m=>m.id===M.mod) || L[0] 
 MOB.user = () => userM().n;
 const enAttente = () => M.queue.length + MOB.attente.reduce((s,f)=>s+(f()||0),0);
 const choisir = (d, nom) => { const t=CLIENTS().find(c=>c.n===nom); d.t=nom; d.tc=t?t.c:''; d.gr=A.grDefaut(d); d.catCpt=A.cptDefaut(d); };
-const ligne = (d, r, c, nb) => A.calcPrev(d, {r:r, c:c||'', nb:nb, pu:null, rem:null}).l;
+/* calcPrev attend la quantité en unité de vente : nombre de conditionnements × contenance */
+const ligne = (d, r, c, nb) => { const k=A.condsArt(r).find(x=>x.id===c); return A.calcPrev(d, {r:r, c:c||'', q:(+nb||0)*(k?k.qte:1), pu:null, rem:null}).l; };
 const gpsDe = nom => { const g=(X.gps||{})[nom]; return g && g.lat!=null ? (+g.lat).toFixed(4)+', '+(+g.lon).toFixed(4) : '—'; };
 const clone = o => JSON.parse(JSON.stringify(o));
 const jsq = s => esc(s).replace(/'/g,"\\'");

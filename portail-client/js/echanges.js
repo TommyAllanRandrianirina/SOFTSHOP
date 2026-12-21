@@ -4,7 +4,7 @@
      (BL validé → préparation entrepôt WMS → tournée → chargement et sortie → en livraison → réception)
    • Confirmer une réception : saisie du n° de BL, confirmation des quantités reçues
      (équivalent de Logistique › Réception client du Shop)
-   • Passer une commande : créée dans SoftShop en brouillon, avec notification au Shop
+   • Passer une commande : reçue dans SoftShop › Point de vente › Ventes en attente, avec notification au Shop
    • Mes encours : plafond, créances, livraisons non facturées, commandes non livrées
    • Tableau de bord : top 10 des articles achetés (quantité et valeur)
    Les actions passent par localStorage['softshop.portail.inbox.v1'] et reviennent par
@@ -372,7 +372,7 @@ P.envoyerCommande = () => { const s=panier(), L=lignesPanier();
     if(!P.envoyerShop(a)){ sauverPanier(s.compte, s.q); return P.toast('Envoi impossible', 'Le stockage du navigateur est indisponible', 'err'); }
     P.journaliser('Commande passée', a.id+' · '+L.length+' article(s) · '+P.m(ttc)+' TTC', s.compte);
     P.PC=null; P.fermer(); P.lierShop(P.lireShop()); P.go('/commandes/'+a.id);
-    P.toast('Commande transmise à SoftShop', a.id+' · '+P.m(ttc)+' TTC · créée en brouillon puis validée par votre commercial'); };
+    P.toast('Commande transmise à SoftShop', a.id+' · '+P.m(ttc)+' TTC · en attente de validation par votre commercial'); };
   if(k.accord){ P._envoyerPc=envoyer; return P.modal('Commande soumise à l\'accord du service commercial', noteCredit(k, 1)+'<p class="mini">Montant de la commande : <b>'+P.m(ttc)+' TTC</b>.</p>',
     '<span class="sp"></span><button class="btn btn-s" onclick="P.fermer()">Modifier</button><button class="btn btn-p" onclick="P._envoyerPc()">Transmettre pour accord</button>', 'm'); }
   envoyer(); };
